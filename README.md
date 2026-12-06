@@ -1,142 +1,57 @@
-<div align="center">
-
 # Taprofind Admin Dashboard
 
-Source code for the Taprofind admin console.<br>
-Trilingual · Role-aware · Firebase-powered.
+Staff console for editing, reviewing, and publishing citizen service guides. It includes an interactive guide preview, shared records, media, and reports.
 
-<br>
+## Local development
 
-![React](https://img.shields.io/badge/React-19.3.1-149ECA?style=flat-square&logo=react&logoColor=white)
-![Router](https://img.shields.io/badge/Router-7.18.7-CA4245?style=flat-square&logo=reactrouter&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-13.4.0-FFCA28?style=flat-square&logo=firebase&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+Run these commands from the admin dashboard checkout with Node.js and npm installed.
 
-[Features](#features) · [Getting started](#getting-started) · [Firebase](#firebase) · [Deploy](#build--deploy) · [Branches](#branches)
-
-</div>
-
-<br>
-
-> **`features/admin-dashboard`** is the editable source. The compiled build of this app lives on the [`main`](../../tree/main) branch.
-
-## Preview
-
-<div align="center">
-
-<img src="docs/screenshots/login.png" alt="Taprofind sign-in screen" width="100%">
-<br><sub><b>Sign in</b> · Sri Lankan landmarks backdrop</sub>
-
-<br><br>
-
-<img src="docs/screenshots/dashboard.png" alt="Taprofind dashboard in dark mode" width="100%">
-<br><sub><b>Dashboard</b> · guides, reviews, records, alerts and content checks</sub>
-
-</div>
-
-## Features
-
-| | |
-| --- | --- |
-| **Routes** | `/` `/guides` `/guides/:slug` `/contacts` `/agencies` `/documents` `/sources` `/media` `/review-queue` `/reports` `/settings`, each lazy-loaded |
-| **Editorial workflow** | TipTap / ProseMirror authoring, live citizen-guide preview, 27 pre-publish validation checks, NFC Levenshtein fuzzy search |
-| **Role guardrails** | `author` · `reviewer` · `publisher` · `admin` · `super_admin`, with no self-approval |
-| **Media uploads** | PNG / JPEG / WebP up to 5 MB, stored in Firebase Storage |
-| **Languages** | English · Sinhala · Tamil (`taprofind_ui_lang_v1`) |
-| **Themes** | Light and dark (`taprofind_theme_v1`) |
-| **PWA** | Standalone web manifest |
-
-## Getting started
-
-**Prerequisites:** Node.js 20+ and npm.
-
-```bash
-git clone https://github.com/senitheknath/taprofind.git
-cd taprofind
-git checkout features/admin-dashboard
-
-npm install
+```sh
+npm ci
+npm run admin:setup
 npm run dev
 ```
 
-The dev server prints a local URL, usually `http://localhost:5173`.
+Run `admin:setup` only when creating the first local admin account. It prompts for the user ID and password and stores a password hash in the private data directory. Keep that directory outside the web root. Set `TAPROFIND_DATA_DIR` to point at a different private directory.
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the dev server with hot reload |
-| `npm run build` | Create the production bundle |
-| `npm run preview` | Serve the production bundle locally |
+Vite serves the React dashboard on port 5173 and proxies `/api` and `/media` to Express on port 3001. Run `npm test`, `npm run lint`, and `npm run build` to check this mode.
 
-## Firebase
+## Firebase and Spark
 
-The app talks to the `taprofind-web` Firebase project:
+The Firebase build uses the existing staff username and password. It checks the staff profile in Firestore and uses the publisher from the sibling `data-base` checkout. Keep that checkout beside this one and run `npm ci` in both directories before building. The citizen app keeps its Google sign-in.
 
-| Service | Used for |
-| --- | --- |
-| **Auth** | Sign-in and role-based access |
-| **Firestore** | Guides, agencies, contacts, documents, sources, reports |
-| **Storage** | Media uploads |
+Start the local Auth and Firestore emulators from the database checkout.
 
-Security rules, indexes, and seed tools live on [`features/data-base`](../../tree/features/data-base). Deploy them before pointing the dashboard at a new Firebase project.
-
-> [!NOTE]
-> Firebase web config values are public identifiers, not secrets. Access is controlled by your security rules. Never commit service-account keys or `.env` files with private credentials.
-
-## Build & deploy
-
-```bash
-npm run build
+```sh
+firebase emulators:start --only auth,firestore --project demo-taprofind
 ```
 
-The output is a static SPA bundle. Publishing it to `main` is what produces the compiled Admin Dashboard build.
+From the admin checkout, run `npm run dev:firebase-emulator`. This mode uses the demo project on ports 9099 and 8085. Seed an emulator-only password account, active staff profile, citizen bootstrap, and official reference records to check publishing.
 
-> [!IMPORTANT]
-> The app uses `createBrowserRouter` with root-absolute asset paths. Host it at the domain root `/` with an SPA fallback: `/** → /index.html` (HTTP `200`). Without it, refreshing any sub-route returns `404`.
+### Deploy the dashboard
 
-<details>
-<summary><b>Rewrite examples</b></summary>
+Run these commands from the admin checkout with the Firebase CLI signed in.
 
-<br>
-
-**Firebase Hosting** · `firebase.json`
-
-```json
-{ "hosting": { "public": "dist", "rewrites": [{ "source": "**", "destination": "/index.html" }] } }
+```sh
+npm run build:firebase
+firebase hosting:channel:deploy admin-preview --only admin --project taprofind-web --expires 7d --no-authorized-domains
 ```
 
-**Netlify / Cloudflare Pages** · `_redirects`
+Open the preview URL and verify staff sign-in, the guide list, and Reviews. The preview uses the production Firebase project, so use the emulator for test edits and publications. After checking the preview, promote its exact Hosting release.
 
-```text
-/*  /index.html  200
+```sh
+firebase hosting:clone taprofind-web:admin-preview taprofind-web:live --project taprofind-web
 ```
 
-**Vercel** · `vercel.json`
+Hosting takes `dist/client` from the Firebase build. Keep source code, local credentials, dependencies, and private data outside the hosting directory. A Hosting release can be rolled back from the Firebase Hosting console.
 
-```json
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
-```
+Publishing writes the editorial guide, citizen projections, and content signal together. See [Citizen content operations](../data-base/MOBILE_CONTENT.md). The Firebase dashboard accepts public HTTPS image links and requires no Cloud Functions or Cloud Storage. Unlink reference records and images from their guides before deleting them in Firebase mode. Monitor usage against [Firestore quotas](https://firebase.google.com/docs/firestore/quotas).
 
-**Nginx**
-
-```nginx
-location / { try_files $uri $uri/ /index.html; }
-```
-
-</details>
-
-## Branches
+## Project branches
 
 | Branch | Purpose |
 | --- | --- |
-| `main` | Compiled static admin dashboard build |
-| **`features/admin-dashboard`** | Admin dashboard source (you are here) |
-| `features/data-base` | Firestore / Storage rules, indexes, seed tools |
-| `features/frontend` | Citizen mobile app (React Native + Expo) |
-| `test/json-structure` | Modular v2 JSON registries and HTML previewer |
-
-<br>
-
-<div align="center">
-  <sub>Built for citizens · <b>Taprofind</b></sub>
-</div>
+| `features/admin-dashboard` | Editable React dashboard and Express API |
+| `main` | Compiled Firebase dashboard |
+| `features/data-base` | Firestore rules, indexes, publisher, and migration tools |
+| `features/frontend` | Citizen web and mobile apps |

@@ -29,7 +29,7 @@ export function isScryptHash(value: string): boolean {
   return SCRYPT_HASH_REGEX.test(value);
 }
 
-function hashPassword(password: string): string {
+export function hashPassword(password: string): string {
   const normalized = password.normalize('NFC');
   const saltHex = crypto.randomBytes(SALT_BYTES).toString('hex');
   const derivedHex = crypto.scryptSync(normalized, saltHex, KEY_LEN).toString('hex');
@@ -181,7 +181,7 @@ export class CredentialStore {
           top.updated_at = new Date().toISOString();
         }
       }
-      await writeJsonAtomic(this.loginFilePath, parsed);
+      await writeJsonAtomic(this.loginFilePath, parsed, 0o600);
       console.log(
         `[Taprofind Auth] Upgraded ${upgradedCount} plain-text password(s) in login.json to scrypt hashes.`,
       );

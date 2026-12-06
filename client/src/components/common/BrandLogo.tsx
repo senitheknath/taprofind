@@ -1,55 +1,36 @@
-import type React from 'react';
-import { BRAND_NAME, getBrandLogo, type BrandLogoVariant } from '../../brand';
-import { useApp } from '../../contexts/appContextStore';
+import type { CSSProperties } from "react";
+import { BRAND_NAME, getBrandLogo, type BrandLogoVariant } from "../../brand";
+
+interface BrandLogoProps {
+  size?: number | null;
+  variant?: BrandLogoVariant;
+  surface?: "auto" | "dark";
+  decorative?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}
 
 export function BrandLogo({
   size = 34,
-  variant = 'main',
-  surface = 'auto',
-  decorative,
-  className = '',
+  variant = "main",
+  surface = "auto",
+  decorative = variant === "main",
+  className = "",
   style,
-}: {
-  size?: number | null;
-  variant?: BrandLogoVariant;
-  surface?: 'auto' | 'dark';
-  decorative?: boolean;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
-  const { theme } = useApp();
-  const isDark = surface === 'dark' || theme === 'dark';
-  const asset = getBrandLogo(variant, isDark);
+}: BrandLogoProps) {
+  const asset = getBrandLogo(variant, true);
+  const height = size ?? asset.height;
+  const width = Math.round((asset.width / asset.height) * height);
 
-  const isDecorative = decorative ?? variant === 'main';
-  const alt = isDecorative ? '' : BRAND_NAME;
-
-  if (variant === 'horizontal') {
-    const height = size ?? asset.height;
-    const width = size ? Math.round((asset.width / asset.height) * size) : asset.width;
-    return (
-      <img
-        src={asset.src}
-        alt={alt}
-        aria-hidden={isDecorative || undefined}
-        width={width}
-        height={height}
-        className={`h-auto shrink-0 object-contain ${size ? 'w-auto' : ''} ${className}`.trim()}
-        style={size ? { height: size, ...style } : style}
-      />
-    );
-  }
-
-  const dim = size ?? asset.width;
   return (
-    <img
-      src={asset.src}
-      alt={alt}
-      aria-hidden={isDecorative || undefined}
-      width={dim}
-      height={dim}
-      className={`shrink-0 object-contain ${className}`.trim()}
-      style={size ? { width: size, height: size, ...style } : style}
+    <span
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : BRAND_NAME}
+      aria-hidden={decorative || undefined}
+      data-horizontal={variant === "horizontal" ? "" : undefined}
+      data-reversed={surface === "dark" ? "" : undefined}
+      className={"brand-logo inline-block shrink-0 " + className}
+      style={{ width, height, maskImage: `url("${asset.src}")`, ...style }}
     />
   );
 }

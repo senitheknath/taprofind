@@ -20,10 +20,10 @@ const en = {
   'app.skipToContent': 'Skip to main content',
   'app.openMenu': 'Open navigation menu',
   'app.closeMenu': 'Close navigation menu',
-  'app.openSearch': 'Open global search',
   'app.primaryNav': 'Primary navigation',
-  'app.offlineBanner': "You're offline. Showing saved guides.",
+  'app.offlineBanner': "You're offline. Reconnect to save changes.",
   'nav.dashboard': 'Dashboard',
+  'app.pageNotFound': 'Page not found',
   'nav.guides': 'Guides',
   'nav.contacts': 'Contacts',
   'nav.agencies': 'Agencies',
@@ -40,14 +40,18 @@ const en = {
   'actions.remove': 'Remove',
   'actions.archive': 'Archive',
   'actions.restore': 'Restore',
-  'actions.duplicate': 'Duplicate',
   'actions.search': 'Search',
+  'actions.retry': 'Try again',
+  'search.failed': 'Search is temporarily unavailable.',
   'actions.filter': 'Filter',
   'actions.clearFilters': 'Clear filters',
   'actions.cancel': 'Cancel',
   'actions.close': 'Close',
   'actions.publishGuide': 'Publish',
   'actions.republish': 'Republish',
+  'actions.addImageLink': 'Add image link',
+  'fields.imageUrl': 'Image URL',
+  'confirm.linkedRecord': 'Remove this item from its guides before deleting.',
   'actions.uploadImage': 'Upload image',
   'actions.copy': 'Copy',
   'actions.copied': 'Copied',
@@ -71,19 +75,15 @@ const en = {
   'actions.saveChanges': 'Save changes',
   'actions.createAndAttach': 'Create and attach',
   'actions.verifyToday': 'Verify today',
-  'actions.sendForReview': 'Send',
+  'actions.submitGuide': 'Submit',
+  'actions.addStepDetail': 'Add detail',
+  'actions.removeStepDetail': 'Remove {detail}',
   'actions.requestChanges': 'Return',
   'actions.approveGuide': 'Approve',
   'actions.addBlock': 'Add block',
   'actions.addWarning': 'Add warning',
-  'actions.postNote': 'Add note',
-  'actions.resolve': 'Resolve',
-  'actions.reopen': 'Reopen',
-  'actions.history': 'Versions ({count})',
   'actions.reloadDisk': 'Reload',
   'actions.overwriteDisk': 'Overwrite',
-  'actions.viewDetails': 'Details',
-  'actions.hideDetails': 'Hide',
   'actions.dismiss': 'Dismiss',
   'actions.viewAll': 'All',
   'status.draft': 'Draft',
@@ -93,7 +93,6 @@ const en = {
   'status.archived': 'Archived',
   'status.deprecated': 'Deprecated',
   'status.active': 'Active',
-  'status.overdue': 'Overdue',
   'status.missing': 'Missing',
   'states.loadingGuides': 'Loading guides',
   'states.loadingDocuments': 'Loading documents',
@@ -126,7 +125,6 @@ const en = {
   'fields.owner': 'Owner',
   'fields.lastUpdated': 'Last updated',
   'fields.lastVerified': 'Last verified',
-  'fields.nextReview': 'Next review',
   'fields.slug': 'Slug',
   'fields.source': 'Source',
   'fields.link': 'Link',
@@ -135,6 +133,13 @@ const en = {
   'fields.openingHours': 'Opening hours',
   'fields.fee': 'Fee',
   'fields.duration': 'Duration',
+  'fields.durationMin': 'Minimum',
+  'fields.durationMax': 'Maximum (optional)',
+  'fields.durationUnit': 'Unit',
+  'fields.savedDuration': 'Saved duration: {duration}',
+  'durationUnit.minutes': 'Minutes',
+  'durationUnit.hours': 'Hours',
+  'durationUnit.days': 'Days',
   'fields.serviceName': 'Service',
   'fields.variant': 'Variant',
   'fields.agency': 'Agency',
@@ -144,13 +149,17 @@ const en = {
   'fields.whereToGo': 'Where to go',
   'fields.howToGetGuide': 'Related guide (optional)',
   'fields.action': 'Action',
-  'fields.channel': 'Channel',
-  'fields.appliesWhen': 'Applies when (optional)',
+  'fields.stepMethod': 'How to complete this step',
+  'stepMethod.online': 'Online',
+  'stepMethod.in_person': 'In person',
+  'stepMethod.app': 'Mobile app',
+  'stepMethod.phone': 'By phone',
+  'stepMethod.post': 'By post',
+  'stepMethod.bank': 'Through a bank',
+  'stepMethod.third_party': 'Through a third party',
   'fields.eligibility': 'Eligibility',
-  'fields.outcome': 'Outcome',
   'fields.searchTerms': 'Search terms',
   'fields.commonMistakes': 'Common mistakes',
-  'fields.confidence': 'Verification',
   'fields.validFrom': 'Valid from',
   'fields.chargeType': 'Fee type',
   'fields.requirementLevel': 'Requirement level',
@@ -190,7 +199,6 @@ const en = {
   'empty.noMedia': 'No media yet',
   'empty.noReports': 'No activity yet',
   'empty.noReviewQueue': 'No guides in review',
-  'empty.noSnapshots': 'No saved versions yet',
   'empty.noMatches': 'No matching records found',
   'msg.guideCreated': 'Guide saved',
   'msg.guideSaved': 'Guide saved',
@@ -199,8 +207,7 @@ const en = {
   'msg.guideApproved': 'Guide approved',
   'msg.guidePublished': 'Guide published',
   'msg.guideReturned': 'Guide returned to draft',
-  'msg.guideSubmitted': 'Guide sent for review',
-  'msg.guideRestored': 'v{version} restored',
+  'msg.guideSubmitted': 'Guide added to Reviews',
   'msg.documentSaved': 'Document saved',
   'msg.documentArchived': 'Document archived',
   'msg.documentRestored': 'Document restored',
@@ -223,15 +230,17 @@ const en = {
   'msg.blockRemoved': 'Block removed',
   'msg.sharedUpdated': 'Shared item updated',
   'msg.sharedAttached': 'Saved and attached',
-  'msg.reloadedDisk': 'Reloaded saved version',
+  'msg.reloadedDisk': 'Reloaded saved guide',
   'msg.loadFailed': 'Could not load {items}. Select Refresh.',
   'msg.saveFailed': 'Could not save {item}. Check required fields.',
   'msg.deleteFailed': 'Could not delete {item}.',
   'msg.updateFailed': 'Could not update {item}.',
   'msg.uploadFailed': 'Upload failed. Use PNG, JPG, or WebP under 5 MB.',
   'msg.workflowBlocked': 'Action blocked. Check permissions.',
+  'msg.publishBlocked': 'Cannot publish',
   'msg.invalidAmount': 'Fee not valid. Enter a number or Free.',
   'msg.invalidDuration': 'Duration not valid. Enter like 3–14 days.',
+  'msg.invalidStepDuration': 'Enter a non-negative minimum and a maximum at least as large.',
   'msg.titleRequired': 'Title is required',
   'msg.slugAdjusted': 'Slug adjusted',
   'dashboard.totalGuides': 'Guides',
@@ -245,8 +254,6 @@ const en = {
   'dashboard.recentGuides': 'Recent',
   'dashboard.contentHealth': 'Checks',
   'dashboard.missingTranslations': 'Untranslated',
-  'dashboard.pastReviewDue': 'Overdue',
-  'dashboard.unverifiedGuides': 'Unverified',
   'guides.filterPlaceholder': 'Search guides',
   'guides.allStatuses': 'All statuses',
   'guides.allCategories': 'All categories',
@@ -273,9 +280,8 @@ const en = {
   'reports.colAction': 'Action',
   'reports.colOwner': 'Owner',
   'reports.colDate': 'Date',
-  'review.openComments': '{count} open notes',
   'review.selfApprovalNote': 'Another reviewer must approve.',
-  'settings.officerRoleTitle': 'Role',
+  'settings.accountTitle': 'Account',
   'settings.readOnly': 'Read only',
   'settings.systemThemeTitle': 'Theme',
   'settings.themeLight': 'Light',
@@ -296,26 +302,16 @@ const en = {
   'newGuide.servicePlaceholder': 'Taxpayer ID',
   'newGuide.chooseTemplate': 'Template',
   'newGuide.blankTitle': 'Blank guide',
-  'history.title': 'Version history',
-  'history.snapshots': 'Versions',
-  'history.comparing': 'v{snap} vs v{current}',
-  'history.snapshotLabel': 'Version {version}',
-  'history.currentLabel': 'Current v{version}',
   'editor.untitled': 'Untitled guide',
   'editor.basicsTitle': 'Details',
   'editor.languageStatus': 'Status',
+  'editor.guideStatus': 'Guide status',
   'editor.contentBlocks': 'Blocks ({count})',
-  'editor.readyToPublishPass': 'Ready',
-  'editor.readyToPublishFail': 'Fix errors',
-  'editor.errorCount': '{count} errors',
-  'editor.warningCount': '{count} warnings',
   'editor.slugLockedHint': 'Locked after publish',
   'editor.slugAutoHint': 'Auto from title',
   'editor.conflictTitle': 'Edit conflict',
-  'editor.conflictBody': 'v{version} saved at {time}. Reload or overwrite.',
+  'editor.conflictBody': 'Another edit was saved at {time}. Reload or overwrite.',
   'editor.selfApprovalBanner': 'Another reviewer must approve.',
-  'editor.blockComments': 'Notes ({count})',
-  'editor.blockNotePlaceholder': 'Add note',
   'editor.enFallbackLabel': 'EN fallback',
   'editor.calloutStyle': 'Callout style',
   'editor.calloutWarning': 'Warning',
@@ -343,31 +339,19 @@ const en = {
   'editor.addLink': 'Add link',
   'editor.removeLink': 'Remove link',
   'editor.infoCallout': 'Info',
-  'editor.warningCallout': 'Warning',
   'editor.richPlaceholder': 'Instructions',
   'preview.viewport': 'Preview size',
   'preview.phone': 'Phone',
-  'preview.tablet': 'Tablet',
   'preview.desktop': 'Desktop',
   'preview.language': 'Preview language',
-  'preview.screenMode': 'Preview screen',
-  'preview.modeGuide': 'Guide',
-  'preview.modeSearchCard': 'Search card',
-  'preview.modeHome': 'Category view',
-  'preview.editMode': 'Edit mode',
-  'preview.citizenMode': 'Citizen view',
+  'preview.guide': 'Guide preview',
   'citizen.guideLabel': 'Guide',
   'citizen.stepLabel': 'Step',
-  'citizen.verified': 'Last verified',
-  'citizen.unverifiedWarning': 'Draft information. Pending official verification.',
-  'citizen.outdatedWarning': 'Past review date. Confirm details with the official agency.',
   'citizen.infoOnlyNotice':
     'Information-only guide. Confirm current fees and forms with the official agency.',
   'citizen.estCost': 'Fees',
   'citizen.estTime': 'Processing time',
-  'citizen.validity': 'Validity',
   'citizen.whoCanApply': 'Who can apply',
-  'citizen.outcome': 'Expected outcome',
   'citizen.requiredDocs': 'Required documents',
   'citizen.whereToGo': 'Where to go',
   'citizen.stepsTitle': 'Steps',
@@ -381,12 +365,7 @@ const en = {
   'citizen.free': 'Free',
   'citizen.enFallback': 'EN fallback',
   'citizen.varies': 'Varies',
-  'citizen.notSet': 'Not set',
-  'citizen.searchPlaceholder': 'Search guides',
-  'citizen.categoryServices': '{category} services',
-  'citizen.searchCardHeading': 'Search card preview',
   'citizen.summaryPlaceholder': 'Guide summary appears here',
-  'citizen.appliesWhen': 'Applies when',
   'template.apply': 'Apply',
   'template.renew': 'Renew',
   'template.replace': 'Replace',
@@ -401,8 +380,8 @@ const en = {
   'block.faq': 'Question',
   'editor.moreOptions': 'More options',
   'editor.dragBlock': 'Reorder',
-  'editor.toggleNotes': 'Notes',
   'auth.signIn': 'Sign in',
+  'auth.organization': 'Government Information Center',
   'auth.signingIn': 'Signing in',
   'auth.signOut': 'Sign out',
   'auth.username': 'Username',
@@ -410,6 +389,7 @@ const en = {
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
   'auth.invalidCredentials': 'Incorrect username or password',
+  'auth.unavailable': 'Sign-in is temporarily unavailable. Try again.',
   'auth.rateLimited': 'Too many attempts. Try again in {count} minutes',
   'auth.rateLimitedOne': 'Too many attempts. Try again in 1 minute',
   'auth.sessionExpired': 'Session expired',
@@ -424,10 +404,10 @@ const si: Record<TranslationKey, string> = {
   'app.skipToContent': 'ප්‍රධාන අන්තර්ගතයට යන්න',
   'app.openMenu': 'සංචාලන මෙනුව විවෘත කරන්න',
   'app.closeMenu': 'සංචාලන මෙනුව වසන්න',
-  'app.openSearch': 'සෙවුම විවෘත කරන්න',
   'app.primaryNav': 'ප්‍රධාන සංචාලනය',
-  'app.offlineBanner': 'ඔබ නොබැඳිව ඇත. සුරැකි මාර්ගෝපදේශ පෙන්වයි.',
+  'app.offlineBanner': 'ඔබ නොබැඳිව ඇත. වෙනස්කම් සුරැකීමට නැවත සම්බන්ධ වන්න.',
   'nav.dashboard': 'උපකරණ පුවරුව',
+  'app.pageNotFound': 'පිටුව හමු නොවීය',
   'nav.guides': 'මාර්ගෝපදේශ',
   'nav.contacts': 'සම්බන්ධතා',
   'nav.agencies': 'ආයතන',
@@ -444,14 +424,18 @@ const si: Record<TranslationKey, string> = {
   'actions.remove': 'ඉවත් කරන්න',
   'actions.archive': 'සංරක්ෂණය',
   'actions.restore': 'ප්‍රතිසාධනය',
-  'actions.duplicate': 'පිටපත් කරන්න',
   'actions.search': 'සොයන්න',
+  'actions.retry': 'නැවත උත්සාහ කරන්න',
+  'search.failed': 'සෙවුම තාවකාලිකව ලබා ගත නොහැක.',
   'actions.filter': 'පෙරහන්',
   'actions.clearFilters': 'පෙරහන් ඉවත් කරන්න',
   'actions.cancel': 'අවලංගු කරන්න',
   'actions.close': 'වසන්න',
   'actions.publishGuide': 'පළ කරන්න', // needs review
   'actions.republish': 'නැවත පළ කරන්න',
+  'actions.addImageLink': 'රූප සබැඳිය එක් කරන්න',
+  'fields.imageUrl': 'රූප URL එක',
+  'confirm.linkedRecord': 'මකා දැමීමට පෙර අයිතමය මාර්ගෝපදේශවලින් ඉවත් කරන්න.',
   'actions.uploadImage': 'රූපය උඩුගත කරන්න',
   'actions.copy': 'පිටපත් කරන්න',
   'actions.copied': 'පිටපත් විය',
@@ -475,19 +459,15 @@ const si: Record<TranslationKey, string> = {
   'actions.saveChanges': 'වෙනස්කම් සුරකින්න',
   'actions.createAndAttach': 'සාදා අමුණන්න',
   'actions.verifyToday': 'අද තහවුරු කරන්න',
-  'actions.sendForReview': 'යවන්න', // needs review
+  'actions.submitGuide': 'ඉදිරිපත් කරන්න',
+  'actions.addStepDetail': 'විස්තරයක් එක් කරන්න',
+  'actions.removeStepDetail': '{detail} ඉවත් කරන්න',
   'actions.requestChanges': 'ආපසු යවන්න', // needs review
   'actions.approveGuide': 'අනුමත කරන්න', // needs review
   'actions.addBlock': 'කොටසක් එක් කරන්න',
   'actions.addWarning': 'අවවාදයක් එක් කරන්න',
-  'actions.postNote': 'සටහනක් එක් කරන්න',
-  'actions.resolve': 'විසඳන්න',
-  'actions.reopen': 'නැවත විවෘත කරන්න',
-  'actions.history': 'අනුවාද ({count})', // needs review
   'actions.reloadDisk': 'නැවත පූරණය', // needs review
   'actions.overwriteDisk': 'උඩින් ලියන්න', // needs review
-  'actions.viewDetails': 'විස්තර',
-  'actions.hideDetails': 'සඟවන්න',
   'actions.dismiss': 'ඉවත් කරන්න',
   'actions.viewAll': 'සියල්ල', // needs review
   'status.draft': 'කෙටුම්පත',
@@ -497,7 +477,6 @@ const si: Record<TranslationKey, string> = {
   'status.archived': 'සංරක්ෂිතයි',
   'status.deprecated': 'යල් පැන ඇත',
   'status.active': 'සක්‍රීයයි',
-  'status.overdue': 'කල් ඉකුත්',
   'status.missing': 'නොමැත',
   'states.loadingGuides': 'මාර්ගෝපදේශ පූරණය වෙමින්',
   'states.loadingDocuments': 'ලේඛන පූරණය වෙමින්',
@@ -530,7 +509,6 @@ const si: Record<TranslationKey, string> = {
   'fields.owner': 'හිමිකරු',
   'fields.lastUpdated': 'අවසන් යාවත්කාලීනය',
   'fields.lastVerified': 'අවසන් වරට තහවුරු කළේ',
-  'fields.nextReview': 'ඊළඟ සමාලෝචනය',
   'fields.slug': 'URL නාමය',
   'fields.source': 'මූලාශ්‍රය',
   'fields.link': 'සබැඳිය',
@@ -539,6 +517,13 @@ const si: Record<TranslationKey, string> = {
   'fields.openingHours': 'විවෘත වේලාවන්',
   'fields.fee': 'ගාස්තුව',
   'fields.duration': 'කාලසීමාව',
+  'fields.durationMin': 'අවමය',
+  'fields.durationMax': 'උපරිමය (විකල්ප)',
+  'fields.durationUnit': 'ඒකකය',
+  'fields.savedDuration': 'සුරැකි කාලසීමාව: {duration}',
+  'durationUnit.minutes': 'මිනිත්තු',
+  'durationUnit.hours': 'පැය',
+  'durationUnit.days': 'දින',
   'fields.serviceName': 'සේවාව', // needs review
   'fields.variant': 'ප්‍රභේදය',
   'fields.agency': 'ආයතනය',
@@ -548,13 +533,17 @@ const si: Record<TranslationKey, string> = {
   'fields.whereToGo': 'යා යුතු ස්ථානය',
   'fields.howToGetGuide': 'අදාළ මාර්ගෝපදේශය (විකල්ප)',
   'fields.action': 'ක්‍රියාව',
-  'fields.channel': 'මාර්ගය',
-  'fields.appliesWhen': 'අදාළ වන විට (විකල්ප)',
+  'fields.stepMethod': 'මෙම පියවර සම්පූර්ණ කරන ආකාරය',
+  'stepMethod.online': 'මාර්ගගතව',
+  'stepMethod.in_person': 'පෞද්ගලිකව පැමිණ',
+  'stepMethod.app': 'ජංගම යෙදුමෙන්',
+  'stepMethod.phone': 'දුරකථනයෙන්',
+  'stepMethod.post': 'තැපෑලෙන්',
+  'stepMethod.bank': 'බැංකුවක් හරහා',
+  'stepMethod.third_party': 'තුන්වන පාර්ශ්වයක් හරහා',
   'fields.eligibility': 'සුදුසුකම්', // needs review
-  'fields.outcome': 'ප්‍රතිඵලය', // needs review
   'fields.searchTerms': 'සෙවුම් පද',
   'fields.commonMistakes': 'සාමාන්‍ය වැරදි',
-  'fields.confidence': 'තහවුරු මට්ටම', // needs review
   'fields.validFrom': 'වලංගු ආරම්භය',
   'fields.chargeType': 'ගාස්තු වර්ගය',
   'fields.requirementLevel': 'අවශ්‍යතා මට්ටම',
@@ -594,7 +583,6 @@ const si: Record<TranslationKey, string> = {
   'empty.noMedia': 'තවම මාධ්‍ය නොමැත',
   'empty.noReports': 'තවම ක්‍රියාකාරකම් නොමැත',
   'empty.noReviewQueue': 'සමාලෝචනයේ මාර්ගෝපදේශ නොමැත',
-  'empty.noSnapshots': 'තවම සුරැකි අනුවාද නොමැත',
   'empty.noMatches': 'ගැළපෙන වාර්තා හමු නොවීය',
   'msg.guideCreated': 'මාර්ගෝපදේශය සුරකින ලදී',
   'msg.guideSaved': 'මාර්ගෝපදේශය සුරකින ලදී',
@@ -603,8 +591,7 @@ const si: Record<TranslationKey, string> = {
   'msg.guideApproved': 'මාර්ගෝපදේශය අනුමත කළා',
   'msg.guidePublished': 'මාර්ගෝපදේශය පළ කළා',
   'msg.guideReturned': 'කෙටුම්පතට ආපසු යවන ලදී',
-  'msg.guideSubmitted': 'සමාලෝචනය සඳහා යවන ලදී',
-  'msg.guideRestored': 'v{version} ප්‍රතිස්ථාපනය විය', // needs review
+  'msg.guideSubmitted': 'මාර්ගෝපදේශය සමාලෝචන ලැයිස්තුවට එක් කරන ලදී',
   'msg.documentSaved': 'ලේඛනය සුරකින ලදී',
   'msg.documentArchived': 'ලේඛනය සංරක්ෂණය කළා',
   'msg.documentRestored': 'ලේඛනය ප්‍රතිසාධනය කළා',
@@ -627,15 +614,17 @@ const si: Record<TranslationKey, string> = {
   'msg.blockRemoved': 'කොටස ඉවත් කළා',
   'msg.sharedUpdated': 'හවුල් අයිතමය යාවත්කාලීන කළා',
   'msg.sharedAttached': 'සුරැකි අමුණන ලදී', // needs review
-  'msg.reloadedDisk': 'සුරැකි අනුවාදය පූරණය විය', // needs review
+  'msg.reloadedDisk': 'සුරැකි මාර්ගෝපදේශය පූරණය විය',
   'msg.loadFailed': '{items} පූරණය අසාර්ථකයි. නැවුම් කරන්න.', // needs review
   'msg.saveFailed': '{item} සුරැකීම අසාර්ථකයි. අවශ්‍ය ක්ෂේත්‍ර පරීක්ෂා කරන්න.', // needs review
   'msg.deleteFailed': '{item} මැකීම අසාර්ථකයි.', // needs review
   'msg.updateFailed': '{item} යාවත්කාලීන අසාර්ථකයි.', // needs review
   'msg.uploadFailed': 'උඩුගත අසාර්ථකයි. 5 MB ට අඩු PNG, JPG, හෝ WebP භාවිතා කරන්න.', // needs review
   'msg.workflowBlocked': 'ක්‍රියාව අවහිරයි. අවසර පරීක්ෂා කරන්න.', // needs review
+  'msg.publishBlocked': 'ප්‍රකාශ කළ නොහැක',
   'msg.invalidAmount': 'ගාස්තුව වලංගු නැත. අංකයක් හෝ Free ඇතුළත් කරන්න.', // needs review
   'msg.invalidDuration': 'කාලය වලංගු නැත. 3–14 දින ලෙස ඇතුළත් කරන්න.', // needs review
+  'msg.invalidStepDuration': 'ශූන්‍යය හෝ ඊට වැඩි අවමයක් සහ ඊට නොඅඩු උපරිමයක් ඇතුළත් කරන්න.',
   'msg.titleRequired': 'මාතෘකාව අවශ්‍යයි',
   'msg.slugAdjusted': 'Slug සකස් කෙරිණි', // needs review
   'dashboard.totalGuides': 'මාර්ගෝපදේශ', // needs review
@@ -649,8 +638,6 @@ const si: Record<TranslationKey, string> = {
   'dashboard.recentGuides': 'මෑත', // needs review
   'dashboard.contentHealth': 'පරීක්ෂා', // needs review
   'dashboard.missingTranslations': 'පරිවර්තන නැති', // needs review
-  'dashboard.pastReviewDue': 'කල් ඉකුත්', // needs review
-  'dashboard.unverifiedGuides': 'තහවුරු නොකළ', // needs review
   'guides.filterPlaceholder': 'මාර්ගෝපදේශ සොයන්න', // needs review
   'guides.allStatuses': 'සියලු තත්ත්වයන්',
   'guides.allCategories': 'සියලු ප්‍රවර්ග',
@@ -677,9 +664,8 @@ const si: Record<TranslationKey, string> = {
   'reports.colAction': 'ක්‍රියාව',
   'reports.colOwner': 'හිමිකරු',
   'reports.colDate': 'දිනය',
-  'review.openComments': 'විවෘත සටහන් {count}',
   'review.selfApprovalNote': 'වෙනත් සමාලෝචකයෙකු අනුමත කළ යුතුය.', // needs review
-  'settings.officerRoleTitle': 'භූමිකාව', // needs review
+  'settings.accountTitle': 'ගිණුම',
   'settings.readOnly': 'කියවීමට පමණි',
   'settings.systemThemeTitle': 'තේමාව', // needs review
   'settings.themeLight': 'ආලෝක', // needs review
@@ -700,26 +686,16 @@ const si: Record<TranslationKey, string> = {
   'newGuide.servicePlaceholder': 'බදු හඳුනාගැනීම', // needs review
   'newGuide.chooseTemplate': 'අච්චුව',
   'newGuide.blankTitle': 'හිස් මාර්ගෝපදේශය',
-  'history.title': 'අනුවාද ඉතිහාසය',
-  'history.snapshots': 'අනුවාද', // needs review
-  'history.comparing': 'v{snap} හා v{current}', // needs review
-  'history.snapshotLabel': 'අනුවාදය {version}',
-  'history.currentLabel': 'වත්මන් v{version}',
   'editor.untitled': 'මාතෘකාවක් නැති මාර්ගෝපදේශය',
   'editor.basicsTitle': 'විස්තර', // needs review
   'editor.languageStatus': 'තත්ත්වය', // needs review
+  'editor.guideStatus': 'මාර්ගෝපදේශ තත්ත්වය',
   'editor.contentBlocks': 'කොටස් ({count})', // needs review
-  'editor.readyToPublishPass': 'සූදානම්', // needs review
-  'editor.readyToPublishFail': 'දෝෂ නිවැරදි කරන්න', // needs review
-  'editor.errorCount': 'දෝෂ {count}',
-  'editor.warningCount': 'අවවාද {count}',
   'editor.slugLockedHint': 'පළ කිරීමෙන් පසු අගුළු දැමේ', // needs review
   'editor.slugAutoHint': 'මාතෘකාවෙන් ස්වයංක්‍රීයව', // needs review
   'editor.conflictTitle': 'සංස්කරණ ගැටුම', // needs review
-  'editor.conflictBody': 'v{version} {time} ට සුරකින ලදී. පූරණය හෝ උඩින් ලියන්න.', // needs review
+  'editor.conflictBody': 'වෙනත් සංස්කරණයක් {time} ට සුරකින ලදී. නැවත පූරණය කරන්න හෝ උඩින් ලියන්න.',
   'editor.selfApprovalBanner': 'වෙනත් සමාලෝචකයෙකු අනුමත කළ යුතුය.', // needs review
-  'editor.blockComments': 'සටහන් ({count})', // needs review
-  'editor.blockNotePlaceholder': 'සටහනක් එක් කරන්න', // needs review
   'editor.enFallbackLabel': 'EN fallback',
   'editor.calloutStyle': 'පණිවිඩ වර්ගය',
   'editor.calloutWarning': 'අවවාදය',
@@ -747,30 +723,18 @@ const si: Record<TranslationKey, string> = {
   'editor.addLink': 'සබැඳිය එක් කරන්න', // needs review
   'editor.removeLink': 'සබැඳිය ඉවත් කරන්න',
   'editor.infoCallout': 'තොරතුරු',
-  'editor.warningCallout': 'අවවාදය',
   'editor.richPlaceholder': 'උපදෙස්', // needs review
   'preview.viewport': 'පෙරදසුන් ප්‍රමාණය',
   'preview.phone': 'දුරකථනය',
-  'preview.tablet': 'ටැබ්ලටය',
   'preview.desktop': 'පරිගණකය',
   'preview.language': 'පෙරදසුන් භාෂාව',
-  'preview.screenMode': 'පෙරදසුන් තිරය',
-  'preview.modeGuide': 'මාර්ගෝපදේශය',
-  'preview.modeSearchCard': 'සෙවුම් කාඩ්පත',
-  'preview.modeHome': 'ප්‍රවර්ග දසුන',
-  'preview.editMode': 'සංස්කරණ ප්‍රකාරය',
-  'preview.citizenMode': 'පුරවැසි දසුන',
+  'preview.guide': 'මාර්ගෝපදේශ පෙරදසුන',
   'citizen.guideLabel': 'මාර්ගෝපදේශය',
   'citizen.stepLabel': 'පියවර',
-  'citizen.verified': 'අවසන් වරට තහවුරු කළේ',
-  'citizen.unverifiedWarning': 'කෙටුම්පත් තොරතුරු. නිල තහවුරු කිරීම අපේක්ෂිතය.',
-  'citizen.outdatedWarning': 'සමාලෝචන දිනය ඉක්මවා ඇත. නිල ආයතනය සමඟ තහවුරු කර ගන්න.',
   'citizen.infoOnlyNotice': 'තොරතුරු මාර්ගෝපදේශයක් පමණි. නිල ආයතනය සමඟ වත්මන් ගාස්තු තහවුරු කර ගන්න.',
   'citizen.estCost': 'ගාස්තු',
   'citizen.estTime': 'ගතවන කාලය',
-  'citizen.validity': 'වලංගු කාලය',
   'citizen.whoCanApply': 'අයදුම් කළ හැක්කේ කාටද',
-  'citizen.outcome': 'අපේක්ෂිත ප්‍රතිඵලය',
   'citizen.requiredDocs': 'අවශ්‍ය ලේඛන',
   'citizen.whereToGo': 'යා යුතු ස්ථානය',
   'citizen.stepsTitle': 'පියවර',
@@ -784,12 +748,7 @@ const si: Record<TranslationKey, string> = {
   'citizen.free': 'නොමිලේ',
   'citizen.enFallback': 'EN fallback',
   'citizen.varies': 'වෙනස් වේ',
-  'citizen.notSet': 'සකසා නැත',
-  'citizen.searchPlaceholder': 'මාර්ගෝපදේශ සොයන්න',
-  'citizen.categoryServices': '{category} සේවා',
-  'citizen.searchCardHeading': 'සෙවුම් කාඩ්පත් පෙරදසුන',
   'citizen.summaryPlaceholder': 'මාර්ගෝපදේශ සාරාංශය මෙහි පෙන්වයි',
-  'citizen.appliesWhen': 'අදාළ වන විට',
   'template.apply': 'අයදුම්', // needs review
   'template.renew': 'අලුත් කිරීම', // needs review
   'template.replace': 'ප්‍රතිස්ථාපනය', // needs review
@@ -804,8 +763,8 @@ const si: Record<TranslationKey, string> = {
   'block.faq': 'ප්‍රශ්නය', // needs review
   'editor.moreOptions': 'තව විකල්ප', // needs review
   'editor.dragBlock': 'පිළිවෙල වෙනස් කරන්න', // needs review
-  'editor.toggleNotes': 'සටහන්', // needs review
   'auth.signIn': 'පිවිසෙන්න', // needs review
+  'auth.organization': 'රජයේ තොරතුරු කේන්ද්‍රය',
   'auth.signingIn': 'පිවිසෙමින්', // needs review
   'auth.signOut': 'පිටවන්න', // needs review
   'auth.username': 'පරිශීලක නාමය', // needs review
@@ -813,6 +772,7 @@ const si: Record<TranslationKey, string> = {
   'auth.showPassword': 'මුරපදය පෙන්වන්න', // needs review
   'auth.hidePassword': 'මුරපදය සඟවන්න', // needs review
   'auth.invalidCredentials': 'පරිශීලක නාමය හෝ මුරපදය වැරදිය', // needs review
+  'auth.unavailable': 'පිවිසීම තාවකාලිකව ලබා ගත නොහැක. නැවත උත්සාහ කරන්න.',
   'auth.rateLimited': 'උත්සාහයන් වැඩිය. මිනිත්තු {count}කින් නැවත උත්සාහ කරන්න', // needs review
   'auth.rateLimitedOne': 'උත්සාහයන් වැඩිය. මිනිත්තු 1කින් නැවත උත්සාහ කරන්න', // needs review
   'auth.sessionExpired': 'සැසිය කල් ඉකුත් විය', // needs review
@@ -825,10 +785,10 @@ const ta: Record<TranslationKey, string> = {
   'app.skipToContent': 'முதன்மை உள்ளடக்கத்திற்குச் செல்லவும்',
   'app.openMenu': 'வழிசெலுத்தல் பட்டியைத் திறக்கவும்',
   'app.closeMenu': 'வழிசெலுத்தல் பட்டியை மூடவும்',
-  'app.openSearch': 'தேடலைத் திறக்கவும்',
   'app.primaryNav': 'முதன்மை வழிசெலுத்தல்',
-  'app.offlineBanner': 'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். சேமித்த வழிகாட்டிகள் காட்டப்படுகின்றன.',
+  'app.offlineBanner': 'இணைப்பு இல்லை. மாற்றங்களைச் சேமிக்க மீண்டும் இணைக்கவும்.',
   'nav.dashboard': 'முகப்பு',
+  'app.pageNotFound': 'பக்கம் கிடைக்கவில்லை',
   'nav.guides': 'வழிகாட்டிகள்',
   'nav.contacts': 'தொடர்புகள்',
   'nav.agencies': 'நிறுவனங்கள்',
@@ -845,14 +805,18 @@ const ta: Record<TranslationKey, string> = {
   'actions.remove': 'அகற்று',
   'actions.archive': 'காப்பகப்படுத்து',
   'actions.restore': 'மீட்டமை',
-  'actions.duplicate': 'நகலெடு',
   'actions.search': 'தேடு',
+  'actions.retry': 'மீண்டும் முயலவும்',
+  'search.failed': 'தேடல் தற்காலிகமாகக் கிடைக்கவில்லை.',
   'actions.filter': 'வடிகட்டு',
   'actions.clearFilters': 'வடிகட்டிகளை அழி',
   'actions.cancel': 'ரத்து செய்',
   'actions.close': 'மூடு',
   'actions.publishGuide': 'வெளியிடு', // needs review
   'actions.republish': 'மீண்டும் வெளியிடு',
+  'actions.addImageLink': 'பட இணைப்பைச் சேர்',
+  'fields.imageUrl': 'பட URL',
+  'confirm.linkedRecord': 'நீக்குவதற்கு முன் இந்த உருப்படியை வழிகாட்டிகளிலிருந்து அகற்றவும்.',
   'actions.uploadImage': 'படத்தைப் பதிவேற்று',
   'actions.copy': 'நகலெடு',
   'actions.copied': 'நகலெடுக்கப்பட்டது',
@@ -876,19 +840,15 @@ const ta: Record<TranslationKey, string> = {
   'actions.saveChanges': 'மாற்றங்களைச் சேமி',
   'actions.createAndAttach': 'உருவாக்கி இணை',
   'actions.verifyToday': 'இன்று சரிபார்',
-  'actions.sendForReview': 'அனுப்பு', // needs review
+  'actions.submitGuide': 'சமர்ப்பிக்கவும்',
+  'actions.addStepDetail': 'விவரம் சேர்',
+  'actions.removeStepDetail': '{detail} நீக்கு',
   'actions.requestChanges': 'திருப்பு', // needs review
   'actions.approveGuide': 'ஒப்புதல்', // needs review
   'actions.addBlock': 'பகுதியைச் சேர்',
   'actions.addWarning': 'எச்சரிக்கையைச் சேர்',
-  'actions.postNote': 'குறிப்பைச் சேர்',
-  'actions.resolve': 'தீர்க்கப்பட்டது',
-  'actions.reopen': 'மீண்டும் திற',
-  'actions.history': 'பதிப்புகள் ({count})', // needs review
   'actions.reloadDisk': 'மீளேற்று', // needs review
   'actions.overwriteDisk': 'மேலெழுது', // needs review
-  'actions.viewDetails': 'விவரங்கள்',
-  'actions.hideDetails': 'மறை',
   'actions.dismiss': 'மூடு',
   'actions.viewAll': 'அனைத்தும்', // needs review
   'status.draft': 'வரைவு',
@@ -898,7 +858,6 @@ const ta: Record<TranslationKey, string> = {
   'status.archived': 'காப்பகப்படுத்தப்பட்டது',
   'status.deprecated': 'காலாவதியானது',
   'status.active': 'செயலில்',
-  'status.overdue': 'காலதாமதம்',
   'status.missing': 'இல்லை',
   'states.loadingGuides': 'வழிகாட்டிகள் ஏற்றப்படுகின்றன',
   'states.loadingDocuments': 'ஆவணங்கள் ஏற்றப்படுகின்றன',
@@ -931,7 +890,6 @@ const ta: Record<TranslationKey, string> = {
   'fields.owner': 'உரிமையாளர்',
   'fields.lastUpdated': 'கடைசியாகப் புதுப்பிக்கப்பட்டது',
   'fields.lastVerified': 'கடைசியாகச் சரிபார்க்கப்பட்டது',
-  'fields.nextReview': 'அடுத்த மதிப்பாய்வு',
   'fields.slug': 'URL பெயர்',
   'fields.source': 'ஆதாரம்',
   'fields.link': 'இணைப்பு',
@@ -940,6 +898,13 @@ const ta: Record<TranslationKey, string> = {
   'fields.openingHours': 'திறந்திருக்கும் நேரம்',
   'fields.fee': 'கட்டணம்',
   'fields.duration': 'காலம்',
+  'fields.durationMin': 'குறைந்தபட்சம்',
+  'fields.durationMax': 'அதிகபட்சம் (விருப்பம்)',
+  'fields.durationUnit': 'அலகு',
+  'fields.savedDuration': 'சேமித்த காலம்: {duration}',
+  'durationUnit.minutes': 'நிமிடங்கள்',
+  'durationUnit.hours': 'மணிநேரம்',
+  'durationUnit.days': 'நாட்கள்',
   'fields.serviceName': 'சேவை', // needs review
   'fields.variant': 'வகை',
   'fields.agency': 'நிறுவனம்',
@@ -949,13 +914,17 @@ const ta: Record<TranslationKey, string> = {
   'fields.whereToGo': 'செல்ல வேண்டிய இடம்',
   'fields.howToGetGuide': 'தொடர்புடைய வழிகாட்டி (விருப்பம்)',
   'fields.action': 'செயல்',
-  'fields.channel': 'முறை',
-  'fields.appliesWhen': 'பொருந்தும் நேரம் (விருப்பம்)',
+  'fields.stepMethod': 'இந்தப் படியை முடிக்கும் முறை',
+  'stepMethod.online': 'இணையத்தில்',
+  'stepMethod.in_person': 'நேரில்',
+  'stepMethod.app': 'கைபேசிச் செயலியில்',
+  'stepMethod.phone': 'தொலைபேசி மூலம்',
+  'stepMethod.post': 'தபால் மூலம்',
+  'stepMethod.bank': 'வங்கி மூலம்',
+  'stepMethod.third_party': 'மூன்றாம் தரப்பு மூலம்',
   'fields.eligibility': 'தகுதி', // needs review
-  'fields.outcome': 'விளைவு', // needs review
   'fields.searchTerms': 'தேடல் சொற்கள்',
   'fields.commonMistakes': 'பொதுவான தவறுகள்',
-  'fields.confidence': 'சரிபார்ப்பு நிலை', // needs review
   'fields.validFrom': 'செல்லுபடியாகும் தொடக்கம்',
   'fields.chargeType': 'கட்டண வகை',
   'fields.requirementLevel': 'தேவை நிலை',
@@ -995,7 +964,6 @@ const ta: Record<TranslationKey, string> = {
   'empty.noMedia': 'இன்னும் ஊடகம் இல்லை',
   'empty.noReports': 'இன்னும் செயல்பாடுகள் இல்லை',
   'empty.noReviewQueue': 'மதிப்பாய்வில் வழிகாட்டிகள் இல்லை',
-  'empty.noSnapshots': 'இன்னும் சேமித்த பதிப்புகள் இல்லை',
   'empty.noMatches': 'பொருந்தும் பதிவுகள் இல்லை',
   'msg.guideCreated': 'வழிகாட்டி சேமிக்கப்பட்டது',
   'msg.guideSaved': 'வழிகாட்டி சேமிக்கப்பட்டது',
@@ -1004,8 +972,7 @@ const ta: Record<TranslationKey, string> = {
   'msg.guideApproved': 'வழிகாட்டி அங்கீகரிக்கப்பட்டது',
   'msg.guidePublished': 'வழிகாட்டி வெளியிடப்பட்டது',
   'msg.guideReturned': 'வரைவுக்குத் திருப்பப்பட்டது',
-  'msg.guideSubmitted': 'மதிப்பாய்வுக்கு அனுப்பப்பட்டது',
-  'msg.guideRestored': 'v{version} மீட்கப்பட்டது', // needs review
+  'msg.guideSubmitted': 'வழிகாட்டி மதிப்பாய்வுப் பட்டியலில் சேர்க்கப்பட்டது',
   'msg.documentSaved': 'ஆவணம் சேமிக்கப்பட்டது',
   'msg.documentArchived': 'ஆவணம் காப்பகப்படுத்தப்பட்டது',
   'msg.documentRestored': 'ஆவணம் மீட்டெடுக்கப்பட்டது',
@@ -1028,15 +995,17 @@ const ta: Record<TranslationKey, string> = {
   'msg.blockRemoved': 'பகுதி அகற்றப்பட்டது',
   'msg.sharedUpdated': 'பகிரப்பட்ட உருப்படி புதுப்பிக்கப்பட்டது',
   'msg.sharedAttached': 'சேமித்து இணைக்கப்பட்டது', // needs review
-  'msg.reloadedDisk': 'சேமித்த பதிப்பு ஏற்றப்பட்டது', // needs review
+  'msg.reloadedDisk': 'சேமித்த வழிகாட்டி ஏற்றப்பட்டது',
   'msg.loadFailed': '{items} ஏற்ற முடியவில்லை. புதுப்பிக்கவும்.', // needs review
   'msg.saveFailed': '{item} சேமிக்க முடியவில்லை. தேவையானதைச் சரிபார்க்கவும்.', // needs review
   'msg.deleteFailed': '{item} நீக்க முடியவில்லை.', // needs review
   'msg.updateFailed': '{item} புதுப்பிக்க முடியவில்லை.', // needs review
   'msg.uploadFailed': 'பதிவேற்றம் தோல்வி. 5 MB க்குள் PNG, JPG அல்லது WebP பயன்படுத்தவும்.', // needs review
   'msg.workflowBlocked': 'செயல் தடுக்கப்பட்டது. அனுமதியைச் சரிபார்க்கவும்.', // needs review
+  'msg.publishBlocked': 'வெளியிட முடியவில்லை',
   'msg.invalidAmount': 'கட்டணம் தவறானது. எண் அல்லது Free உள்ளிடவும்.', // needs review
   'msg.invalidDuration': 'காலம் தவறானது. 3–14 நாட்கள் போல் உள்ளிடவும்.', // needs review
+  'msg.invalidStepDuration': 'பூச்சியம் அல்லது அதற்கு மேற்பட்ட குறைந்தபட்சத்தையும், அதற்குக் குறையாத அதிகபட்சத்தையும் உள்ளிடவும்.',
   'msg.titleRequired': 'தலைப்பு தேவை',
   'msg.slugAdjusted': 'Slug சரிசெய்யப்பட்டது', // needs review
   'dashboard.totalGuides': 'வழிகாட்டிகள்', // needs review
@@ -1050,8 +1019,6 @@ const ta: Record<TranslationKey, string> = {
   'dashboard.recentGuides': 'சமீபத்திய', // needs review
   'dashboard.contentHealth': 'சரிபார்ப்பு', // needs review
   'dashboard.missingTranslations': 'மொழிபெயர்ப்பு இல்லை', // needs review
-  'dashboard.pastReviewDue': 'காலாவதியானது', // needs review
-  'dashboard.unverifiedGuides': 'சரிபார்க்கப்படாதவை', // needs review
   'guides.filterPlaceholder': 'வழிகாட்டி தேடு', // needs review
   'guides.allStatuses': 'அனைத்து நிலைகள்',
   'guides.allCategories': 'அனைத்து வகைகள்',
@@ -1078,9 +1045,8 @@ const ta: Record<TranslationKey, string> = {
   'reports.colAction': 'செயல்',
   'reports.colOwner': 'உரிமையாளர்',
   'reports.colDate': 'தேதி',
-  'review.openComments': '{count} திறந்த குறிப்புகள்',
   'review.selfApprovalNote': 'மற்றொரு மதிப்பாய்வாளர் ஒப்புதல் அளிக்க வேண்டும்.', // needs review
-  'settings.officerRoleTitle': 'பங்கு', // needs review
+  'settings.accountTitle': 'கணக்கு',
   'settings.readOnly': 'படிக்க மட்டும்',
   'settings.systemThemeTitle': 'தீம்', // needs review
   'settings.themeLight': 'வெளிச்சம்', // needs review
@@ -1101,26 +1067,16 @@ const ta: Record<TranslationKey, string> = {
   'newGuide.servicePlaceholder': 'வரி எண்', // needs review
   'newGuide.chooseTemplate': 'வார்ப்புரு',
   'newGuide.blankTitle': 'வெற்று வழிகாட்டி',
-  'history.title': 'பதிப்பு வரலாறு',
-  'history.snapshots': 'பதிப்புகள்', // needs review
-  'history.comparing': 'v{snap} உடன் v{current}', // needs review
-  'history.snapshotLabel': 'பதிப்பு {version}',
-  'history.currentLabel': 'தற்போதைய v{version}',
   'editor.untitled': 'தலைப்பற்ற வழிகாட்டி',
   'editor.basicsTitle': 'விவரம்', // needs review
   'editor.languageStatus': 'நிலை', // needs review
+  'editor.guideStatus': 'வழிகாட்டி நிலை',
   'editor.contentBlocks': 'தொகுதிகள் ({count})', // needs review
-  'editor.readyToPublishPass': 'தயார்', // needs review
-  'editor.readyToPublishFail': 'பிழைகளை சரிசெய்யவும்', // needs review
-  'editor.errorCount': '{count} பிழைகள்',
-  'editor.warningCount': '{count} எச்சரிக்கைகள்',
   'editor.slugLockedHint': 'வெளியிட்ட பின் பூட்டப்பட்டது', // needs review
   'editor.slugAutoHint': 'தலைப்பிலிருந்து தானாக', // needs review
   'editor.conflictTitle': 'திருத்த முரண்பாடு', // needs review
-  'editor.conflictBody': 'v{version} {time} க்கு சேமிக்கப்பட்டது. மீளேற்றவும் அல்லது மேலெழுதவும்.', // needs review
+  'editor.conflictBody': 'மற்றொரு திருத்தம் {time} மணிக்குச் சேமிக்கப்பட்டது. மீளேற்றவும் அல்லது மேலெழுதவும்.',
   'editor.selfApprovalBanner': 'மற்றொரு மதிப்பாய்வாளர் ஒப்புதல் அளிக்க வேண்டும்.', // needs review
-  'editor.blockComments': 'குறிப்புகள் ({count})', // needs review
-  'editor.blockNotePlaceholder': 'குறிப்பு சேர்க்கவும்', // needs review
   'editor.enFallbackLabel': 'EN fallback',
   'editor.calloutStyle': 'குறிப்பு வகை',
   'editor.calloutWarning': 'எச்சரிக்கை',
@@ -1148,31 +1104,19 @@ const ta: Record<TranslationKey, string> = {
   'editor.addLink': 'இணைப்பு சேர்', // needs review
   'editor.removeLink': 'இணைப்பை அகற்று',
   'editor.infoCallout': 'தகவல்',
-  'editor.warningCallout': 'எச்சரிக்கை',
   'editor.richPlaceholder': 'வழிமுறை', // needs review
   'preview.viewport': 'முன்னோட்ட அளவு',
   'preview.phone': 'தொலைபேசி',
-  'preview.tablet': 'டேப்லெட்',
   'preview.desktop': 'கணினி',
   'preview.language': 'முன்னோட்ட மொழி',
-  'preview.screenMode': 'முன்னோட்டத் திரை',
-  'preview.modeGuide': 'வழிகாட்டி',
-  'preview.modeSearchCard': 'தேடல் அட்டை',
-  'preview.modeHome': 'வகைப் பார்வை',
-  'preview.editMode': 'திருத்து நிலை',
-  'preview.citizenMode': 'குடிமக்கள் பார்வை',
+  'preview.guide': 'வழிகாட்டி முன்னோட்டம்',
   'citizen.guideLabel': 'வழிகாட்டி',
   'citizen.stepLabel': 'படி',
-  'citizen.verified': 'கடைசியாகச் சரிபார்க்கப்பட்டது',
-  'citizen.unverifiedWarning': 'வரைவுத் தகவல். அதிகாரப்பூர்வ உறுதிப்படுத்தல் நிலுவையில் உள்ளது.',
-  'citizen.outdatedWarning': 'மதிப்பாய்வு தேதி முடிந்துவிட்டது. நிறுவனத்துடன் உறுதிப்படுத்தவும்.',
   'citizen.infoOnlyNotice':
     'தகவல் வழிகாட்டி மட்டுமே. அதிகாரப்பூர்வ நிறுவனத்துடன் கட்டணங்களை உறுதிப்படுத்தவும்.',
   'citizen.estCost': 'கட்டணங்கள்',
   'citizen.estTime': 'செயலாக்க நேரம்',
-  'citizen.validity': 'செல்லுபடியாகும் காலம்',
   'citizen.whoCanApply': 'யார் விண்ணப்பிக்கலாம்',
-  'citizen.outcome': 'எதிர்பார்க்கப்படும் முடிவு',
   'citizen.requiredDocs': 'தேவையான ஆவணங்கள்',
   'citizen.whereToGo': 'செல்ல வேண்டிய இடம்',
   'citizen.stepsTitle': 'படிகள்',
@@ -1186,12 +1130,7 @@ const ta: Record<TranslationKey, string> = {
   'citizen.free': 'இலவசம்',
   'citizen.enFallback': 'EN fallback',
   'citizen.varies': 'மாறுபடும்',
-  'citizen.notSet': 'அமைக்கப்படவில்லை',
-  'citizen.searchPlaceholder': 'வழிகாட்டிகளைத் தேடு',
-  'citizen.categoryServices': '{category} சேவைகள்',
-  'citizen.searchCardHeading': 'தேடல் அட்டை முன்னோட்டம்',
   'citizen.summaryPlaceholder': 'வழிகாட்டிச் சுருக்கம் இங்கே தோன்றும்',
-  'citizen.appliesWhen': 'பொருந்தும் போது',
   'template.apply': 'விண்ணப்பம்', // needs review
   'template.renew': 'புதுப்பித்தல்', // needs review
   'template.replace': 'மாற்று', // needs review
@@ -1206,8 +1145,8 @@ const ta: Record<TranslationKey, string> = {
   'block.faq': 'கேள்வி', // needs review
   'editor.moreOptions': 'மேலும் விருப்பங்கள்', // needs review
   'editor.dragBlock': 'வரிசை மாற்று', // needs review
-  'editor.toggleNotes': 'குறிப்புகள்', // needs review
   'auth.signIn': 'உள்நுழைக', // needs review
+  'auth.organization': 'அரசாங்க தகவல் மையம்',
   'auth.signingIn': 'உள்நுழைகிறது', // needs review
   'auth.signOut': 'வெளியேறு', // needs review
   'auth.username': 'பயனர்பெயர்', // needs review
@@ -1215,6 +1154,7 @@ const ta: Record<TranslationKey, string> = {
   'auth.showPassword': 'கடவுச்சொல்லைக் காட்டு', // needs review
   'auth.hidePassword': 'கடவுச்சொல்லை மறை', // needs review
   'auth.invalidCredentials': 'தவறான பயனர்பெயர் அல்லது கடவுச்சொல்', // needs review
+  'auth.unavailable': 'உள்நுழைவு தற்காலிகமாகக் கிடைக்கவில்லை. மீண்டும் முயலவும்.',
   'auth.rateLimited': 'அதிக முயற்சிகள். {count} நிமிடங்களில் மீண்டும் முயலவும்', // needs review
   'auth.rateLimitedOne': 'அதிக முயற்சிகள். 1 நிமிடத்தில் மீண்டும் முயலவும்', // needs review
   'auth.sessionExpired': 'அமர்வு காலாவதியானது', // needs review

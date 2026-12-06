@@ -6,8 +6,8 @@ import type {
   LocaleCode,
   RequiredDocument,
   SourceRef,
-} from '@shared/index';
-import type { WithUsage } from '../../../api/client';
+} from "@shared/index";
+import type { WithUsage } from "@/services/api";
 
 export interface BlockEditorProps {
   refId: string;

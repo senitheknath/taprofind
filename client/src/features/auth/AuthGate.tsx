@@ -1,27 +1,31 @@
-import React from 'react';
-import { Loader2 } from 'lucide-react';
-import { useAuth } from './authContextStore';
-import { LoginPage } from './LoginPage';
-import { AuthLayout } from './components/AuthLayout';
+import React from "react";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/features/auth/authContextStore";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { AuthLayout } from "@/features/auth/components/AuthLayout";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
 
-  if (status === 'loading') {
+  if (status === "loading") {
     return (
       <AuthLayout>
         <div
           role="status"
           aria-live="polite"
-          className="auth-anim-card flex items-center justify-center rounded-[24px] border border-white/15 bg-slate-950/70 p-8 shadow-[0_32px_80px_-16px_rgba(2,6,23,0.68)] backdrop-blur-xl"
+          className="flex items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8"
         >
-          <Loader2 className="h-6 w-6 animate-spin text-white" />
+          <Loader2
+            size={16}
+            strokeWidth={1.75}
+            className="animate-spin text-[var(--color-text-primary)]"
+          />
         </div>
       </AuthLayout>
     );
   }
 
-  if (status !== 'authenticated') {
+  if (status !== "authenticated") {
     return <LoginPage />;
   }
 

@@ -207,6 +207,19 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/api/guides', async (req, res, next) => {
     try {
       const items = await storage.getIndex();
+      if (req.query.view === 'review') {
+        const isInQueue = (status: string) => status === 'in_review' || status === 'approved';
+        const guides = [];
+        for (const item of items) {
+          if (!isInQueue(item.status)) continue;
+          const record = await storage.getGuideBySlug(item.slug);
+          if (record && isInQueue(record.guide.lifecycle.status)) {
+            guides.push({ guide: record.guide, revision: record.revision });
+          }
+        }
+        res.json({ guides });
+        return;
+      }
       if (req.query.full === 'true') {
         const full = await storage.listGuides();
         res.json({
@@ -235,25 +248,7 @@ export function createApp(options: CreateAppOptions = {}) {
         guide: result.guide,
         revision: result.revision,
         has_published: result.guide.lifecycle.status === 'published',
-        versions: [],
       });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Specific version snapshot
-  app.get('/api/guides/:id/versions/:version', async (req, res, next) => {
-    try {
-      const versionNum = Number(req.params.version);
-      if (!Number.isInteger(versionNum) || versionNum < 1) {
-        throw new HttpError(400, 'INVALID_VERSION', 'Version must be a positive integer');
-      }
-      const guide = await storage.getVersion(String(req.params.id), versionNum);
-      if (!guide) {
-        throw new HttpError(404, 'VERSION_NOT_FOUND', `Version ${versionNum} not found`);
-      }
-      res.json({ guide });
     } catch (err) {
       next(err);
     }
@@ -267,12 +262,10 @@ export function createApp(options: CreateAppOptions = {}) {
         actorName,
         actorRole,
       });
-      const versions = await storage.listVersions(result.guide.id);
       res.json({
         guide: result.guide,
         revision: result.revision,
         has_published: true,
-        versions,
       });
     } catch (err) {
       next(err);
@@ -302,37 +295,7 @@ export function createApp(options: CreateAppOptions = {}) {
           actorRole,
         },
       );
-      const versions = await storage.listVersions(updated.guide.id);
-      res.json({
-        ...updated,
-        versions,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Restore guide version
-  app.post('/api/guides/:id/restore/:version', async (req, res, next) => {
-    try {
-      const versionNum = Number(req.params.version);
-      if (!Number.isInteger(versionNum) || versionNum < 1) {
-        throw new HttpError(400, 'INVALID_VERSION', 'Version must be a positive integer');
-      }
-      const { actorName, actorRole } = readActor(req);
-      const result = await storage.restoreVersion(
-        String(req.params.id),
-        versionNum,
-        actorName,
-        actorRole,
-      );
-      const versions = await storage.listVersions(result.guide.id);
-      res.json({
-        guide: result.guide,
-        revision: result.revision,
-        has_published: true,
-        versions,
-      });
+      res.json(updated);
     } catch (err) {
       next(err);
     }
@@ -345,13 +308,11 @@ export function createApp(options: CreateAppOptions = {}) {
       if (!result) {
         throw new HttpError(404, 'NOT_FOUND', `Guide "${req.params.slug}" not found`);
       }
-      const versions = await storage.listVersions(result.guide.id);
       res.setHeader('ETag', result.revision);
       res.json({
         guide: result.guide,
         revision: result.revision,
         has_published: result.has_published,
-        versions,
       });
     } catch (err) {
       next(err);
@@ -377,13 +338,11 @@ export function createApp(options: CreateAppOptions = {}) {
         actorName,
         actorRole,
       });
-      const versions = await storage.listVersions(result.guide.id);
       res.setHeader('ETag', result.revision);
       res.json({
         guide: result.guide,
         revision: result.revision,
         has_published: result.has_published,
-        versions,
       });
     } catch (err) {
       next(err);

@@ -35,7 +35,6 @@ interface StepBlueprint {
   title: string;
   body: string;
   warnings?: string[];
-  duration?: { min: string; max: string } | null;
 }
 
 const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
@@ -45,28 +44,24 @@ const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
       channel: 'in_person',
       title: 'Gather supporting documents',
       body: 'Collect originals and clear photocopies of all required documents listed above before visiting or starting online.',
-      duration: { min: 'PT15M', max: 'PT1H' },
     },
     {
       action: 'submit',
       channel: 'online',
       title: 'Submit your application',
       body: 'Fill out the official application accurately and upload or hand over your supporting documents.',
-      duration: { min: 'PT15M', max: 'PT45M' },
     },
     {
       action: 'pay',
       channel: 'in_person',
       title: 'Pay the official application fee',
       body: 'Pay at the designated counter or authorized payment portal and keep the official receipt safely.',
-      duration: { min: 'PT5M', max: 'PT20M' },
     },
     {
       action: 'collect',
       channel: 'in_person',
       title: 'Collect your issued document',
       body: 'Once notified via SMS or receipt date, visit the office or receive your document by registered post.',
-      duration: { min: 'PT15M', max: 'PT30M' },
     },
   ],
   renew: [
@@ -75,28 +70,24 @@ const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
       channel: 'online',
       title: 'Check your renewal eligibility and expiry date',
       body: 'Confirm your existing reference number and whether medical, inspection, or clearance checks are needed before renewal.',
-      duration: { min: 'PT5M', max: 'PT15M' },
     },
     {
       action: 'submit',
       channel: 'in_person',
       title: 'Submit the renewal form with your old document',
       body: 'Bring your expiring or expired document along with valid identification.',
-      duration: { min: 'PT20M', max: 'PT1H' },
     },
     {
       action: 'pay',
       channel: 'bank',
       title: 'Pay the renewal fee',
       body: 'Settle the standard renewal fee (and late surcharge if applicable) at the counter or authorized bank.',
-      duration: { min: 'PT10M', max: 'PT30M' },
     },
     {
       action: 'collect',
       channel: 'in_person',
       title: 'Receive the renewed document',
       body: 'Collect the renewed card/certificate or temporary permit while waiting for postal delivery.',
-      duration: { min: 'PT15M', max: 'PT45M' },
     },
   ],
   replace: [
@@ -106,28 +97,24 @@ const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
       title: 'Obtain a police complaint extract or Grama Niladhari certification',
       body: 'If lost or stolen, file a complaint at your nearest police station and request a certified extract.',
       warnings: ['Do not pay intermediaries or unofficial agents outside the office.'],
-      duration: { min: 'PT30M', max: 'PT2H' },
     },
     {
       action: 'submit',
       channel: 'in_person',
       title: 'Submit the replacement application',
       body: 'Present your complaint extract, supporting identification, and certified photographs at the divisional or head office.',
-      duration: { min: 'PT30M', max: 'PT1H' },
     },
     {
       action: 'pay',
       channel: 'in_person',
       title: 'Pay the duplicate/replacement fee',
       body: 'Pay the official replacement fee at the shroff counter and collect your receipt.',
-      duration: { min: 'PT10M', max: 'PT25M' },
     },
     {
       action: 'collect',
       channel: 'in_person',
       title: 'Collect the replacement document',
       body: 'Check SMS status or bring your receipt on the notified collection date.',
-      duration: { min: 'PT15M', max: 'PT30M' },
     },
   ],
   install: [
@@ -137,21 +124,18 @@ const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
       title: 'Download the official app from Google Play or Apple App Store',
       body: 'Verify the publisher name matches the official Sri Lankan government agency before installing.',
       warnings: ['Never install APK files from third-party websites or messaging links.'],
-      duration: { min: 'PT2M', max: 'PT5M' },
     },
     {
       action: 'verify',
       channel: 'app',
       title: 'Register with your NIC number and mobile OTP',
       body: 'Enter your National Identity Card number and confirm the one-time password sent to your registered Sri Lankan mobile number.',
-      duration: { min: 'PT3M', max: 'PT10M' },
     },
     {
       action: 'prepare',
       channel: 'app',
       title: 'Set your PIN / biometric lock and test key features',
       body: 'Create a strong passcode and check your account status on the home screen.',
-      duration: { min: 'PT2M', max: 'PT5M' },
     },
   ],
   pay: [
@@ -160,21 +144,18 @@ const TEMPLATE_STEPS: Record<GuideTemplateMeta['id'], StepBlueprint[]> = {
       channel: 'online',
       title: 'Confirm your reference number and exact amount due',
       body: 'Look up your assessment, invoice, or violation notice number on the official portal before making a payment.',
-      duration: { min: 'PT5M', max: 'PT10M' },
     },
     {
       action: 'pay',
       channel: 'online',
       title: 'Complete the payment via official portal or authorized bank',
       body: 'Use LankaQR, GovPay, card payment, or visit an authorized bank branch with your payment slip.',
-      duration: { min: 'PT5M', max: 'PT20M' },
     },
     {
       action: 'collect',
       channel: 'online',
       title: 'Save or print your official payment receipt',
       body: 'Download the PDF receipt or keep the bank-stamped slip as proof of settlement.',
-      duration: { min: 'PT2M', max: 'PT5M' },
     },
   ],
 };
@@ -184,8 +165,6 @@ export function createGuideFromTemplate(
   actorName = 'Officer',
 ): Guide {
   const now = new Date().toISOString();
-  const today = now.slice(0, 10);
-  const nextReview = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const guideId = createId('guide');
 
   if (templateId === 'blank') {
@@ -212,26 +191,22 @@ export function createGuideFromTemplate(
           cost: null,
           duration: null,
           media: [],
-          applies_when: null,
         },
       ],
       costs: [],
       processing_time: null,
-      validity: null,
       related: [],
       sources: [],
       contact_ids: [],
       callouts: [],
       media: [],
       block_order: [{ kind: 'step', ref_id: stepId }],
-      review_comments: [],
       locales: {
         'en-LK': {
           status: 'draft',
           title: '',
           summary: '',
           eligibility: [],
-          outcome: '',
           steps: {
             [stepId]: {
               title: '',
@@ -248,7 +223,6 @@ export function createGuideFromTemplate(
           title: '',
           summary: '',
           eligibility: [],
-          outcome: '',
           steps: {},
           faqs: [],
           common_mistakes: [],
@@ -259,7 +233,6 @@ export function createGuideFromTemplate(
           title: '',
           summary: '',
           eligibility: [],
-          outcome: '',
           steps: {},
           faqs: [],
           common_mistakes: [],
@@ -268,10 +241,6 @@ export function createGuideFromTemplate(
       },
       lifecycle: {
         status: 'draft',
-        version: 1,
-        confidence: 'unverified',
-        last_verified: today,
-        next_review_due: nextReview,
         created_by: actorName,
         updated_by: actorName,
         created_at: now,
@@ -290,9 +259,8 @@ export function createGuideFromTemplate(
     link: null,
     contact_ids: [],
     cost: null,
-    duration: bp.duration ?? null,
+    duration: null,
     media: [],
-    applies_when: null,
   }));
 
   const localeSteps: Record<string, { title: string; body: string; warnings: string[] }> = {};
@@ -321,7 +289,6 @@ export function createGuideFromTemplate(
     steps,
     costs: [],
     processing_time: { min: 'P3D', max: 'P14D' },
-    validity: null,
     related: [],
     sources: [],
     contact_ids: [],
@@ -331,14 +298,12 @@ export function createGuideFromTemplate(
       ...steps.map((s) => ({ kind: 'step' as const, ref_id: s.id })),
       { kind: 'faq' as const, ref_id: faqId },
     ],
-    review_comments: [],
     locales: {
       'en-LK': {
         status: 'draft',
         title: '',
         summary: '',
         eligibility: ['Sri Lankan citizen or eligible resident'],
-        outcome: '',
         steps: localeSteps,
         faqs: [
           {
@@ -355,7 +320,6 @@ export function createGuideFromTemplate(
         title: '',
         summary: '',
         eligibility: [],
-        outcome: '',
         steps: {},
         faqs: [],
         common_mistakes: [],
@@ -366,7 +330,6 @@ export function createGuideFromTemplate(
         title: '',
         summary: '',
         eligibility: [],
-        outcome: '',
         steps: {},
         faqs: [],
         common_mistakes: [],
@@ -375,10 +338,6 @@ export function createGuideFromTemplate(
     },
     lifecycle: {
       status: 'draft',
-      version: 1,
-      confidence: 'unverified',
-      last_verified: today,
-      next_review_due: nextReview,
       created_by: actorName,
       updated_by: actorName,
       created_at: now,

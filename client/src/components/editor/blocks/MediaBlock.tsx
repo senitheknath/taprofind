@@ -1,97 +1,76 @@
-import { useState } from 'react';
-import { ImagePlus } from 'lucide-react';
-import { api } from '../../../api/client';
-import { useApp } from '../../../contexts/appContextStore';
-import { INPUT_CLASS, LABEL_CLASS } from '../../common/UiPrimitives';
-import type { BlockEditorProps } from './BlockSharedTypes';
+import { GuideMediaImage } from "@/components/common/GuideMediaImage";
+import { ImageSourceControl } from "@/components/common/ImageSourceControl";
+import { Input } from "@/components/ui/input";
+import { INPUT_CLASS, LABEL_CLASS } from "@/components/common/UiPrimitives";
+import type { BlockEditorProps } from "@/components/editor/blocks/BlockSharedTypes";
+import { useMediaBlock } from "@/hooks/useMediaBlock";
 
-export function MediaBlock({ refId, guide, locale, onChangeGuide }: BlockEditorProps) {
-  const { notify, t } = useApp();
-  const [uploading, setUploading] = useState(false);
-  const mediaItem = (guide.media ?? []).find((m) => m.id === refId);
+export function MediaBlock({
+  refId,
+  guide,
+  locale,
+  onChangeGuide,
+}: BlockEditorProps) {
+  const { t, uploading, mediaItem, altVal, handleSaveImage } = useMediaBlock({
+    refId,
+    guide,
+    locale,
+    onChangeGuide,
+  });
+
   if (!mediaItem) return null;
-
-  const altVal = guide.locales[locale].media_alts?.[refId] ?? '';
-
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const uploaded = await api.uploadMedia(file);
-      onChangeGuide((prev) => ({
-        ...prev,
-        media: (prev.media ?? []).map((m) =>
-          m.id === refId ? { ...m, asset: uploaded.asset } : m,
-        ),
-      }));
-      notify({ tone: 'success', title: t('msg.imageUploaded'), message: uploaded.filename });
-    } catch (err) {
-      notify({
-        tone: 'error',
-        title: t('msg.uploadFailed'),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-4">
         {mediaItem.asset ? (
-          <img
-            src={`/${mediaItem.asset}`}
+          <GuideMediaImage
+            asset={mediaItem.asset}
             alt=""
             className="h-24 w-36 rounded-[10px] border border-[var(--color-border-subtle)] object-cover bg-[var(--color-bg-canvas)]"
           />
         ) : (
           <div className="flex h-24 w-36 items-center justify-center rounded-[10px] border border-dashed border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] text-xs text-[var(--color-text-muted)]">
-            {t('media.noImage')}
+            {t("media.noImage")}
           </div>
         )}
 
-        <label className="inline-flex items-center gap-2 rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--color-action-primary)] hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer">
-          <ImagePlus className="h-4 w-4" strokeWidth={1.8} />
-          <span>{uploading ? t('states.uploading') : t('actions.uploadImage')}</span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handleUpload}
-            className="sr-only"
-          />
-        </label>
+        <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
       </div>
 
       <div>
-        <label className={LABEL_CLASS}>
-          {t('fields.altText')} ({locale}) {!mediaItem.decorative && '*'}
-        </label>
-        <input
-          type="text"
-          disabled={mediaItem.decorative}
-          value={mediaItem.decorative ? '' : altVal}
-          onChange={(e) => {
-            const val = e.target.value;
-            onChangeGuide((prev) => {
-              const prevLoc = prev.locales[locale];
-              return {
-                ...prev,
-                locales: {
-                  ...prev.locales,
-                  [locale]: {
-                    ...prevLoc,
-                    status: prevLoc.status === 'missing' ? 'draft' : prevLoc.status,
-                    media_alts: { ...(prevLoc.media_alts ?? {}), [refId]: val },
+        <label className="block">
+          <span className={LABEL_CLASS}>
+            {t("fields.altText")} ({locale}) {!mediaItem.decorative && "*"}
+          </span>
+          <Input
+            type="text"
+            disabled={mediaItem.decorative}
+            value={mediaItem.decorative ? "" : altVal}
+            onChange={(e) => {
+              const val = e.target.value;
+              onChangeGuide((prev) => {
+                const prevLoc = prev.locales[locale];
+                return {
+                  ...prev,
+                  locales: {
+                    ...prev.locales,
+                    [locale]: {
+                      ...prevLoc,
+                      status:
+                        prevLoc.status === "missing" ? "draft" : prevLoc.status,
+                      media_alts: {
+                        ...(prevLoc.media_alts ?? {}),
+                        [refId]: val,
+                      },
+                    },
                   },
-                },
-              };
-            });
-          }}
-          className={INPUT_CLASS}
-        />
+                };
+              });
+            }}
+            className={INPUT_CLASS}
+          />
+        </label>
       </div>
 
       <label className="inline-flex items-center gap-2 text-xs text-[var(--color-text-secondary)] cursor-pointer">
@@ -108,7 +87,7 @@ export function MediaBlock({ refId, guide, locale, onChangeGuide }: BlockEditorP
             }));
           }}
         />
-        {t('fields.decorativeImage')}
+        {t("fields.decorativeImage")}
       </label>
     </div>
   );

@@ -1,19 +1,15 @@
-import { useState } from 'react';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
-import {
-  StepActionSchema,
-  StepChannelSchema,
-  formatDurationRange,
-  parseDurationRange,
-  parseFriendlyAmount,
-  type GuideStep,
-} from '@shared/index';
-import { api } from '../../../api/client';
-import { useApp } from '../../../contexts/appContextStore';
-import { INPUT_CLASS, LABEL_CLASS } from '../../common/UiPrimitives';
-import { RichTextField } from '../RichTextField';
-import { SearchOrCreatePicker } from '../SearchOrCreatePicker';
-import type { BlockEditorProps } from './BlockSharedTypes';
+import { GuideMediaImage } from "@/components/common/GuideMediaImage";
+import { ImageSourceControl } from "@/components/common/ImageSourceControl";
+import { NativeSelect } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Plus, Trash2 } from "lucide-react";
+import { StepActionSchema, StepChannelSchema } from "@shared/index";
+import { INPUT_CLASS, LABEL_CLASS } from "@/components/common/UiPrimitives";
+import { RichTextField } from "@/components/editor/RichTextField";
+import { SearchOrCreatePicker } from "@/components/editor/SearchOrCreatePicker";
+import type { BlockEditorProps } from "@/components/editor/blocks/BlockSharedTypes";
+import { useStepBlock } from "@/hooks/useStepBlock";
+import { StepOptionalFields } from "./StepOptionalFields";
 
 export function StepBlock({
   refId,
@@ -27,248 +23,120 @@ export function StepBlock({
   guides,
   onRefreshCollections,
 }: BlockEditorProps) {
-  const { notify, t } = useApp();
-  const step = guide.steps.find((s) => s.id === refId);
-  const [costDraft, setCostDraft] = useState(step?.cost ? step.cost.amount : '');
-  const [durationDraft, setDurationDraft] = useState(
-    step?.duration ? formatDurationRange(step.duration, 'en-LK') : '',
-  );
-  const [uploading, setUploading] = useState(false);
-
-  if (!step) return null;
-
-  const locContent = guide.locales[locale].steps[step.id] ?? {
-    title: '',
-    body: '',
-    warnings: [],
-  };
-  const enFallback = guide.locales['en-LK'].steps[step.id];
-  const langAttr = locale === 'si-LK' ? 'si-LK' : locale === 'ta-LK' ? 'ta-LK' : 'en-LK';
-
-  const updateStepField = (updater: (s: GuideStep) => GuideStep) => {
-    onChangeGuide((prev) => ({
-      ...prev,
-      steps: prev.steps.map((s) => (s.id === step.id ? updater(s) : s)),
-    }));
-  };
-
-  const updateLocaleStep = (
-    patch: Partial<{ title: string; body: string; warnings: string[] }>,
-  ) => {
-    onChangeGuide((prev) => {
-      const prevLoc = prev.locales[locale];
-      const existing = prevLoc.steps[step.id] ?? { title: '', body: '', warnings: [] };
-      return {
-        ...prev,
-        locales: {
-          ...prev.locales,
-          [locale]: {
-            ...prevLoc,
-            status: prevLoc.status === 'missing' ? 'draft' : prevLoc.status,
-            steps: {
-              ...prevLoc.steps,
-              [step.id]: { ...existing, ...patch },
-            },
-          },
-        },
-      };
-    });
-  };
-
-  const handleCostBlur = () => {
-    const trimmed = costDraft.trim();
-    if (!trimmed) {
-      updateStepField((s) => ({ ...s, cost: null }));
-      return;
-    }
-    const parsed = parseFriendlyAmount(trimmed);
-    if (!parsed) {
-      notify({
-        tone: 'warning',
-        title: t('msg.invalidAmount'),
-      });
-      return;
-    }
-    setCostDraft(parsed.amount);
-    updateStepField((s) => ({ ...s, cost: parsed }));
-  };
-
-  const handleDurationBlur = () => {
-    const trimmed = durationDraft.trim();
-    if (!trimmed) {
-      updateStepField((s) => ({ ...s, duration: null }));
-      return;
-    }
-    const parsed = parseDurationRange(trimmed);
-    if (!parsed) {
-      notify({
-        tone: 'warning',
-        title: t('msg.invalidDuration'),
-      });
-      return;
-    }
-    setDurationDraft(formatDurationRange(parsed, 'en-LK'));
-    updateStepField((s) => ({ ...s, duration: parsed }));
-  };
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const uploaded = await api.uploadMedia(file);
-      updateStepField((s) => ({
-        ...s,
-        media: [...s.media, { asset: uploaded.asset, decorative: false, alt: { 'en-LK': '' } }],
-      }));
-      notify({ tone: 'success', title: t('msg.imageUploaded'), message: uploaded.filename });
-    } catch (err) {
-      notify({
-        tone: 'error',
-        title: t('msg.uploadFailed'),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
+  const model = useStepBlock({ refId, guide, locale, onChangeGuide });
+  if (!model) return null;
+  const {
+    t,
+    step,
+    uploading,
+    locContent,
+    enFallback,
+    langAttr,
+    updateStepField,
+    updateLocaleStep,
+    handleSaveImage,
+  } = model;
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className={LABEL_CLASS}>{t('fields.action')}</label>
-          <select
-            value={step.action}
-            onChange={(e) =>
-              updateStepField((s) => ({ ...s, action: e.target.value as typeof step.action }))
-            }
-            className={INPUT_CLASS}
-          >
-            {StepActionSchema.options.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
+          <label className="block">
+            <span className={LABEL_CLASS}>{t("fields.action")}</span>
+            <NativeSelect
+              value={step.action}
+              onChange={(e) =>
+                updateStepField((s) => ({
+                  ...s,
+                  action: e.target.value as typeof step.action,
+                }))
+              }
+              className={INPUT_CLASS}
+            >
+              {StepActionSchema.options.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
         </div>
 
         <div>
-          <label className={LABEL_CLASS}>{t('fields.channel')}</label>
-          <select
-            value={step.channel}
-            onChange={(e) =>
-              updateStepField((s) => ({ ...s, channel: e.target.value as typeof step.channel }))
-            }
-            className={INPUT_CLASS}
-          >
-            {StepChannelSchema.options.map((c) => (
-              <option key={c} value={c}>
-                {c.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
+          <label className="block">
+            <span className={LABEL_CLASS}>{t("fields.stepMethod")}</span>
+            <NativeSelect
+              value={step.channel}
+              onChange={(e) =>
+                updateStepField((s) => ({
+                  ...s,
+                  channel: e.target.value as typeof step.channel,
+                }))
+              }
+              className={INPUT_CLASS}
+            >
+              {StepChannelSchema.options.map((c) => (
+                <option key={c} value={c}>
+                  {t(`stepMethod.${c}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
         </div>
+      </div>
 
-        <div>
-          <label className={LABEL_CLASS}>{t('fields.appliesWhen')}</label>
-          <input
+      <div>
+        <label className="block">
+          <span className={LABEL_CLASS}>
+            {t("editor.stepHeading", { order: step.order })} ({locale})
+            {locale !== "en-LK" && enFallback?.title && !locContent.title && (
+              <span className="ml-2 font-normal text-[var(--color-text-muted)]">
+                EN: {enFallback.title}
+              </span>
+            )}
+          </span>
+          <Input
             type="text"
-            value={step.applies_when ?? ''}
-            onChange={(e) =>
-              updateStepField((s) => ({ ...s, applies_when: e.target.value || null }))
-            }
-            className={INPUT_CLASS}
+            lang={langAttr}
+            value={locContent.title}
+            onChange={(e) => updateLocaleStep({ title: e.target.value })}
+            className={`${INPUT_CLASS} ${
+              locale === "si-LK"
+                ? "lang-si"
+                : locale === "ta-LK"
+                  ? "lang-ta"
+                  : ""
+            }`}
           />
-        </div>
-      </div>
-
-      <div>
-        <label className={LABEL_CLASS}>
-          {t('editor.stepHeading', { order: step.order })} ({locale})
-          {locale !== 'en-LK' && enFallback?.title && !locContent.title && (
-            <span className="ml-2 font-normal text-[var(--color-text-muted)]">
-              EN: {enFallback.title}
-            </span>
-          )}
         </label>
-        <input
-          type="text"
-          lang={langAttr}
-          value={locContent.title}
-          onChange={(e) => updateLocaleStep({ title: e.target.value })}
-          className={`${INPUT_CLASS} ${
-            locale === 'si-LK' ? 'lang-si' : locale === 'ta-LK' ? 'lang-ta' : ''
-          }`}
-        />
       </div>
 
       <div>
         <label className={LABEL_CLASS}>
-          {t('editor.stepInstructions')} ({locale})
+          {t("editor.stepInstructions")} ({locale})
         </label>
         <RichTextField
           value={locContent.body}
           onChange={(md) => updateLocaleStep({ body: md })}
           lang={langAttr}
-          ariaLabel={`${t('citizen.stepLabel')} ${step.order} ${t('editor.stepInstructions')}`}
-          placeholder={t('editor.richPlaceholder')}
+          ariaLabel={`${t("citizen.stepLabel")} ${step.order} ${t("editor.stepInstructions")}`}
+          placeholder={t("editor.richPlaceholder")}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div>
-          <label className={LABEL_CLASS}>{t('fields.officialLink')}</label>
-          <input
-            type="url"
-            value={step.link?.url ?? ''}
-            onChange={(e) => {
-              const url = e.target.value;
-              updateStepField((s) => ({
-                ...s,
-                link: url.trim() ? { url: url.trim(), kind: s.link?.kind ?? 'official' } : null,
-              }));
-            }}
-            placeholder="https://gov.lk"
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div>
-          <label className={LABEL_CLASS}>{t('fields.fee')} (LKR)</label>
-          <input
-            type="text"
-            value={costDraft}
-            onChange={(e) => setCostDraft(e.target.value)}
-            onBlur={handleCostBlur}
-            placeholder="1,000"
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div>
-          <label className={LABEL_CLASS}>{t('fields.duration')}</label>
-          <input
-            type="text"
-            value={durationDraft}
-            onChange={(e) => setDurationDraft(e.target.value)}
-            onBlur={handleDurationBlur}
-            placeholder="10–30 min"
-            className={INPUT_CLASS}
-          />
-        </div>
-      </div>
+      <StepOptionalFields {...model} />
 
       {/* Step Contacts */}
       <SearchOrCreatePicker
         kind="contacts"
-        label={t('citizen.contactsTitle')}
+        label={t("citizen.contactsTitle")}
         selectedIds={step.contact_ids}
         onAdd={(id) =>
           updateStepField((s) => ({
             ...s,
-            contact_ids: s.contact_ids.includes(id) ? s.contact_ids : [...s.contact_ids, id],
+            contact_ids: s.contact_ids.includes(id)
+              ? s.contact_ids
+              : [...s.contact_ids, id],
           }))
         }
         onRemove={(id) =>
@@ -289,19 +157,21 @@ export function StepBlock({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <label className={LABEL_CLASS}>
-            {t('editor.stepWarnings')} ({locale})
+            {t("editor.stepWarnings")} ({locale})
           </label>
           <button
             type="button"
-            onClick={() => updateLocaleStep({ warnings: [...locContent.warnings, ''] })}
+            onClick={() =>
+              updateLocaleStep({ warnings: [...locContent.warnings, ""] })
+            }
             className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-text-link)] hover:underline cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" /> {t('actions.addWarning')}
+            <Plus size={16} strokeWidth={1.75} /> {t("actions.addWarning")}
           </button>
         </div>
         {locContent.warnings.map((w, idx) => (
           <div key={idx} className="flex items-center gap-2">
-            <input
+            <Input
               type="text"
               lang={langAttr}
               value={w}
@@ -314,7 +184,7 @@ export function StepBlock({
             />
             <button
               type="button"
-              aria-label={t('actions.remove')}
+              aria-label={t("actions.remove")}
               onClick={() =>
                 updateLocaleStep({
                   warnings: locContent.warnings.filter((_, j) => j !== idx),
@@ -322,7 +192,7 @@ export function StepBlock({
               }
               className="rounded p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-semantic-danger)] cursor-pointer"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 size={16} strokeWidth={1.75} />
             </button>
           </div>
         ))}
@@ -331,46 +201,42 @@ export function StepBlock({
       {/* Step Media */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className={LABEL_CLASS}>{t('editor.stepImages')}</span>
-          <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-action-primary)] hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer">
-            <ImagePlus className="h-3.5 w-3.5" />
-            <span>{uploading ? t('states.uploading') : t('actions.uploadImage')}</span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleImageUpload}
-              className="sr-only"
-            />
-          </label>
+          <span className={LABEL_CLASS}>{t("editor.stepImages")}</span>
+          <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
         </div>
 
         {step.media.map((m, idx) => {
-          const altVal = m.alt?.[locale] ?? '';
+          const altVal = m.alt?.[locale] ?? "";
           return (
             <div
               key={`${m.asset}-${idx}`}
               className="flex flex-col gap-2 rounded-[10px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-2.5 sm:flex-row sm:items-center"
             >
-              <img
-                src={`/${m.asset}`}
+              <GuideMediaImage
+                asset={m.asset}
                 alt=""
-                className="h-14 w-20 shrink-0 rounded object-cover bg-white"
+                className="h-14 w-20 shrink-0 rounded object-cover bg-[var(--color-bg-surface)]"
               />
               <div className="flex-1 space-y-1.5">
-                <input
+                <Input
                   type="text"
                   disabled={m.decorative}
-                  value={m.decorative ? '' : altVal}
+                  value={m.decorative ? "" : altVal}
                   onChange={(e) => {
                     const val = e.target.value;
                     updateStepField((s) => ({
                       ...s,
                       media: s.media.map((item, j) =>
-                        j === idx ? { ...item, alt: { ...(item.alt ?? {}), [locale]: val } } : item,
+                        j === idx
+                          ? {
+                              ...item,
+                              alt: { ...(item.alt ?? {}), [locale]: val },
+                            }
+                          : item,
                       ),
                     }));
                   }}
-                  placeholder={t('fields.altText')}
+                  placeholder={t("fields.altText")}
                   className={INPUT_CLASS}
                 />
                 <label className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)] cursor-pointer">
@@ -387,12 +253,12 @@ export function StepBlock({
                       }));
                     }}
                   />
-                  {t('fields.decorativeImage')}
+                  {t("fields.decorativeImage")}
                 </label>
               </div>
               <button
                 type="button"
-                aria-label={t('actions.remove')}
+                aria-label={t("actions.remove")}
                 onClick={() =>
                   updateStepField((s) => ({
                     ...s,
@@ -401,7 +267,7 @@ export function StepBlock({
                 }
                 className="rounded p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-semantic-danger)] cursor-pointer"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 size={16} strokeWidth={1.75} />
               </button>
             </div>
           );

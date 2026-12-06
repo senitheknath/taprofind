@@ -38,7 +38,6 @@ describe('API & Storage integration', () => {
       'documents',
       'sources',
       'media',
-      '_versions',
       '_trash',
     ]) {
       const entries = await fs.readdir(path.join(dataDir, dir));
@@ -95,7 +94,6 @@ describe('API & Storage integration', () => {
     const approveSuper = await authorSuperAgent.post('/api/guides/replace-lost-national-id/approve');
     expect(approveSuper.status).toBe(200);
     expect(approveSuper.body.guide.lifecycle.status).toBe('approved');
-    expect(Array.isArray(approveSuper.body.versions)).toBe(true);
 
     // Approve as different reviewer -> 200
     const reviewerBAgent = await loginAs(app, 'reviewer_b', 'fixture-pass-revb');
@@ -103,12 +101,15 @@ describe('API & Storage integration', () => {
     expect(approveOther.status).toBe(200);
     expect(approveOther.body.guide.lifecycle.status).toBe('approved');
 
-    // Publish as publisher -> 200 and writes _versions snapshot
+    // Publish and lock the slug without writing a history snapshot.
     const publisherAgent = await loginAs(app, 'publisher_c', 'fixture-pass-pub');
     const publishRes = await publisherAgent.post('/api/guides/replace-lost-national-id/publish');
     expect(publishRes.status).toBe(200);
     expect(publishRes.body.guide.lifecycle.status).toBe('published');
-    expect(publishRes.body.versions.length).toBeGreaterThanOrEqual(1);
+    expect(publishRes.body.guide.lifecycle).not.toHaveProperty('version');
+    expect(publishRes.body).not.toHaveProperty('versions');
+    await publisherAgent.get('/api/guides/replace-lost-national-id/versions/1').expect(404);
+    await publisherAgent.post('/api/guides/replace-lost-national-id/restore/1').expect(404);
 
     // Try mutating slug of published guide -> 400 SLUG_LOCKED
     const badRename = await publisherAgent.put('/api/guides/replace-lost-national-id').send({
@@ -127,6 +128,49 @@ describe('API & Storage integration', () => {
     expect(conflict.body.error).toBe('EDIT_CONFLICT');
   });
 
+  it('saves guide changes and submits for review in the same update', async () => {
+    const { app, dataDir } = await createAuthenticatedTestApp(tempDirs);
+    const author = await loginAs(app, 'author_rev', 'fixture-pass-rev');
+    await createTestGuideFixture(author, 'Test Author');
+    const url = '/api/guides/replace-lost-national-id';
+    const beforeReview = await author.get('/api/guides?view=review').expect(200);
+    expect(beforeReview.body.guides).toEqual([]);
+    const { body: draft } = await author.get(url).expect(200);
+    const { guide } = draft;
+    guide.slug = 'updated-national-id';
+    guide.locales['en-LK'].summary = 'Submit this edit with the guide.';
+    guide.lifecycle.status = 'in_review';
+    guide.steps[0].applies_when = 'Only when your ID was lost.';
+
+    await author
+      .put(url)
+      .send({ guide, expected_revision: 'stale' })
+      .expect(409);
+    const response = await author
+      .put(url)
+      .send({ guide, expected_revision: draft.revision })
+      .expect(200);
+    expect(response.body.guide.lifecycle.status).toBe('in_review');
+    expect(response.body.guide.lifecycle.submitted_by).toBe(
+      guide.lifecycle.created_by,
+    );
+    const { body: review } = await author
+      .get('/api/guides?view=review')
+      .expect(200);
+    expect(
+      review.guides.map((item: { guide: unknown }) => item.guide),
+    ).toContainEqual(response.body.guide);
+    expect(response.body.guide.locales['en-LK'].summary).toBe(
+      'Submit this edit with the guide.',
+    );
+    expect(response.body.guide.steps[0].applies_when).toBe(
+      'Only when your ID was lost.',
+    );
+    await expect(
+      fs.access(path.join(dataDir, '_versions')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('supports search across Unicode locales, reports generation, and safe PNG media upload', async () => {
     const { app } = await createAuthenticatedTestApp(tempDirs);
     const mediaAgent = await loginAs(app, 'officer_media', 'fixture-pass-med');
@@ -138,7 +182,6 @@ describe('API & Storage integration', () => {
 
     const reportsRes = await mediaAgent.get('/api/reports');
     expect(reportsRes.status).toBe(200);
-    expect(reportsRes.body.unverified_guides.length).toBe(1);
     const uploadedBefore = reportsRes.body.uploads_activity.filter(
       (entry: { action: string }) => entry.action === 'uploaded',
     );

@@ -84,8 +84,6 @@ export const LifecycleStatusSchema = z.enum([
   'deprecated',
 ]);
 
-export const ConfidenceSchema = z.enum(['official_confirmed', 'secondary_source', 'unverified']);
-export type ConfidenceLevel = z.infer<typeof ConfidenceSchema>;
 
 export const UserRoleSchema = z.enum(['author', 'reviewer', 'publisher', 'admin', 'super_admin']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
@@ -137,7 +135,8 @@ const StepSchema = z.object({
   cost: MoneyAmountSchema.nullable().default(null),
   duration: DurationRangeSchema.nullable().default(null),
   media: z.array(StepMediaItemSchema).default([]),
-  applies_when: z.string().nullable().default(null),
+  // Preserve conditions already saved on older guides.
+  applies_when: z.string().nullable().optional(),
 });
 export type GuideStep = z.infer<typeof StepSchema>;
 
@@ -200,7 +199,6 @@ const LocaleGuideContentSchema = z.object({
   title: z.string().default(''),
   summary: z.string().default(''),
   eligibility: z.array(z.string()).default([]),
-  outcome: z.string().default(''),
   steps: z.record(z.string(), LocaleStepContentSchema).default({}),
   faqs: z.array(LocaleFaqItemSchema).default([]),
   common_mistakes: z.array(z.string()).default([]),
@@ -227,24 +225,8 @@ const BlockOrderItemSchema = z.object({
 });
 export type BlockOrderItem = z.infer<typeof BlockOrderItemSchema>;
 
-const ReviewCommentSchema = z.object({
-  id: z.string().min(1),
-  block_id: z.string().min(1),
-  block_label: z.string().default(''),
-  author: z.string().min(1),
-  role: UserRoleSchema,
-  body: z.string().trim().min(1),
-  resolved: z.boolean().default(false),
-  created_at: z.string(),
-});
-export type ReviewComment = z.infer<typeof ReviewCommentSchema>;
-
 const LifecycleSchema = z.object({
   status: LifecycleStatusSchema.default('draft'),
-  version: z.number().int().min(1).default(1),
-  confidence: ConfidenceSchema.default('unverified'),
-  last_verified: DateOnlySchema.or(z.literal('')).default(''),
-  next_review_due: DateOnlySchema.or(z.literal('')).default(''),
   created_by: z.string().default(''),
   updated_by: z.string().default(''),
   created_at: z.string().default(''),
@@ -273,14 +255,12 @@ export const GuideSchema = z.object({
   steps: z.array(StepSchema).default([]),
   costs: z.array(GuideCostSchema).default([]),
   processing_time: DurationRangeSchema.nullable().default(null),
-  validity: z.object({ duration: IsoDurationStringSchema }).nullable().default(null),
   related: z.array(RelatedGuideRefSchema).default([]),
   sources: z.array(z.string().regex(/^src_[a-z0-9_-]+$/)).default([]),
   contact_ids: z.array(z.string().regex(/^ct_[a-z0-9_-]+$/)).optional(),
   callouts: z.array(CalloutBlockSchema).optional(),
   media: z.array(GuideMediaBlockSchema).optional(),
   block_order: z.array(BlockOrderItemSchema).optional(),
-  review_comments: z.array(ReviewCommentSchema).optional(),
   locales: z.object({
     'en-LK': LocaleGuideContentSchema,
     'si-LK': LocaleGuideContentSchema,
@@ -300,8 +280,7 @@ export interface GuideIndexItem {
   type?: GuideType;
   service_name?: string;
   updated_at: string;
-  next_review_due?: string;
-  confidence?: ConfidenceLevel;
+  search_fields?: string[];
   locale_statuses?: {
     'en-LK': LocaleStatus;
     'si-LK': LocaleStatus;

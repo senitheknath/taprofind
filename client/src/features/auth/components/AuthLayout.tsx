@@ -1,28 +1,35 @@
-import React from 'react';
-import bgMainWebp from '../../../assets/auth/BG_main.webp';
-import { BrandLogo } from '../../../components/common/BrandLogo';
+import type { ReactNode } from "react";
+import bgMainWebp from "../../../assets/auth/BG_main.webp";
+import { BrandLogo } from "@/components/common/BrandLogo";
 
-export function AuthLayout({ children }: { children: React.ReactNode }) {
+export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-4 py-8">
-      <img
-        src={bgMainWebp}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 block h-full w-full select-none object-cover object-center"
-      />
+    <div className="grid min-h-dvh w-full lg:grid-cols-2">
+      <main className="flex min-w-0 flex-col">
+        <header className="flex px-5 pt-5 sm:px-8 sm:pt-7 xl:px-12">
+          <BrandLogo variant="main" size={64} />
+        </header>
 
-      {/* Brand header + frosted-glass dark login card */}
-      <main className="relative z-10 flex w-full max-w-[420px] flex-col items-center gap-6">
-        <BrandLogo
-          variant="horizontal"
-          surface="dark"
-          size={null}
-          style={{ animationDelay: '650ms' }}
-          className="auth-anim-stagger w-[240px] select-none drop-shadow-[0_4px_16px_rgba(4,12,34,0.35)] sm:w-[270px]"
-        />
-        {children}
+        <div className="grid min-w-0 flex-1 place-items-center px-5 pt-5 pb-10 sm:px-8 lg:pb-24">
+          <div className="flex w-full max-w-md flex-col items-center gap-6 sm:gap-7">
+            <BrandLogo variant="horizontal" size={68} className="max-w-full" />
+            {children}
+          </div>
+        </div>
       </main>
+
+      <div
+        aria-hidden="true"
+        className="relative hidden bg-[var(--brand-blue)] lg:block"
+      >
+        <img
+          src={bgMainWebp}
+          alt=""
+          width={1920}
+          height={1080}
+          className="absolute inset-0 size-full select-none object-cover"
+        />
+      </div>
     </div>
   );
 }

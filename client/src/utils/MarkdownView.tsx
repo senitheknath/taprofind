@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { isSafeUrl } from '@shared/index';
 import { parseMarkdownBlocks } from './markdownCodec';
 
@@ -83,22 +83,11 @@ export function MarkdownView({
           );
         }
         if (block.type === 'callout') {
-          if (block.variant === 'warning') {
-            return (
-              <blockquote key={idx} data-callout="warning" className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-semantic-warning)]"
-                  strokeWidth={1.8}
-                />
-                <div>{renderInline(block.text)}</div>
-              </blockquote>
-            );
-          }
           if (block.variant === 'info') {
             return (
               <blockquote key={idx} data-callout="info" className="flex items-start gap-2">
                 <Info
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-action-primary)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-action-text)]"
                   strokeWidth={1.8}
                 />
                 <div>{renderInline(block.text)}</div>

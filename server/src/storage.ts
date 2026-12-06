@@ -43,14 +43,6 @@ interface StoredRecord<T> {
   revision: string;
 }
 
-interface VersionSummary {
-  version: number;
-  filename: string;
-  updated_at: string;
-  updated_by: string;
-  status: string;
-}
-
 interface MediaAssetInfo {
   filename: string;
   asset: string;
@@ -84,14 +76,6 @@ interface ActivityLogEntry {
 interface ReportsPayload {
   generated_at: string;
   uploads_activity: ActivityLogEntry[];
-  past_review_due: Array<{
-    id: string;
-    slug: string;
-    title: string;
-    status: string;
-    next_review_due: string;
-    days_overdue: number;
-  }>;
   missing_translations: Array<{
     id: string;
     slug: string;
@@ -106,13 +90,6 @@ interface ReportsPayload {
     value: string;
     last_verified: string;
     days_since_verified: number | null;
-  }>;
-  unverified_guides: Array<{
-    id: string;
-    slug: string;
-    title: string;
-    status: string;
-    confidence: string;
   }>;
   orphaned_items: {
     documents: Array<{ id: string; name: string }>;
@@ -170,7 +147,6 @@ export class FileStorage {
           fs.mkdir(this.paths.documents, { recursive: true }),
           fs.mkdir(this.paths.sources, { recursive: true }),
           fs.mkdir(this.paths.media, { recursive: true }),
-          fs.mkdir(this.paths.versions, { recursive: true }),
           fs.mkdir(this.paths.trash, { recursive: true }),
         ]);
 
@@ -294,8 +270,6 @@ export class FileStorage {
           type: g.type,
           service_name: g.service_name,
           updated_at: g.lifecycle.updated_at || g.lifecycle.created_at,
-          next_review_due: g.lifecycle.next_review_due,
-          confidence: g.lifecycle.confidence,
           locale_statuses: {
             'en-LK': g.locales['en-LK'].status,
             'si-LK': g.locales['si-LK'].status,
@@ -309,17 +283,6 @@ export class FileStorage {
     });
   }
 
-  async hasPublishedHistory(guideId: string): Promise<boolean> {
-    if (!isSafeIdentifier(guideId)) return false;
-    try {
-      const dir = resolveInsideRoot(this.paths.versions, guideId);
-      const files = await fs.readdir(dir);
-      return files.some((f) => f.endsWith('.json'));
-    } catch {
-      return false;
-    }
-  }
-
   async getGuideBySlug(
     slug: string,
   ): Promise<{ guide: Guide; revision: string; has_published: boolean } | null> {
@@ -331,11 +294,9 @@ export class FileStorage {
     const loaded = await readJsonFile<unknown>(targetPath);
     if (!loaded) return null;
     const guide = GuideSchema.parse(loaded.data);
-    const hasHistory = await this.hasPublishedHistory(guide.id);
     const hasPublished =
       guide.lifecycle.status === 'published' ||
-      Boolean(guide.lifecycle.first_published_at) ||
-      hasHistory;
+      Boolean(guide.lifecycle.first_published_at);
     return { guide, revision: loaded.revision, has_published: hasPublished };
   }
 
@@ -358,11 +319,9 @@ export class FileStorage {
     const all = await this.listGuides();
     const match = all.find((r) => r.item.id === idOrSlug || r.item.slug === idOrSlug);
     if (!match) return null;
-    const hasHistory = await this.hasPublishedHistory(match.item.id);
     const hasPublished =
       match.item.lifecycle.status === 'published' ||
-      Boolean(match.item.lifecycle.first_published_at) ||
-      hasHistory;
+      Boolean(match.item.lifecycle.first_published_at);
     return {
       guide: match.item,
       revision: match.revision,
@@ -493,16 +452,10 @@ export class FileStorage {
     const actor = options.actorName || parsed.lifecycle.updated_by || 'Officer';
     const isCurrentlyPublished = parsed.lifecycle.status === 'published';
 
-    let nextVersion = current.guide.lifecycle.version;
-    if (isCurrentlyPublished) {
-      nextVersion = current.guide.lifecycle.version + 1;
-    }
-
     const nextGuide: Guide = {
       ...parsed,
       lifecycle: {
         ...parsed.lifecycle,
-        version: nextVersion,
         created_by: current.guide.lifecycle.created_by || parsed.lifecycle.created_by || actor,
         created_at: current.guide.lifecycle.created_at || parsed.lifecycle.created_at || now,
         updated_by: actor,
@@ -526,10 +479,6 @@ export class FileStorage {
 
     if (nextGuide.slug !== routeSlug) {
       await moveFileToTrash(this.paths.trash, 'guides-renamed', `${routeSlug}.json`, oldPath);
-    }
-
-    if (isCurrentlyPublished) {
-      await this.writeVersionSnapshot(nextGuide);
     }
 
     await this.rebuildIndex();
@@ -571,13 +520,6 @@ export class FileStorage {
         `The author ("${guide.lifecycle.created_by}") cannot approve their own guide.`,
       );
     }
-  }
-
-  async writeVersionSnapshot(guide: Guide): Promise<string> {
-    const dir = resolveInsideRoot(this.paths.versions, guide.id);
-    await fs.mkdir(dir, { recursive: true });
-    const versionFile = resolveInsideRoot(dir, `${guide.lifecycle.version}.json`);
-    return writeJsonAtomic(versionFile, guide);
   }
 
   async publishGuide(
@@ -626,18 +568,12 @@ export class FileStorage {
     }
 
     const now = new Date().toISOString();
-    const hasHistory = await this.hasPublishedHistory(found.guide.id);
-    const nextVersion =
-      found.guide.lifecycle.status === 'published' || hasHistory
-        ? found.guide.lifecycle.version + 1
-        : found.guide.lifecycle.version;
 
     const publishedGuide: Guide = {
       ...found.guide,
       lifecycle: {
         ...found.guide.lifecycle,
         status: 'published',
-        version: nextVersion,
         updated_by: actor,
         updated_at: now,
         first_published_at: found.guide.lifecycle.first_published_at || now,
@@ -664,7 +600,6 @@ export class FileStorage {
 
     const targetPath = resolveInsideRoot(this.paths.guides, `${publishedGuide.slug}.json`);
     const revision = await writeJsonAtomic(targetPath, publishedGuide);
-    await this.writeVersionSnapshot(publishedGuide);
     await this.rebuildIndex();
     await this.recordActivity({
       action: 'published',
@@ -672,98 +607,11 @@ export class FileStorage {
       entity_id: publishedGuide.id,
       title:
         publishedGuide.locales['en-LK'].title || publishedGuide.service_name || publishedGuide.slug,
-      detail: `${publishedGuide.slug} (v${publishedGuide.lifecycle.version})`,
+      detail: publishedGuide.slug,
       uploaded_by: actor,
       role,
     });
     return { guide: publishedGuide, revision };
-  }
-
-  async listVersions(idOrSlug: string): Promise<VersionSummary[]> {
-    const found = await this.findGuideByIdOrSlug(idOrSlug);
-    if (!found) {
-      throw new HttpError(404, 'NOT_FOUND', `Guide "${idOrSlug}" not found`);
-    }
-    const dir = resolveInsideRoot(this.paths.versions, found.guide.id);
-    try {
-      const files = await fs.readdir(dir);
-      const versions: VersionSummary[] = [];
-      for (const file of files) {
-        if (!file.endsWith('.json')) continue;
-        const loaded = await readJsonFile<Guide>(resolveInsideRoot(dir, file));
-        if (!loaded) continue;
-        versions.push({
-          version: loaded.data.lifecycle.version,
-          filename: file,
-          updated_at: loaded.data.lifecycle.updated_at,
-          updated_by: loaded.data.lifecycle.updated_by,
-          status: loaded.data.lifecycle.status,
-        });
-      }
-      return versions.sort((a, b) => b.version - a.version);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return [];
-      throw err;
-    }
-  }
-
-  async getVersion(idOrSlug: string, version: number): Promise<Guide | null> {
-    const found = await this.findGuideByIdOrSlug(idOrSlug);
-    if (!found) {
-      throw new HttpError(404, 'NOT_FOUND', `Guide "${idOrSlug}" not found`);
-    }
-    const versionFile = resolveInsideRoot(this.paths.versions, found.guide.id, `${version}.json`);
-    const loaded = await readJsonFile<unknown>(versionFile);
-    if (!loaded) return null;
-    return GuideSchema.parse(loaded.data);
-  }
-
-  async restoreVersion(
-    idOrSlug: string,
-    version: number,
-    actorName = 'Officer',
-    actorRole: UserRole = 'admin',
-  ): Promise<{ guide: Guide; revision: string }> {
-    const found = await this.findGuideByIdOrSlug(idOrSlug);
-    if (!found) {
-      throw new HttpError(404, 'NOT_FOUND', `Guide "${idOrSlug}" not found`);
-    }
-    const snapshot = await this.getVersion(found.guide.id, version);
-    if (!snapshot) {
-      throw new HttpError(404, 'VERSION_NOT_FOUND', `Version ${version} not found`);
-    }
-
-    const now = new Date().toISOString();
-    const restored: Guide = {
-      ...snapshot,
-      slug: found.guide.slug,
-      id: found.guide.id,
-      lifecycle: {
-        ...snapshot.lifecycle,
-        status: 'draft',
-        version: found.guide.lifecycle.version + 1,
-        updated_by: actorName,
-        updated_at: now,
-        created_by: found.guide.lifecycle.created_by,
-        created_at: found.guide.lifecycle.created_at,
-        first_published_at: found.guide.lifecycle.first_published_at,
-      },
-    };
-
-    const targetPath = resolveInsideRoot(this.paths.guides, `${restored.slug}.json`);
-    const revision = await writeJsonAtomic(targetPath, restored);
-    await this.writeVersionSnapshot(restored);
-    await this.rebuildIndex();
-    await this.recordActivity({
-      action: 'restored',
-      entity_type: 'guide',
-      entity_id: restored.id,
-      title: restored.locales['en-LK'].title || restored.service_name || restored.slug,
-      detail: `${restored.slug} (from v${version})`,
-      uploaded_by: actorName,
-      role: actorRole,
-    });
-    return { guide: restored, revision };
   }
 
   private async unlinkCollectionEntityReferences(
@@ -922,10 +770,6 @@ export class FileStorage {
     if (permanent) {
       await this.unlinkGuideReferences(existing.data.id);
       await fs.unlink(targetPath);
-      if (isSafeIdentifier(existing.data.id)) {
-        const versionsDir = resolveInsideRoot(this.paths.versions, existing.data.id);
-        await fs.rm(versionsDir, { recursive: true, force: true });
-      }
       await this.rebuildIndex();
       await this.recordActivity({
         action: 'deleted',
@@ -1383,9 +1227,7 @@ export class FileStorage {
       this.listActivity(),
     ]);
 
-    const past_review_due: ReportsPayload['past_review_due'] = [];
     const missing_translations: ReportsPayload['missing_translations'] = [];
-    const unverified_guides: ReportsPayload['unverified_guides'] = [];
 
     const usedDocIds = new Set<string>();
     const usedContactIds = new Set<string>();
@@ -1400,18 +1242,6 @@ export class FileStorage {
       (g.contact_ids ?? []).forEach((id) => usedContactIds.add(id));
       g.steps.forEach((s) => s.contact_ids.forEach((id) => usedContactIds.add(id)));
 
-      if (g.lifecycle.next_review_due && g.lifecycle.next_review_due < today) {
-        const dueMs = Date.parse(`${g.lifecycle.next_review_due}T00:00:00Z`);
-        past_review_due.push({
-          id: g.id,
-          slug: g.slug,
-          title,
-          status: g.lifecycle.status,
-          next_review_due: g.lifecycle.next_review_due,
-          days_overdue: Math.max(1, Math.round((todayMs - dueMs) / (1000 * 60 * 60 * 24))),
-        });
-      }
-
       const siMissing = g.locales['si-LK'].status === 'missing' || !g.locales['si-LK'].title.trim();
       const taMissing = g.locales['ta-LK'].status === 'missing' || !g.locales['ta-LK'].title.trim();
       if (siMissing || taMissing) {
@@ -1424,15 +1254,6 @@ export class FileStorage {
         });
       }
 
-      if (g.lifecycle.confidence === 'unverified') {
-        unverified_guides.push({
-          id: g.id,
-          slug: g.slug,
-          title,
-          status: g.lifecycle.status,
-          confidence: g.lifecycle.confidence,
-        });
-      }
     }
 
     const stale_contacts: ReportsPayload['stale_contacts'] = [];
@@ -1466,10 +1287,8 @@ export class FileStorage {
     return {
       generated_at: new Date().toISOString(),
       uploads_activity,
-      past_review_due,
       missing_translations,
       stale_contacts,
-      unverified_guides,
       orphaned_items: {
         documents: documents
           .filter((d) => d.item.status !== 'archived' && !usedDocIds.has(d.item.id))

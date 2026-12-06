@@ -1,6 +1,6 @@
-import { useApp } from '../../../contexts/appContextStore';
-import { SearchOrCreatePicker } from '../SearchOrCreatePicker';
-import type { BlockEditorProps } from './BlockSharedTypes';
+import { useApp } from "@/contexts/appContextStore";
+import { SearchOrCreatePicker } from "@/components/editor/SearchOrCreatePicker";
+import type { BlockEditorProps } from "@/components/editor/blocks/BlockSharedTypes";
 
 export function ContactBlock({
   refId,
@@ -13,22 +13,28 @@ export function ContactBlock({
   onRefreshCollections,
 }: BlockEditorProps) {
   const { t } = useApp();
-  const isPlaceholder = refId.startsWith('ct_unassigned_');
-  const attached = isPlaceholder ? undefined : contacts.find((c) => c.id === refId);
+  const isPlaceholder = refId.startsWith("ct_unassigned_");
+  const attached = isPlaceholder
+    ? undefined
+    : contacts.find((c) => c.id === refId);
 
   return (
     <div className="space-y-2">
       <SearchOrCreatePicker
         kind="contacts"
-        label={t('citizen.contactsTitle')}
+        label={t("citizen.contactsTitle")}
         singleSelect
         selectedIds={attached ? [refId] : []}
         onAdd={(newId) => {
           onChangeGuide((prev) => ({
             ...prev,
-            contact_ids: (prev.contact_ids ?? []).map((id) => (id === refId ? newId : id)),
+            contact_ids: (prev.contact_ids ?? []).map((id) =>
+              id === refId ? newId : id,
+            ),
             block_order: (prev.block_order ?? []).map((b) =>
-              b.kind === 'contact' && b.ref_id === refId ? { ...b, ref_id: newId } : b,
+              b.kind === "contact" && b.ref_id === refId
+                ? { ...b, ref_id: newId }
+                : b,
             ),
           }));
         }}
@@ -36,9 +42,13 @@ export function ContactBlock({
           const placeholder = `ct_unassigned_${Date.now().toString(36)}`;
           onChangeGuide((prev) => ({
             ...prev,
-            contact_ids: (prev.contact_ids ?? []).map((id) => (id === refId ? placeholder : id)),
+            contact_ids: (prev.contact_ids ?? []).map((id) =>
+              id === refId ? placeholder : id,
+            ),
             block_order: (prev.block_order ?? []).map((b) =>
-              b.kind === 'contact' && b.ref_id === refId ? { ...b, ref_id: placeholder } : b,
+              b.kind === "contact" && b.ref_id === refId
+                ? { ...b, ref_id: placeholder }
+                : b,
             ),
           }));
         }}
@@ -55,7 +65,7 @@ export function ContactBlock({
             {attached.type.toUpperCase()}
           </strong>
           : {attached.value}
-          {attached.hours ? ` · ${attached.hours}` : ''}
+          {attached.hours ? ` · ${attached.hours}` : ""}
         </div>
       )}
     </div>

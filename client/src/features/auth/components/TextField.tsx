@@ -1,4 +1,5 @@
-import React from 'react';
+import { Input } from "@/components/ui/input";
+import React from "react";
 
 interface TextFieldProps {
   id: string;
@@ -23,21 +24,24 @@ export function TextField({
   autoFocus,
   disabled,
   style,
-  className = '',
+  className = "",
 }: TextFieldProps) {
   return (
     <div style={style} className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-slate-200">
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]"
+      >
         {label}
       </label>
       <div className="relative">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-300"
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--color-text-secondary)]"
         >
           {icon}
         </span>
-        <input
+        <Input
           id={id}
           type="text"
           value={value}
@@ -45,7 +49,7 @@ export function TextField({
           autoComplete={autoComplete}
           autoFocus={autoFocus}
           disabled={disabled}
-          className="h-12 w-full rounded-[12px] border border-white/20 bg-slate-900/65 pr-3.5 pl-10 text-[14px] text-white placeholder:text-slate-400 transition-colors focus:border-[var(--color-action-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-action-primary)] disabled:opacity-60"
+          className="h-12 w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] pr-3.5 pl-10 text-[14px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] transition-colors focus:border-[var(--color-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-60"
         />
       </div>
     </div>
