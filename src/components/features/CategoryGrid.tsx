@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Category } from '@/domain/types';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { CategoryTile } from './CategoryTile';
@@ -9,40 +9,48 @@ export interface CategoryGridProps {
   onSelectCategory: (category: Category) => void;
   scrollable?: boolean;
   compact?: boolean;
+  showBadges?: boolean;
 }
-
-const NUM_COLUMNS = 3;
 
 export const CategoryGrid = React.memo(function CategoryGrid({
   categories,
   onSelectCategory,
   scrollable = false,
   compact = false,
+  showBadges = false,
 }: CategoryGridProps) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const numColumns = width >= 600 ? 4 : compact && width >= 360 ? 4 : width < 340 ? 2 : 3;
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const rows = useMemo(() => {
     const chunked: Category[][] = [];
-    for (let i = 0; i < categories.length; i += NUM_COLUMNS) {
-      chunked.push(categories.slice(i, i + NUM_COLUMNS));
+    for (let i = 0; i < categories.length; i += numColumns) {
+      chunked.push(categories.slice(i, i + numColumns));
     }
     return chunked;
-  }, [categories]);
+  }, [categories, numColumns]);
 
   const renderTile = useCallback(
     ({ item }: { item: Category }) => (
-      <CategoryTile category={item} onPress={onSelectCategory} compact={compact} />
+      <CategoryTile
+        category={item}
+        onPress={onSelectCategory}
+        compact={compact}
+        showBadge={showBadges}
+      />
     ),
-    [compact, onSelectCategory],
+    [compact, onSelectCategory, showBadges],
   );
 
   if (scrollable) {
     return (
       <FlatList
+        key={numColumns}
         data={categories}
         keyExtractor={(item) => item.id}
-        numColumns={NUM_COLUMNS}
+        numColumns={numColumns}
         renderItem={renderTile}
         columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.listContent}
@@ -61,6 +69,7 @@ export const CategoryGrid = React.memo(function CategoryGrid({
               category={category}
               onPress={onSelectCategory}
               compact={compact}
+              showBadge={showBadges}
             />
           ))}
         </View>
@@ -79,11 +88,11 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.sm,
     },
     columnWrapper: {
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
     listContent: {
       padding: theme.spacing.lg,
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
   });
   return styles;

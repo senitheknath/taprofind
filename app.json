@@ -1,12 +1,16 @@
 {
   "expo": {
-    "name": "Sri Lanka Information Center",
+    "name": "Taprofind",
     "slug": "sri-lanka-information-center",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "infolanka",
+    "web": {
+      "output": "single",
+      "name": "Taprofind",
+      "favicon": "./assets/taprof-mark-blue.png"
+    },
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "lk.osmex.infolanka",
@@ -15,6 +19,7 @@
       }
     },
     "android": {
+      "versionCode": 2,
       "package": "lk.osmex.infolanka",
       "allowBackup": false,
       "permissions": [],
@@ -34,7 +39,11 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": false
+            "usesCleartextTraffic": false,
+            "kotlinVersion": "2.4.0"
+          },
+          "ios": {
+            "useFrameworks": "static"
           }
         }
       ],
@@ -42,13 +51,25 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0B0F19",
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/taprof-mark-white.png",
           "imageWidth": 200
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "icon": "./assets/taprof-app-icon.png",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "822685f7-c414-4da4-98e4-8118e70c791e"
+      }
+    },
+    "owner": "senithek"
   }
 }

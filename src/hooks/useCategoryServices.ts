@@ -1,10 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { contentService } from '@/services';
-
-export function useCategoryServices(categoryId: string, filterId?: string) {
-  return useQuery({
-    queryKey: ['category-services', categoryId, filterId ?? 'all'],
-    queryFn: () => contentService.getCategoryServices(categoryId, filterId),
-    enabled: Boolean(categoryId),
-  });
+import { usePreferencesStore } from '@/store/preferences';
+import { useCatalog } from './useCatalog';
+export function useCategoryServices(categoryId: string, filterId = 'all') {
+  const locale = usePreferencesStore((s) => s.selectedLanguage);
+  return useCatalog({ locale, categoryId, subCategoryTag: filterId }, !!categoryId);
 }

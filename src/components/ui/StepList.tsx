@@ -47,41 +47,43 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.md,
     },
     timelineCol: {
-      width: 32,
+      width: theme.sizes.stepCircle,
       alignItems: 'center',
     },
     circle: {
-      width: 32,
-      height: 32,
+      width: theme.sizes.stepCircle,
+      height: theme.sizes.stepCircle,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.actionPrimary,
       alignItems: 'center',
       justifyContent: 'center',
     },
     circleNumber: {
-      ...theme.typography.footer,
-      fontFamily: theme.fontFamilies.headingBold,
+      ...theme.typography.meta,
+      fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textOnPrimary,
+      fontVariant: ['tabular-nums'],
     },
     connectorLine: {
-      width: 2,
+      width: theme.sizes.trackWidth,
       flex: 1,
-      minHeight: theme.spacing['2xl'],
+      minHeight: theme.spacing.lg,
       backgroundColor: theme.colors.borderSubtle,
       marginVertical: theme.spacing.xs,
     },
     textCol: {
       flex: 1,
-      gap: theme.spacing.xs,
+      gap: theme.spacing.xxs,
     },
     spacedTextCol: {
-      paddingBottom: theme.spacing['2xl'],
+      paddingBottom: theme.spacing.lg,
     },
     lastTextCol: {
       paddingBottom: 0,
     },
     stepTitle: {
-      ...theme.typography.sectionTitle,
+      ...theme.typography.cardTitle,
+      fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
     },
     stepDescription: {

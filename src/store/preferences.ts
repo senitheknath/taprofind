@@ -14,7 +14,7 @@ export interface PreferencesState {
 
 /**
  * Non-sensitive UI preferences store persisted with AsyncStorage.
- * Tokens/secrets must NEVER be stored here (use expo-secure-store in Stage 2+ if auth is added).
+ * Tokens/secrets must NEVER be stored here.
  */
 export const usePreferencesStore = create<PreferencesState>()(
   persist(
@@ -33,8 +33,8 @@ export const usePreferencesStore = create<PreferencesState>()(
         selectedLanguage: state.selectedLanguage,
         hasCompletedOnboarding: state.hasCompletedOnboarding,
       }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+      onRehydrateStorage: (initial) => (state) => {
+        (state ?? initial).setHasHydrated(true);
       },
     },
   ),

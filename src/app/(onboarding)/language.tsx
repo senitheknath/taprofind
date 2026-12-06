@@ -1,22 +1,28 @@
 import React, { useCallback, useMemo } from 'react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { PaginationDots } from '@/components/ui/PaginationDots';
 import { useStrings } from '@/content/useStrings';
 import type { LanguageCode } from '@/domain/types';
 import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
 
 interface LanguageOptionItem {
   code: LanguageCode;
   label: string;
-  scriptStyle: 'en' | 'si' | 'ta';
+  shortTag: string;
 }
 
+/**
+ * Step 1 of Onboarding: Clean Apple inset-grouped language selector paired
+ * with the Taprofind brand mark and bottom-anchored Continue CTA.
+ */
 export default function LanguageSelectScreen() {
   const theme = useTheme();
   const strings = useStrings();
@@ -28,11 +34,19 @@ export default function LanguageSelectScreen() {
 
   const options: LanguageOptionItem[] = useMemo(
     () => [
-      { code: 'en', label: strings.languageSelect.options.en, scriptStyle: 'en' },
-      { code: 'si', label: strings.languageSelect.options.si, scriptStyle: 'si' },
-      { code: 'ta', label: strings.languageSelect.options.ta, scriptStyle: 'ta' },
+      { code: 'en', label: strings.languageSelect.options.en, shortTag: 'EN' },
+      { code: 'si', label: strings.languageSelect.options.si, shortTag: 'සිං' },
+      { code: 'ta', label: strings.languageSelect.options.ta, shortTag: 'த' },
     ],
     [strings],
+  );
+
+  const handleSelectOption = useCallback(
+    (code: LanguageCode) => {
+      haptics.selection();
+      setSelectedLanguage(code);
+    },
+    [setSelectedLanguage],
   );
 
   const handleContinue = useCallback(() => {
@@ -40,182 +54,203 @@ export default function LanguageSelectScreen() {
   }, [router]);
 
   return (
-    <LinearGradient
-      colors={[theme.colors.bgHeaderTop, theme.colors.bgHeaderBottom]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.rootGradient}
-    >
-      <StatusBar style="light" />
-      <SafeAreaView edges={['top']} style={styles.heroSafe}>
-        <View style={styles.heroContainer}>
-          {/* TODO(design): White rounded-square logo placeholder (no brand graphic provided) */}
-          <View style={styles.logoPlaceholder} />
+    <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.brandHeader}>
+          <View style={styles.logoFrame}>
+            <BrandLogo variant="mark" width={theme.sizes.logoLg} decorative />
+          </View>
           <Text accessibilityRole="header" style={styles.appTitle}>
             {strings.app.name}
           </Text>
-          <Text style={styles.sinhalaTitle}>{strings.app.nameSinhala}</Text>
-          <Text style={styles.tamilTitle}>{strings.app.nameTamil}</Text>
+          <Text style={styles.multilingualNames}>
+            {strings.app.nameSinhala} · {strings.app.nameTamil}
+          </Text>
         </View>
-      </SafeAreaView>
 
-      <SafeAreaView edges={['bottom']} style={styles.sheet}>
-        <ScrollView
-          contentContainerStyle={styles.sheetContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* TODO(design): Sinhala label between the two dots is blank in Page 1 screenshot */}
-          <View style={styles.labelBlock}>
-            <Text style={styles.labelText}>{strings.languageSelect.labelLine1}</Text>
-            <Text style={styles.labelTamil}>{strings.languageSelect.labelLine2}</Text>
-          </View>
-
-          <View style={styles.optionsList} accessibilityRole="radiogroup">
-            {options.map((option) => {
-              const isSelected = selectedLanguage === option.code;
+        <View style={styles.selectorSection}>
+          <Text style={styles.promptTitle}>
+            {strings.languageSelect.labelLine1} {strings.languageSelect.labelLine2}
+          </Text>
+          <View style={styles.groupedCard}>
+            {options.map((opt, index) => {
+              const selected = selectedLanguage === opt.code;
+              const isLast = index === options.length - 1;
               return (
-                <Pressable
-                  key={option.code}
-                  onPress={() => setSelectedLanguage(option.code)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={option.label}
-                  accessibilityState={{ selected: isSelected }}
-                  style={({ pressed }) => [
-                    styles.optionRow,
-                    isSelected ? styles.selectedOptionRow : styles.unselectedOptionRow,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionLabel,
-                      option.scriptStyle === 'si'
-                        ? styles.sinhalaOption
-                        : option.scriptStyle === 'ta'
-                          ? styles.tamilOption
-                          : styles.englishOption,
+                <View key={opt.code}>
+                  <Pressable
+                    onPress={() => handleSelectOption(opt.code)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={opt.label}
+                    style={({ pressed }) => [
+                      styles.optionRow,
+                      selected && styles.optionRowSelected,
+                      pressed && styles.pressed,
                     ]}
                   >
-                    {option.label}
-                  </Text>
-                  {isSelected ? (
-                    <Icon name="Check" size={20} color={theme.colors.actionPrimary} />
-                  ) : null}
-                </Pressable>
+                    <View style={[styles.tagPill, selected && styles.tagPillSelected]}>
+                      <Text
+                        maxFontSizeMultiplier={1.15}
+                        style={[styles.tagText, selected && styles.tagTextSelected]}
+                      >
+                        {opt.shortTag}
+                      </Text>
+                    </View>
+                    <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
+                      {opt.label}
+                    </Text>
+                    <View style={[styles.radioCircle, selected && styles.radioCircleSelected]}>
+                      {selected ? (
+                        <Icon name="Check" size={theme.sizes.iconXs} color={theme.colors.textOnPrimary} />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                  {!isLast ? <View style={styles.divider} /> : null}
+                </View>
               );
             })}
           </View>
+        </View>
+      </ScrollView>
 
-          <View style={styles.ctaSection}>
-            <Button label={strings.common.continue} onPress={handleContinue} />
-            <Text style={styles.footerText}>{strings.languageSelect.footer}</Text>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
+      <View style={styles.bottomDock}>
+        <PaginationDots count={3} activeIndex={0} />
+        <Button
+          label={strings.common.continue}
+          pill
+          iconName="ChevronRight"
+          onPress={handleContinue}
+        />
+        <Text style={styles.footerText}>{strings.languageSelect.footer}</Text>
+      </View>
+    </SafeAreaView>
   );
 }
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
-    rootGradient: {
+    safeArea: {
       flex: 1,
+      backgroundColor: theme.colors.bgCanvas,
     },
-    heroSafe: {
-      width: '100%',
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing['3xl'],
+      paddingBottom: theme.spacing.xl,
+      gap: theme.spacing['2xl'],
     },
-    heroContainer: {
+    brandHeader: {
       alignItems: 'center',
-      paddingHorizontal: theme.spacing['2xl'],
-      paddingTop: theme.spacing['2xl'],
-      paddingBottom: theme.spacing['3xl'],
-      gap: theme.spacing.sm,
+      gap: theme.spacing.xs,
     },
-    logoPlaceholder: {
-      width: 84,
-      height: 84,
+    logoFrame: {
+      width: theme.sizes.logoLg + theme.spacing.lg,
+      height: theme.sizes.logoLg + theme.spacing.lg,
       borderRadius: theme.radius.xl,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.bgSurface,
-      marginBottom: theme.spacing.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: theme.spacing.sm,
     },
     appTitle: {
-      ...theme.typography.appTitle,
-      color: theme.colors.textOnHeader,
+      ...theme.typography.largeTitle,
+      color: theme.colors.textPrimary,
       textAlign: 'center',
     },
-    sinhalaTitle: {
-      ...theme.typography.sinhalaHeading,
-      color: theme.colors.textOnHeader,
+    multilingualNames: {
+      ...theme.typography.body,
+      color: theme.colors.textSecondary,
       textAlign: 'center',
     },
-    tamilTitle: {
-      ...theme.typography.tamilHeading,
-      color: theme.colors.textOnHeader,
-      textAlign: 'center',
+    selectorSection: {
+      gap: theme.spacing.md,
     },
-    sheet: {
-      flex: 1,
+    promptTitle: {
+      ...theme.typography.sectionTitle,
+      color: theme.colors.textPrimary,
+      paddingHorizontal: theme.spacing.xs,
+    },
+    groupedCard: {
+      borderRadius: theme.radius.lg,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.bgSurface,
-      borderTopLeftRadius: theme.radius.xl,
-      borderTopRightRadius: theme.radius.xl,
-    },
-    sheetContent: {
-      paddingHorizontal: theme.spacing['2xl'],
-      paddingTop: theme.spacing['2xl'],
-      paddingBottom: theme.spacing['2xl'],
-      gap: theme.spacing.md,
-    },
-    labelBlock: {
-      marginBottom: theme.spacing.xs,
-    },
-    labelText: {
-      ...theme.typography.agency,
-      color: theme.colors.textSecondary,
-    },
-    labelTamil: {
-      ...theme.typography.tamilBody,
-      fontSize: theme.typography.agency.fontSize,
-      color: theme.colors.textSecondary,
-    },
-    optionsList: {
-      gap: theme.spacing.md,
+      overflow: 'hidden',
     },
     optionRow: {
-      minHeight: theme.spacing.tapMin + theme.spacing.sm,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
+      minHeight: theme.spacing.tapMin + theme.spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      gap: theme.spacing.md,
     },
-    selectedOptionRow: {
-      backgroundColor: theme.colors.actionPrimarySoft,
-      borderWidth: 1.5,
-      borderColor: theme.colors.actionPrimary,
+    optionRowSelected: {
+      backgroundColor: theme.colors.brandBlueTint6,
     },
-    unselectedOptionRow: {
-      backgroundColor: theme.colors.bgCanvas,
-      borderWidth: 1,
-      borderColor: theme.colors.borderSubtle,
+    tagPill: {
+      width: theme.sizes.avatarSm,
+      height: theme.sizes.avatarSm,
+      borderRadius: theme.radius.sm,
+      backgroundColor: theme.colors.bgField,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tagPillSelected: {
+      backgroundColor: theme.colors.actionPrimary,
+    },
+    tagText: {
+      ...theme.typography.meta,
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      color: theme.colors.textSecondary,
+    },
+    tagTextSelected: {
+      color: theme.colors.textOnPrimary,
     },
     optionLabel: {
-      color: theme.colors.textPrimary,
       flex: 1,
+      ...theme.typography.cardTitle,
+      fontFamily: theme.fontFamilies.bodyMedium,
+      color: theme.colors.textPrimary,
     },
-    englishOption: {
-      ...theme.typography.bodyMedium,
+    optionLabelSelected: {
       fontFamily: theme.fontFamilies.headingSemiBold,
+      color: theme.colors.textLink,
     },
-    sinhalaOption: {
-      ...theme.typography.sinhalaBody,
+    radioCircle: {
+      width: theme.sizes.iconXl,
+      height: theme.sizes.iconXl,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    tamilOption: {
-      ...theme.typography.tamilBody,
+    radioCircleSelected: {
+      backgroundColor: theme.colors.actionPrimary,
+      borderColor: theme.colors.actionPrimary,
     },
-    ctaSection: {
-      marginTop: theme.spacing.sm,
+    divider: {
+      height: theme.border.hairline,
+      backgroundColor: theme.colors.borderSubtle,
+      marginLeft: theme.spacing.lg + theme.sizes.avatarSm + theme.spacing.md,
+    },
+    bottomDock: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.lg,
       gap: theme.spacing.md,
+      borderTopWidth: theme.border.hairline,
+      borderTopColor: theme.colors.borderSubtle,
+      backgroundColor: theme.colors.bgSurface,
     },
     footerText: {
       ...theme.typography.meta,
@@ -223,7 +258,7 @@ function createStyles(theme: Theme) {
       textAlign: 'center',
     },
     pressed: {
-      opacity: 0.85,
+      backgroundColor: theme.colors.bgHover,
     },
   });
   return styles;

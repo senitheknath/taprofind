@@ -8,9 +8,7 @@ export type IconName =
   | 'Grid'
   | 'Bookmark'
   | 'Menu'
-  | 'Mic'
   | 'Filter'
-  | 'Bell'
   | 'Check'
   | 'ChevronRight'
   | 'ChevronLeft'
@@ -30,7 +28,18 @@ export type IconName =
   | 'Globe'
   | 'Close'
   | 'Scale'
-  | 'Database';
+  | 'Database'
+  | 'Sparkles'
+  | 'Copy'
+  | 'RotateCw'
+  | 'Plus'
+  | 'Send'
+  | 'ArrowUpRight'
+  | 'LogOut'
+  | 'User'
+  | 'BarChart'
+  | 'Info'
+  | 'Sliders';
 
 export interface CategoryFilterChip {
   id: string;
@@ -43,12 +52,14 @@ export interface Category {
   fullTitle?: string;
   guideCount: number;
   iconName: IconName;
+  featured?: boolean;
   subFilters?: CategoryFilterChip[];
-  isPlaceholder?: boolean;
 }
 
 export interface ServiceItem {
   id: string;
+  locale?: LanguageCode;
+  sourceVersion?: number;
   categoryId: string;
   type: ServiceType;
   title: string;
@@ -94,7 +105,6 @@ export interface PopularSearch {
   id: string;
   label: string;
   query: string;
-  isPlaceholder?: boolean;
 }
 
 export interface OnboardingStep {

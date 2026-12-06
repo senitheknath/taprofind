@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { contentSynchronizer } from '@/cache/contentSync';
+import { isTransient, queryClient } from '@/cache/queryClient';
+import { recordOperation } from '@/diagnostics/operations';
+import { useAuth } from '@/services/auth/AuthProvider';
+import { firebaseClients } from '@/services/firebase';
+import { doc, onSnapshot } from '@/services/firebase/firestore';
+
+export function useContentSync() {
+  const { user, setupError, loading } = useAuth();
+  const scope = user?.uid;
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!scope || setupError || loading) return;
+    let alive = true;
+    let unsubscribe: (() => void) | undefined;
+    let connection = 0;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = contentSynchronizer(scope, queryClient, () => alive);
+    const disconnect = () => {
+      connection++;
+      clearTimeout(timer);
+      timer = undefined;
+      unsubscribe?.();
+      unsubscribe = undefined;
+    };
+    const connect = () => {
+      if (unsubscribe || timer || !alive) return;
+      const current = ++connection;
+      const fail = (problem: unknown) => {
+        if (!alive || current !== connection) return;
+        disconnect();
+        setError(problem);
+        if (isTransient(problem)) {
+          timer = setTimeout(() => { timer = undefined; connect(); }, Math.min(1000 * 2 ** Math.min(failures++, 5), 30_000));
+        }
+      };
+      try {
+        const { db } = firebaseClients();
+        // One small signal document, never an unbounded collection listener.
+        unsubscribe = onSnapshot(
+          doc(db, 'publicConfig', 'bootstrap'),
+          { includeMetadataChanges: true },
+          (snapshot) => {
+            if (!alive || connection !== current || snapshot.metadata.fromCache) return;
+            if (!snapshot.exists()) { fail(new Error('Guide configuration is unavailable.')); return; }
+            failures = 0;
+            recordOperation('contentSignal', { serverRequests: 1, documentsRead: 1 });
+            void sync(snapshot.data()).then(() => {
+              if (alive && current === connection) setError(null);
+            }, fail);
+          },
+          fail,
+        );
+      } catch (problem) { fail(problem); }
+    };
+    if (!AppState.currentState || AppState.currentState === 'active') connect();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') connect();
+      else disconnect();
+    });
+    return () => {
+      alive = false;
+      disconnect();
+      subscription.remove();
+    };
+  }, [scope, setupError, loading, attempt]);
+  return {
+    error,
+    retry: () => {
+      setError(null);
+      setAttempt((value) => value + 1);
+    },
+  };
+}

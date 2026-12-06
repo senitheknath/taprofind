@@ -1,115 +1,102 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { FlatList, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { ResultCard } from '@/components/features/ResultCard';
-import { Chip } from '@/components/ui/Chip';
-import { GradientHeader } from '@/components/ui/GradientHeader';
+import { AppHeader } from '@/components/ui/AppHeader';
+import { DataState } from '@/components/ui/DataState';
+import { FilterTableBar, type FilterChipOption } from '@/components/ui/FilterTable';
+import { PageFooter } from '@/components/ui/PageFooter';
+import { usePageStyles } from '@/components/ui/Screen';
 import { TabBar } from '@/components/ui/TabBar';
 import { useStrings } from '@/content/useStrings';
-import { KNOWN_CATEGORY_IDS } from '@/data/mock/categories';
-import type { ServiceItem } from '@/domain/types';
 import { useCategory } from '@/hooks/useCategories';
 import { useCategoryServices } from '@/hooks/useCategoryServices';
-import { useTheme, type Theme } from '@/theme/useTheme';
-import { handleUnimplementedAction } from '@/utils/noopAction';
+import { useOpenService } from '@/hooks/useOpenService';
+import { toServiceItem } from '@/repositories/catalogRepository';
 
 export default function CategoryDetailScreen() {
-  const theme = useTheme();
-  const strings = useStrings();
+  const t = useStrings();
+  const s = usePageStyles();
   const router = useRouter();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
+  const open = useOpenService();
   const params = useLocalSearchParams<{ id?: string }>();
-  const rawId = typeof params.id === 'string' ? params.id : '';
-  const validCategoryId = KNOWN_CATEGORY_IDS.has(rawId) ? rawId : 'identity-civil';
+  const category = useCategory(typeof params.id === 'string' ? params.id : '');
+  const [filter, setFilter] = useState('all');
+  const [sortAsc, setSortAsc] = useState(false);
 
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const result = useCategoryServices(category.data?.id ?? '', filter);
+  const notFound = category.isSuccess && !category.data;
 
-  const { data: category } = useCategory(validCategoryId);
-  const { data: services = [] } = useCategoryServices(validCategoryId, selectedFilter);
+  const filterOptions: FilterChipOption[] = useMemo(() => {
+    const base: FilterChipOption[] = [{ key: 'all', label: t.search.filters.all }];
+    const extras =
+      category.data?.subFilters
+        ?.filter((entry) => entry.id !== 'all')
+        .map((entry) => ({ key: entry.id, label: entry.label, dotTone: 'primary' as const })) ?? [];
+    return [...base, ...extras];
+  }, [category.data?.subFilters, t.search.filters.all]);
 
-  const handleBack = useCallback(() => {
-    router.back();
-  }, [router]);
-
-  const handlePressCard = useCallback((_item: ServiceItem) => {
-    handleUnimplementedAction('serviceDetail');
-  }, []);
-
-  const renderItem = useCallback(
-    ({ item }: { item: ServiceItem }) => <ResultCard item={item} onPress={handlePressCard} />,
-    [handlePressCard],
-  );
-
-  const headerTitle = category?.fullTitle ?? category?.name ?? '';
-  const headerSubtitle = category
-    ? `${category.guideCount} ${strings.categories.guidesSuffix}`
-    : undefined;
-  const subFilters = category?.subFilters ?? [];
+  const displayedItems = useMemo(() => {
+    if (!sortAsc) return result.items;
+    return [...result.items].sort((a, b) => a.title.localeCompare(b.title));
+  }, [result.items, sortAsc]);
 
   return (
-    <View style={styles.screen}>
-      <StatusBar style="light" />
-      <GradientHeader title={headerTitle} subtitle={headerSubtitle} onBackPress={handleBack} />
-
-      <FlatList
-        data={services}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            {subFilters.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsRow}
-              >
-                {subFilters.map((chip) => (
-                  <Chip
-                    key={chip.id}
-                    label={chip.label}
-                    variant="filter"
-                    selected={selectedFilter === chip.id}
-                    onPress={() => setSelectedFilter(chip.id)}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
-            <Text accessibilityRole="header" style={styles.sectionHeading}>
-              {strings.categories.popularServicesTitle}
-            </Text>
-          </View>
+    <View style={s.screen}>
+      <AppHeader
+        variant="large"
+        title={category.data?.fullTitle ?? category.data?.name ?? t.categories.headerTitle}
+        subtitle={
+          category.data
+            ? `${category.data.guideCount} ${t.categories.guidesSuffix}`
+            : undefined
         }
+        onBackPress={() => router.back()}
       />
-
+      <FlatList
+        data={displayedItems}
+        keyExtractor={(item) => item.catalogId}
+        contentContainerStyle={s.body}
+        refreshing={result.isRefetching}
+        onRefresh={() => {
+          void result.refresh().catch(() => undefined);
+        }}
+        onEndReached={() => {
+          if (result.hasNextPage && !result.isFetching) {
+            void result.fetchNextPage({ cancelRefetch: false });
+          }
+        }}
+        ListHeaderComponent={
+          <>
+            <FilterTableBar
+              filters={filterOptions}
+              selectedKey={filter}
+              onSelect={setFilter}
+              sortLabel={sortAsc ? t.ui.sortTitleAsc : t.ui.sortDefault}
+              sortActive={sortAsc}
+              onToggleSort={() => setSortAsc((prev) => !prev)}
+            />
+            <DataState
+              loading={category.isPending || (!!category.data && result.isPending)}
+              error={category.error ?? result.error}
+              onRetry={category.error ? category.refresh : result.refresh}
+              offline={result.offline}
+              message={notFound ? t.data.notFound : undefined}
+            />
+          </>
+        }
+        ListEmptyComponent={category.data && result.isSuccess ? <DataState empty /> : undefined}
+        ListFooterComponent={
+          <PageFooter
+            more={!!result.hasNextPage}
+            loading={result.isFetchingNextPage}
+            error={result.isFetchNextPageError ? result.error : undefined}
+            onMore={() => result.fetchNextPage({ cancelRefetch: false })}
+          />
+        }
+        renderItem={({ item }) => <ResultCard item={toServiceItem(item)} onPress={open} />}
+      />
       <TabBar activeTab="categories" />
     </View>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: theme.colors.bgCanvas,
-    },
-    listContent: {
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-    },
-    listHeader: {
-      gap: theme.spacing.md,
-    },
-    chipsRow: {
-      gap: theme.spacing.sm,
-    },
-    sectionHeading: {
-      ...theme.typography.sectionTitle,
-      color: theme.colors.textPrimary,
-    },
-  });
-  return styles;
 }

@@ -1,13 +1,15 @@
 import React from 'react';
 import {
   AlertTriangle,
-  Bell,
+  ArrowUpRight,
+  BarChart3,
   Bookmark,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -15,17 +17,24 @@ import {
   Flag,
   Globe,
   Home,
+  Info,
   LayoutGrid,
   ListFilter,
+  LogOut,
   Mail,
   MapPin,
   Menu,
-  Mic,
   Phone,
+  Plus,
+  RotateCw,
   Scale,
   Search,
+  Send,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  User,
   WifiOff,
   X,
 } from 'lucide-react-native';
@@ -39,12 +48,11 @@ export interface IconProps {
   strokeWidth?: number;
 }
 
-const DEFAULT_SIZE = 24;
-const DEFAULT_STROKE_WIDTH = 1.8;
+const DEFAULT_SIZE = 20;
+const DEFAULT_STROKE_WIDTH = 1.75;
 
 /**
- * Shared SVG icon wrapper mapping the Design System's 28 icon names
- * onto lucide-react-native icons with standardized 24x24 size and 1.8 strokeWidth.
+ * Shared SVG icon wrapper mapping IconName onto lucide-react-native icons.
  */
 export const Icon = React.memo(function Icon({
   name,
@@ -66,12 +74,8 @@ export const Icon = React.memo(function Icon({
       return <Bookmark size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Menu':
       return <Menu size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
-    case 'Mic':
-      return <Mic size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Filter':
       return <ListFilter size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
-    case 'Bell':
-      return <Bell size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Check':
       return <Check size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'ChevronRight':
@@ -112,5 +116,27 @@ export const Icon = React.memo(function Icon({
       return <Scale size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Database':
       return <Database size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Sparkles':
+      return <Sparkles size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Copy':
+      return <Copy size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'RotateCw':
+      return <RotateCw size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Plus':
+      return <Plus size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Send':
+      return <Send size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'ArrowUpRight':
+      return <ArrowUpRight size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'LogOut':
+      return <LogOut size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'User':
+      return <User size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'BarChart':
+      return <BarChart3 size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Info':
+      return <Info size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Sliders':
+      return <SlidersHorizontal size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
   }
 });

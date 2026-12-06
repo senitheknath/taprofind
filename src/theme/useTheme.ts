@@ -1,8 +1,14 @@
+import { useMemo } from 'react';
+import type { TextStyle } from 'react-native';
+import { usePreferencesStore } from '@/store/preferences';
 import {
+  border,
   colorTokens,
   elevation,
   fontFamilies,
+  motion,
   radius,
+  sizes,
   spacing,
   typography,
   type ColorPalette,
@@ -14,36 +20,55 @@ export interface Theme {
   colors: ColorPalette;
   spacing: typeof spacing;
   radius: typeof radius;
-  typography: typeof typography;
+  border: typeof border;
+  sizes: typeof sizes;
+  typography: Record<keyof typeof typography, TextStyle>;
   fontFamilies: typeof fontFamilies;
   elevation: typeof elevation;
+  motion: typeof motion;
 }
 
 function getPalette(mode: ThemeMode): ColorPalette {
-  switch (mode) {
-    case 'dark':
-      return colorTokens.dark;
-    case 'highContrast':
-      return colorTokens.highContrast;
-    case 'light':
-    default:
-      return colorTokens.light;
-  }
+  return mode === 'dark' ? colorTokens.dark : colorTokens.light;
 }
 
 /**
- * Returns the active design system theme.
- * Stage 1 ships Light mode by default (no theme-toggle UI in screenshots),
- * while preserving Dark and High-Contrast palettes in tokens.ts.
+ * Returns the Taprofind design system theme.
+ * Defaults to Light mode; adapts font families for Sinhala (Yaldevi) and Tamil (Noto Sans Tamil).
  */
 export function useTheme(mode: ThemeMode = 'light'): Theme {
-  return {
-    mode,
-    colors: getPalette(mode),
-    spacing,
-    radius,
-    typography,
-    fontFamilies,
-    elevation,
-  };
+  const language = usePreferencesStore((state) => state.selectedLanguage);
+  return useMemo(() => {
+    const family =
+      language === 'si'
+        ? fontFamilies.sinhalaRegular
+        : language === 'ta'
+          ? fontFamilies.tamilRegular
+          : null;
+    const type = family
+      ? (Object.fromEntries(
+          Object.entries(typography).map(([key, style]) => [
+            key,
+            {
+              ...style,
+              fontFamily: family,
+              lineHeight: Math.max(style.lineHeight, Math.ceil(style.fontSize * 1.71)),
+            },
+          ]),
+        ) as Record<keyof typeof typography, TextStyle>)
+      : typography;
+
+    return {
+      mode,
+      colors: getPalette(mode),
+      spacing,
+      radius,
+      border,
+      sizes,
+      typography: type,
+      fontFamilies,
+      elevation,
+      motion,
+    };
+  }, [mode, language]);
 }

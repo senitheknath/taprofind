@@ -2,6 +2,7 @@ import React, { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStrings } from '@/content/useStrings';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
 import { safeOpenUrl } from '@/utils/safeOpenUrl';
 import { Icon } from './Icon';
 
@@ -22,6 +23,7 @@ export const SourceChip = React.memo(function SourceChip({
 
   const handlePress = useCallback(() => {
     if (sourceUrl) {
+      haptics.selection();
       void safeOpenUrl(sourceUrl);
     }
   }, [sourceUrl]);
@@ -29,7 +31,7 @@ export const SourceChip = React.memo(function SourceChip({
   if (!sourceUrl) {
     return (
       <View style={styles.pill} accessible accessibilityLabel={label}>
-        <Icon name="Shield" size={14} color={theme.colors.actionPrimary} strokeWidth={2} />
+        <Icon name="Shield" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
         <Text maxFontSizeMultiplier={1.25} style={styles.label}>
           {label}
         </Text>
@@ -45,10 +47,11 @@ export const SourceChip = React.memo(function SourceChip({
       style={({ pressed }) => [styles.touchTarget, pressed && styles.pressed]}
     >
       <View style={styles.pill}>
-        <Icon name="Shield" size={14} color={theme.colors.actionPrimary} strokeWidth={2} />
+        <Icon name="Shield" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
         <Text maxFontSizeMultiplier={1.25} style={styles.label}>
           {label}
         </Text>
+        <Icon name="ArrowUpRight" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
       </View>
     </Pressable>
   );
@@ -67,7 +70,9 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       alignSelf: 'flex-start',
       gap: theme.spacing.xs,
-      backgroundColor: theme.colors.actionPrimarySoft,
+      backgroundColor: theme.colors.bgInset,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
       borderRadius: theme.radius.pill,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
@@ -75,10 +80,10 @@ function createStyles(theme: Theme) {
     label: {
       ...theme.typography.meta,
       fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.actionPrimary,
+      color: theme.colors.textLink,
     },
     pressed: {
-      opacity: 0.8,
+      opacity: 0.75,
     },
   });
   return styles;

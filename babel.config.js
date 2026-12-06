@@ -4,7 +4,10 @@ module.exports = function (api) {
 
   return {
     presets: ['babel-preset-expo'],
-    plugins: isProd ? [stripConsoleInProdPlugin] : [],
+    plugins: [
+      ...(process.env.NODE_ENV === 'test' ? ['@babel/plugin-transform-dynamic-import'] : []),
+      ...(isProd ? [stripConsoleInProdPlugin] : []),
+    ],
   };
 };
 

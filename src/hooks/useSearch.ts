@@ -1,28 +1,38 @@
 import { useQuery } from '@tanstack/react-query';
+import { readRecentSearches } from '@/cache/recentSearches';
+import { localize } from '@/domain/public';
 import type { SearchFilters } from '@/domain/types';
-import { searchService } from '@/services';
-import { sanitizeQuery } from '@/utils/sanitizeQuery';
+import { normalizeSearch } from '@/repositories/catalogRepository';
+import { useAuth } from '@/services/auth/AuthProvider';
+import { usePreferencesStore } from '@/store/preferences';
+import { GUEST_SCOPE, useBootstrap } from './useBootstrap';
+import { useCatalog } from './useCatalog';
+import { useDebouncedValue } from './useDebouncedValue';
 
-export function useSearch(query: string, filters?: SearchFilters) {
-  const cleanQuery = sanitizeQuery(query);
-
-  return useQuery({
-    queryKey: ['search', cleanQuery, filters?.type ?? 'all', filters?.language ?? 'all'],
-    queryFn: () => searchService.search(cleanQuery, filters),
-    enabled: cleanQuery.length > 0,
-  });
+export function useSearch(query: string, filters?: SearchFilters, browse = false) {
+  const language = usePreferencesStore((s) => s.selectedLanguage);
+  const normalized = normalizeSearch(query);
+  const clean = useDebouncedValue(normalized);
+  const result = useCatalog(
+    { locale: filters?.language ?? language, kind: filters?.type ?? 'all', search: clean },
+    clean === normalized && (browse || Array.from(clean).length >= 2),
+  );
+  return {
+    ...result,
+    items: clean === normalized ? result.items : [],
+    isPending: clean !== normalized || result.isPending,
+  };
 }
-
 export function useRecentSearches() {
+  const { user } = useAuth();
+  const scope = user?.uid ?? GUEST_SCOPE;
   return useQuery({
-    queryKey: ['search', 'recent'],
-    queryFn: () => searchService.getRecentSearches(),
+    queryKey: [scope, 'recent'],
+    queryFn: async () => (await readRecentSearches(scope)).map((query) => ({ id: query, query })),
   });
 }
-
 export function usePopularSearches() {
-  return useQuery({
-    queryKey: ['search', 'popular'],
-    queryFn: () => searchService.getPopularSearches(),
-  });
+  const result = useBootstrap();
+  const locale = usePreferencesStore((s) => s.selectedLanguage);
+  return { ...result, resource: result.data, data: result.data?.data.suggestedSearches.map((entry) => ({ id: entry.id, label: localize(entry.label, locale), query: localize(entry.query, locale) })) };
 }

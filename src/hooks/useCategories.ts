@@ -1,24 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
-import { contentService } from '@/services';
-
+import { localize } from '@/domain/public';
+import type { Category } from '@/domain/types';
+import { usePreferencesStore } from '@/store/preferences';
+import { useBootstrap } from './useBootstrap';
 export function useCategories() {
-  return useQuery({
-    queryKey: ['categories', 'all'],
-    queryFn: () => contentService.getCategories(),
-  });
+  const result = useBootstrap();
+  const language = usePreferencesStore((s) => s.selectedLanguage);
+  const data: Category[] | undefined = result.data?.data.categories.map((entry) => ({
+    id: entry.id, name: localize(entry.name, language), fullTitle: localize(entry.fullTitle, language),
+    guideCount: (language === 'si' ? entry.guideCounts.si : language === 'ta' ? entry.guideCounts.ta : entry.guideCounts.en), iconName: entry.iconName,
+    featured: entry.featured,
+    subFilters: entry.subFilters.map((filter) => ({ id: filter.id, label: localize(filter.label, language) })),
+  }));
+  return { ...result, resource: result.data, data };
 }
-
 export function useHomeCategories() {
-  return useQuery({
-    queryKey: ['categories', 'home'],
-    queryFn: () => contentService.getHomeCategories(),
-  });
+  const result = useCategories();
+  const ids = new Set(result.resource?.data.categories.filter((entry) => entry.featured).map((entry) => entry.id));
+  return { ...result, data: result.data?.filter((entry) => ids.has(entry.id)) };
 }
-
 export function useCategory(id: string) {
-  return useQuery({
-    queryKey: ['categories', 'detail', id],
-    queryFn: () => contentService.getCategoryById(id),
-    enabled: Boolean(id),
-  });
+  const result = useCategories();
+  return { ...result, data: result.data?.find((entry) => entry.id === id) ?? null };
 }

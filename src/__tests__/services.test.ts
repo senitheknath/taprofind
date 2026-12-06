@@ -1,65 +1,42 @@
-import { MockContentService } from '@/services/mock/mockContentService';
-import { MockSearchService } from '@/services/mock/mockSearchService';
-
-describe('MockContentService', () => {
-  const service = new MockContentService();
-
-  it('returns 24 categories and 9 home categories', async () => {
-    const all = await service.getCategories();
-    const home = await service.getHomeCategories();
-    expect(all).toHaveLength(24);
-    expect(home).toHaveLength(9);
+import { execFileSync } from 'node:child_process';
+import { bootstrapSchema, catalogSchema, feedbackInputSchema, guideSchema, savedSchema } from '@/domain/public';
+import { TEST_CATALOG } from '@/testing/fixtures';
+describe('Public wire contract and citizen writes', () => {
+  it('rejects an editorial document containing private review fields', () => {
+    expect(catalogSchema.safeParse({ ...TEST_CATALOG, review_comments: ['private'] }).success).toBe(false);
   });
-
-  it('validates category id and rejects unknown ids', async () => {
-    const valid = await service.getCategoryById('identity-civil');
-    const invalid = await service.getCategoryById('../etc/passwd');
-    expect(valid?.fullTitle).toBe('Identity & Civil Registration');
-    expect(invalid).toBeNull();
+  it('requires a real published state and a bounded search index', () => {
+    expect(catalogSchema.safeParse({ ...TEST_CATALOG, visibility: 'draft' }).success).toBe(false);
+    expect(catalogSchema.safeParse({ ...TEST_CATALOG, searchKeys: Array(129).fill('word') }).success).toBe(false);
   });
-
-  it('filters Identity & Civil services by sub-category and returns empty for unknown category', async () => {
-    const all = await service.getCategoryServices('identity-civil', 'all');
-    const nic = await service.getCategoryServices('identity-civil', 'nic');
-    const unknown = await service.getCategoryServices('unknown-id');
-    expect(all).toHaveLength(3);
-    expect(nic).toHaveLength(1);
-    expect(nic[0]?.title).toContain('National Identity Card');
-    expect(unknown).toEqual([]);
+  it('rejects credential-bearing links and oversized content', () => {
+    expect(catalogSchema.safeParse({ ...TEST_CATALOG, sourceUrl: 'https://user:password@gov.lk/' }).success).toBe(false);
+    expect(catalogSchema.safeParse({ ...TEST_CATALOG, summary: 'x'.repeat(601) }).success).toBe(false);
   });
-
-  it('returns 3 life events and 3 emergency numbers', async () => {
-    const lifeEvents = await service.getLifeEvents();
-    const emergency = await service.getEmergencyNumbers();
-    expect(lifeEvents).toHaveLength(3);
-    expect(emergency.map((e) => e.number)).toEqual(['1990', '117', '119']);
+  it('validates feedback before a write and never accepts staff-role fields', () => {
+    expect(feedbackInputSchema.safeParse({ kind: 'feedback', serviceId: '', message: '   ' }).success).toBe(false);
+    expect(feedbackInputSchema.safeParse({ kind: 'feedback', serviceId: '', message: 'Useful feedback', role: 'admin' }).success).toBe(false);
+  });
+  it('requires full guide details rather than treating summary cards as guides', () => {
+    expect(guideSchema.safeParse(TEST_CATALOG).success).toBe(false);
+  });
+  it('rejects arbitrary extra fields on saved snapshots', () => {
+    expect(savedSchema.safeParse({ ...TEST_CATALOG, role: 'super_admin' }).success).toBe(false);
   });
 });
 
-describe('MockSearchService', () => {
-  const service = new MockSearchService();
-
-  it('sanitizes query and returns sample passport results with totalCount 14', async () => {
-    const result = await service.search('  <b>renew</b> passport  ');
-    expect(result.query).toBe('brenew/b passport');
-    expect(result.totalCount).toBe(14);
-    expect(result.items).toHaveLength(3);
-    expect(result.items.map((item) => item.type)).toEqual(['guide', 'form', 'gazette']);
-  });
-
-  it('filters search results by type', async () => {
-    const result = await service.search('renew passport', { type: 'gazette' });
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.type).toBe('gazette');
-    expect(result.totalCount).toBe(1);
-  });
-
-  it('returns empty result for empty query and provides recent/popular searches', async () => {
-    const empty = await service.search('   ');
-    const recent = await service.getRecentSearches();
-    const popular = await service.getPopularSearches();
-    expect(empty.items).toEqual([]);
-    expect(recent).toHaveLength(3);
-    expect(popular).toHaveLength(4);
-  });
+it('accepts documents produced by the real publication tool', () => {
+  const script = "import {buildPublication} from '../data-base/scripts/lib/public-content.mjs'; import {fixture} from '../data-base/tests/helpers/publication-fixture.mjs'; process.stdout.write(JSON.stringify(buildPublication(fixture())));";
+  const output = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }));
+  expect(bootstrapSchema.safeParse(output.bootstrap).success).toBe(true);
+  for (const entry of output.published) {
+    expect(catalogSchema.safeParse(entry.catalog).success).toBe(true);
+    expect(guideSchema.safeParse(entry.detail).success).toBe(true);
+  }
+});
+it('accepts the reviewed production reference projection without inventing guides', () => {
+  const script = "import fs from 'node:fs'; import {buildPublication} from '../data-base/scripts/lib/public-content.mjs'; process.stdout.write(JSON.stringify(buildPublication({config:JSON.parse(fs.readFileSync('../data-base/migration-input/reference-data.review.json','utf8'))})));";
+  const output = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }));
+  expect(bootstrapSchema.parse(output.bootstrap).categories).toHaveLength(9);
+  expect(output.published).toHaveLength(0);
 });

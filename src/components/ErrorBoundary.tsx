@@ -1,7 +1,9 @@
 import React, { type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { si, ta } from '@/content/locales';
 import { strings } from '@/content/strings';
-import { colorTokens, radius, spacing, typography } from '@/theme/tokens';
+import { usePreferencesStore } from '@/store/preferences';
+import { border, colorTokens, radius, spacing, typography } from '@/theme/tokens';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -25,7 +27,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   public componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
-    // Intentionally silent in Stage 1; never expose stack traces to the UI.
+    // Intentionally silent; never expose stack traces to the UI.
   }
 
   private handleReset = (): void => {
@@ -34,18 +36,23 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   public render(): ReactNode {
     if (this.state.hasError) {
+      const lang = usePreferencesStore.getState().selectedLanguage;
+      const t = lang === 'si' ? si : lang === 'ta' ? ta : strings;
+
       return (
         <View style={styles.container}>
-          <Text style={styles.title}>{strings.common.errorTitle}</Text>
-          <Text style={styles.message}>{strings.common.errorMessage}</Text>
-          <Pressable
-            style={styles.button}
-            onPress={this.handleReset}
-            accessibilityRole="button"
-            accessibilityLabel={strings.common.retry}
-          >
-            <Text style={styles.buttonText}>{strings.common.retry}</Text>
-          </Pressable>
+          <View style={styles.card}>
+            <Text style={styles.title}>{t.common.errorTitle}</Text>
+            <Text style={styles.message}>{t.common.errorMessage}</Text>
+            <Pressable
+              style={styles.button}
+              onPress={this.handleReset}
+              accessibilityRole="button"
+              accessibilityLabel={t.common.retry}
+            >
+              <Text style={styles.buttonText}>{t.common.retry}</Text>
+            </Pressable>
+          </View>
         </View>
       );
     }
@@ -64,6 +71,15 @@ const styles = StyleSheet.create({
     padding: spacing['2xl'],
     backgroundColor: palette.bgCanvas,
   },
+  card: {
+    width: '100%',
+    borderRadius: radius.lg,
+    borderWidth: border.hairline,
+    borderColor: palette.borderSubtle,
+    backgroundColor: palette.bgSurface,
+    padding: spacing['2xl'],
+    alignItems: 'center',
+  },
   title: {
     ...typography.screenTitle,
     color: palette.textPrimary,
@@ -80,7 +96,7 @@ const styles = StyleSheet.create({
     minHeight: spacing.tapMin,
     minWidth: spacing.tapMin,
     paddingHorizontal: spacing['2xl'],
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     backgroundColor: palette.actionPrimary,
     alignItems: 'center',
     justifyContent: 'center',

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStrings } from '@/content/useStrings';
 import type { IconName } from '@/domain/types';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
 export type TabKey = 'home' | 'search' | 'categories' | 'saved' | 'more';
@@ -25,7 +26,7 @@ const TAB_ITEMS: TabItemConfig[] = [
   { key: 'search', icon: 'Search', route: '/(tabs)/search' },
   { key: 'categories', icon: 'Grid', route: '/(tabs)/categories' },
   { key: 'saved', icon: 'Bookmark', route: '/(tabs)/saved' },
-  { key: 'more', icon: 'Menu', route: '/(tabs)/more' },
+  { key: 'more', icon: 'User', route: '/(tabs)/more' },
 ];
 
 export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: TabBarProps) {
@@ -54,6 +55,7 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
 
   const handlePress = useCallback(
     (item: TabItemConfig) => {
+      haptics.selection();
       if (onSelectTab) {
         onSelectTab(item.key);
         return;
@@ -80,16 +82,20 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
               accessibilityState={{ selected: isActive }}
               style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
             >
-              <View style={[styles.tabPill, isActive && styles.activeTabPill]}>
-                <Icon name={item.icon} size={20} color={color} />
-                <Text
-                  maxFontSizeMultiplier={1.2}
-                  numberOfLines={1}
-                  style={[styles.label, isActive ? styles.activeLabel : styles.inactiveLabel]}
-                >
-                  {label}
-                </Text>
-              </View>
+              <View style={[styles.indicator, isActive && styles.activeIndicator]} />
+              <Icon
+                name={item.icon}
+                size={theme.sizes.iconLg}
+                color={color}
+                strokeWidth={isActive ? 2.1 : 1.7}
+              />
+              <Text
+                maxFontSizeMultiplier={1.2}
+                numberOfLines={1}
+                style={[styles.label, isActive ? styles.activeLabel : styles.inactiveLabel]}
+              >
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -102,7 +108,7 @@ function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
     safeArea: {
       backgroundColor: theme.colors.bgSurface,
-      borderTopWidth: 1,
+      borderTopWidth: theme.border.hairline,
       borderTopColor: theme.colors.borderSubtle,
     },
     bar: {
@@ -110,7 +116,8 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'space-around',
       paddingHorizontal: theme.spacing.xs,
-      paddingVertical: theme.spacing.xs,
+      paddingTop: theme.spacing.xxs,
+      paddingBottom: theme.spacing.xs,
     },
     tabButton: {
       flex: 1,
@@ -118,17 +125,17 @@ function createStyles(theme: Theme) {
       minWidth: theme.spacing.tapMin,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    tabPill: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.sm,
+      gap: theme.spacing.xxs,
       paddingVertical: theme.spacing.xs,
-      gap: theme.spacing.xs,
     },
-    activeTabPill: {
-      backgroundColor: theme.colors.actionPrimarySoft,
+    indicator: {
+      width: theme.sizes.dotActiveWidth,
+      height: theme.border.indicator,
+      borderRadius: theme.radius.pill,
+      marginBottom: theme.spacing.xxs,
+    },
+    activeIndicator: {
+      backgroundColor: theme.colors.actionPrimary,
     },
     label: {
       ...theme.typography.meta,
@@ -142,7 +149,7 @@ function createStyles(theme: Theme) {
       color: theme.colors.textMuted,
     },
     pressed: {
-      opacity: 0.75,
+      opacity: 0.72,
     },
   });
   return styles;

@@ -38,14 +38,14 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.sm,
     },
     activeDot: {
-      width: 24,
-      height: 8,
+      width: theme.sizes.dotActiveWidth,
+      height: theme.sizes.dotMd,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.actionPrimary,
     },
     inactiveDot: {
-      width: 8,
-      height: 8,
+      width: theme.sizes.dotMd,
+      height: theme.sizes.dotMd,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.dotInactive,
     },

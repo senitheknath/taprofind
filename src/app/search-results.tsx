@@ -1,108 +1,128 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import React, { useMemo, useState } from 'react';
+import { FlatList, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ResultCard } from '@/components/features/ResultCard';
-import { GradientHeader } from '@/components/ui/GradientHeader';
+import { AppHeader } from '@/components/ui/AppHeader';
+import { DataState } from '@/components/ui/DataState';
+import { FilterTableBar, type FilterChipOption } from '@/components/ui/FilterTable';
+import { PageFooter } from '@/components/ui/PageFooter';
+import { usePageStyles } from '@/components/ui/Screen';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { TabBar } from '@/components/ui/TabBar';
 import { useStrings } from '@/content/useStrings';
-import type { ServiceItem, ServiceType } from '@/domain/types';
+import type { ServiceType } from '@/domain/types';
+import { parseCitizenQuery, useCitizenSearch } from '@/hooks/useCitizenSearch';
+import { useOpenService } from '@/hooks/useOpenService';
 import { useSearch } from '@/hooks/useSearch';
-import { useTheme, type Theme } from '@/theme/useTheme';
-import { handleUnimplementedAction } from '@/utils/noopAction';
+import { toServiceItem } from '@/repositories/catalogRepository';
 import { sanitizeQuery } from '@/utils/sanitizeQuery';
 
-function parseServiceTypeParam(value: string | undefined): ServiceType | 'all' {
-  if (value === 'guide' || value === 'form' || value === 'gazette') {
-    return value;
-  }
-  return 'all';
-}
+const TYPES = ['all', 'guide', 'form', 'gazette'] as const;
 
 export default function SearchResultsScreen() {
-  const theme = useTheme();
-  const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const t = useStrings();
+  const s = usePageStyles();
+  const router = useRouter();
+  const open = useOpenService();
+  const { submitQuery } = useCitizenSearch();
+  const params = useLocalSearchParams<{ q?: string; type?: string; browse?: string }>();
+  const initial = sanitizeQuery(typeof params.q === 'string' ? params.q : '');
+  const [input, setInput] = useState(initial);
+  const [submitted, setSubmitted] = useState(initial);
+  const initialKind = TYPES.find((value) => value === params.type) ?? 'all';
+  const [kind, setKind] = useState<ServiceType | 'all'>(initialKind);
+  const [browse, setBrowse] = useState(params.browse === '1');
+  const [sortAsc, setSortAsc] = useState(false);
 
-  const params = useLocalSearchParams<{ q?: string; type?: string }>();
-  const initialQuery = sanitizeQuery(params.q ?? '') || 'renew passport';
-  const filterType = parseServiceTypeParam(params.type);
+  const valid = browse || parseCitizenQuery(submitted) !== null;
+  const result = useSearch(submitted, { type: kind }, browse);
 
-  const [inputQuery, setInputQuery] = useState(initialQuery);
-  const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
+  const displayedItems = useMemo(() => {
+    if (!valid) return [];
+    if (!sortAsc) return result.items;
+    return [...result.items].sort((a, b) => a.title.localeCompare(b.title));
+  }, [valid, sortAsc, result.items]);
 
-  const { data: searchResult } = useSearch(submittedQuery, { type: filterType });
+  const submit = () => {
+    setSubmitted(submitQuery(input) ?? '');
+    setBrowse(false);
+  };
 
-  const handleSubmit = useCallback(() => {
-    const clean = sanitizeQuery(inputQuery);
-    if (clean) {
-      setSubmittedQuery(clean);
-    }
-  }, [inputQuery]);
-
-  const handleMic = useCallback(() => handleUnimplementedAction('voiceSearch'), []);
-  const handleFilter = useCallback(() => handleUnimplementedAction('searchFilter'), []);
-  const handlePressCard = useCallback((_item: ServiceItem) => {
-    handleUnimplementedAction('serviceDetail');
-  }, []);
-
-  const renderItem = useCallback(
-    ({ item }: { item: ServiceItem }) => <ResultCard item={item} onPress={handlePressCard} />,
-    [handlePressCard],
+  const filterOptions: FilterChipOption<ServiceType | 'all'>[] = useMemo(
+    () => [
+      { key: 'all', label: t.search.filters.all },
+      { key: 'guide', label: t.search.filters.guide, dotTone: 'primary' },
+      { key: 'form', label: t.search.filters.form, dotTone: 'neutral' },
+      { key: 'gazette', label: t.search.filters.gazette, dotTone: 'primary' },
+    ],
+    [t],
   );
 
-  const items = searchResult?.items ?? [];
-  const totalCount = searchResult?.totalCount ?? 0;
-  const displayQuery = searchResult?.query ?? submittedQuery;
+  const summaryText = valid
+    ? `${displayedItems.length}${result.hasNextPage ? '+' : ''} ${t.data.loaded}${submitted ? ` · ${submitted}` : ''}`
+    : t.data.minQuery;
 
   return (
-    <View style={styles.screen}>
-      <StatusBar style="light" />
-      <GradientHeader>
+    <View style={s.screen}>
+      <AppHeader
+        title={browse ? t.home.allGuides : t.tabs.search}
+        onBackPress={() => router.back()}
+      >
         <SearchBar
-          editable
-          value={inputQuery}
-          onChangeText={setInputQuery}
-          onSubmit={handleSubmit}
-          onPressMic={handleMic}
-          onPressFilter={handleFilter}
+          value={input}
+          onChangeText={setInput}
+          onSubmit={submit}
+          onPressFilter={() => setKind(TYPES.at((TYPES.indexOf(kind) + 1) % TYPES.length) ?? 'all')}
         />
-      </GradientHeader>
+      </AppHeader>
 
       <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
+        data={displayedItems}
+        keyExtractor={(item) => item.catalogId}
+        contentContainerStyle={s.body}
+        refreshing={result.isRefetching}
+        onRefresh={() => {
+          if (valid) void result.refresh().catch(() => undefined);
+        }}
+        onEndReached={() => {
+          if (result.hasNextPage && !result.isFetching) {
+            void result.fetchNextPage({ cancelRefetch: false });
+          }
+        }}
         ListHeaderComponent={
-          <Text style={styles.resultsCount}>
-            {`${totalCount} ${strings.search.resultsCountSuffix} "${displayQuery}"`}
-          </Text>
+          <>
+            <FilterTableBar
+              filters={filterOptions}
+              selectedKey={kind}
+              onSelect={setKind}
+              sortLabel={sortAsc ? t.ui.sortTitleAsc : t.ui.sortDefault}
+              sortActive={sortAsc}
+              onToggleSort={() => setSortAsc((prev) => !prev)}
+              summaryText={summaryText}
+            />
+            <DataState
+              loading={valid && result.isPending}
+              error={valid ? result.error : undefined}
+              onRetry={result.refresh}
+              offline={result.offline}
+              message={!valid ? t.data.minQuery : undefined}
+            />
+          </>
         }
+        ListEmptyComponent={valid && result.isSuccess ? <DataState empty /> : undefined}
+        ListFooterComponent={
+          <PageFooter
+            more={valid && !!result.hasNextPage}
+            loading={result.isFetchingNextPage}
+            error={result.isFetchNextPageError ? result.error : undefined}
+            onMore={() => result.fetchNextPage({ cancelRefetch: false })}
+          />
+        }
+        renderItem={({ item, index }) => (
+          <ResultCard item={toServiceItem(item)} onPress={open} highlighted={index === 0 && !browse} />
+        )}
       />
-
       <TabBar activeTab="search" />
     </View>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: theme.colors.bgCanvas,
-    },
-    listContent: {
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-    },
-    resultsCount: {
-      ...theme.typography.footer,
-      color: theme.colors.textSecondary,
-      marginBottom: theme.spacing.xs,
-    },
-  });
-  return styles;
 }

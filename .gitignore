@@ -443,3 +443,14 @@ expo-env.d.ts
 .env.*.local
 coverage/
 
+
+# Native Firebase client config and administrative credentials
+native-config/
+google-services.json
+GoogleService-Info.plist
+.env.*
+!.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+android/
+ios/

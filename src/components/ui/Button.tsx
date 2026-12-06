@@ -1,85 +1,197 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import type { IconName } from '@/domain/types';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
+import { Icon } from './Icon';
 
 export interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'link';
+  variant?: 'primary' | 'secondary' | 'link' | 'danger';
+  size?: 'md' | 'sm';
+  pill?: boolean;
+  iconName?: IconName;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }
 
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
 export const Button = React.memo(function Button({
   label,
   onPress,
   variant = 'primary',
+  size = 'md',
+  pill = false,
+  iconName,
   disabled = false,
   accessibilityLabel,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+
+  const handlePressIn = () => {
+    if (disabled || reducedMotion) return;
+    scale.set(withTiming(theme.motion.pressScale, { duration: theme.motion.duration.press, easing: EASE_OUT }));
+  };
+
+  const handlePressOut = () => {
+    if (reducedMotion) return;
+    scale.set(withTiming(1, { duration: theme.motion.duration.fast, easing: EASE_OUT }));
+  };
+
+  const handlePress = () => {
+    if (disabled) return;
+    if (variant === 'danger') haptics.medium();
+    else if (variant === 'primary') haptics.light();
+    else haptics.selection();
+    onPress();
+  };
 
   const isLink = variant === 'link';
+  const containerVariant =
+    variant === 'secondary'
+      ? styles.secondaryButton
+      : variant === 'danger'
+        ? styles.dangerButton
+        : isLink
+          ? styles.linkButton
+          : styles.primaryButton;
+
+  const textVariant =
+    variant === 'secondary'
+      ? styles.secondaryText
+      : variant === 'danger'
+        ? styles.dangerText
+        : isLink
+          ? styles.linkText
+          : styles.primaryText;
+
+  const iconColor =
+    variant === 'primary'
+      ? theme.colors.textOnPrimary
+      : variant === 'danger'
+        ? theme.colors.semanticDanger
+        : variant === 'link'
+          ? theme.colors.textLink
+          : theme.colors.textPrimary;
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        isLink ? styles.linkButton : styles.primaryButton,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-    >
-      <Text maxFontSizeMultiplier={1.3} style={isLink ? styles.linkText : styles.primaryText}>
-        {label}
-      </Text>
-    </Pressable>
+    <Animated.View style={[isLink ? styles.linkWrap : styles.fullWrap, animatedStyle]}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled }}
+        style={[
+          styles.base,
+          containerVariant,
+          size === 'sm' && styles.smallSize,
+          pill && styles.pillRadius,
+          disabled && styles.disabled,
+        ]}
+      >
+        <View style={styles.contentRow}>
+          {iconName ? <Icon name={iconName} size={theme.sizes.iconSm} color={iconColor} /> : null}
+          <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.textBase, textVariant]}>
+            {label}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 });
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
-    primaryButton: {
-      minHeight: theme.spacing.tapMin + theme.spacing.xs,
-      minWidth: theme.spacing.tapMin,
+    fullWrap: {
       width: '100%',
-      backgroundColor: theme.colors.actionPrimary,
+    },
+    linkWrap: {
+      alignSelf: 'center',
+    },
+    base: {
+      minHeight: theme.spacing.tapMin,
+      minWidth: theme.spacing.tapMin,
       borderRadius: theme.radius.md,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
-    primaryText: {
-      ...theme.typography.bodyMedium,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnPrimary,
+    smallSize: {
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
-    linkButton: {
-      minHeight: theme.spacing.tapMin,
-      minWidth: theme.spacing.tapMin,
+    pillRadius: {
+      borderRadius: theme.radius.pill,
+    },
+    contentRow: {
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: theme.spacing.sm,
+    },
+    primaryButton: {
+      width: '100%',
+      backgroundColor: theme.colors.actionPrimary,
+    },
+    secondaryButton: {
+      width: '100%',
+      backgroundColor: theme.colors.bgSurface,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderStrong,
+    },
+    dangerButton: {
+      width: '100%',
+      backgroundColor: theme.colors.semanticDangerBg,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.semanticDangerBorder,
+    },
+    linkButton: {
+      backgroundColor: theme.colors.bgCanvas,
       paddingHorizontal: theme.spacing.sm,
+    },
+    textBase: {
+      ...theme.typography.bodyMedium,
+      fontFamily: theme.fontFamilies.headingSemiBold,
+    },
+    primaryText: {
+      color: theme.colors.textOnPrimary,
+    },
+    secondaryText: {
+      color: theme.colors.textPrimary,
+    },
+    dangerText: {
+      color: theme.colors.semanticDanger,
     },
     linkText: {
       ...theme.typography.agency,
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textLink,
     },
-    pressed: {
-      opacity: 0.85,
-    },
     disabled: {
-      opacity: 0.5,
+      opacity: 0.45,
     },
   });
   return styles;

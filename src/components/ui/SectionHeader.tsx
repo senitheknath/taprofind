@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
 
 export interface SectionHeaderProps {
   title: string;
@@ -23,7 +24,10 @@ export const SectionHeader = React.memo(function SectionHeader({
       </Text>
       {actionLabel && onActionPress ? (
         <Pressable
-          onPress={onActionPress}
+          onPress={() => {
+            haptics.selection();
+            onActionPress();
+          }}
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
@@ -58,12 +62,12 @@ function createStyles(theme: Theme) {
       paddingLeft: theme.spacing.sm,
     },
     actionText: {
-      ...theme.typography.footer,
+      ...theme.typography.agency,
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textLink,
     },
     pressed: {
-      opacity: 0.75,
+      opacity: 0.7,
     },
   });
   return styles;

@@ -43,32 +43,36 @@ function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
     base: {
       alignSelf: 'flex-start',
-      borderRadius: theme.radius.sm,
+      borderRadius: theme.radius.xs,
+      borderWidth: theme.border.hairline,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.xxs,
     },
     guideContainer: {
-      backgroundColor: theme.colors.badgeGuideBg,
+      backgroundColor: theme.colors.brandBlueTint9,
+      borderColor: theme.colors.borderAccent,
     },
     formContainer: {
-      backgroundColor: theme.colors.badgeFormBg,
+      backgroundColor: theme.colors.bgField,
+      borderColor: theme.colors.borderSubtle,
     },
     gazetteContainer: {
-      backgroundColor: theme.colors.badgeGazetteBg,
+      backgroundColor: theme.colors.brandBlueTint6,
+      borderColor: theme.colors.borderSubtle,
     },
     text: {
       ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingBold,
+      fontFamily: theme.fontFamilies.headingSemiBold,
       letterSpacing: 0.4,
     },
     guideText: {
-      color: theme.colors.actionPrimary,
+      color: theme.colors.textLink,
     },
     formText: {
-      color: theme.colors.semanticSuccess,
+      color: theme.colors.textPrimary,
     },
     gazetteText: {
-      color: theme.colors.semanticInfoPurple,
+      color: theme.colors.textSecondary,
     },
   });
   return styles;

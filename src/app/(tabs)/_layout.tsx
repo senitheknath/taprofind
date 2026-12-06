@@ -37,7 +37,7 @@ function tabKeyToRouteName(key: TabKey): string {
 export default function TabsLayout() {
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: 'none' }}
       tabBar={({ state, navigateToTab }) => {
         const currentRoute = state.routes.at(state.index)?.name;
         const activeTab = routeNameToTabKey(currentRoute);

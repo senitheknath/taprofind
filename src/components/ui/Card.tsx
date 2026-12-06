@@ -6,14 +6,27 @@ export interface CardProps {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   noPadding?: boolean;
+  variant?: 'surface' | 'inset' | 'floating';
 }
 
-export const Card = React.memo(function Card({ children, style, noPadding = false }: CardProps) {
+export const Card = React.memo(function Card({
+  children,
+  style,
+  noPadding = false,
+  variant = 'surface',
+}: CardProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const variantStyle =
+    variant === 'inset'
+      ? styles.inset
+      : variant === 'floating'
+        ? styles.floating
+        : styles.surface;
+
   return (
-    <View style={[styles.card, noPadding ? styles.noPadding : styles.padded, style]}>
+    <View style={[styles.base, variantStyle, noPadding ? styles.noPadding : styles.padded, style]}>
       {children}
     </View>
   );
@@ -21,12 +34,21 @@ export const Card = React.memo(function Card({ children, style, noPadding = fals
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
-    card: {
-      backgroundColor: theme.colors.bgSurface,
+    base: {
       borderRadius: theme.radius.lg,
-      borderWidth: 1,
+      borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderSubtle,
-      ...theme.elevation.card,
+      overflow: 'hidden',
+    },
+    surface: {
+      backgroundColor: theme.colors.bgSurface,
+    },
+    inset: {
+      backgroundColor: theme.colors.bgInset,
+    },
+    floating: {
+      backgroundColor: theme.colors.bgElevated,
+      ...theme.elevation.floating,
     },
     padded: {
       padding: theme.spacing.lg,

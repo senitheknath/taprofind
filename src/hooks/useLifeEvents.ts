@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { contentService } from '@/services';
-
+import { localize } from '@/domain/public';
+import { usePreferencesStore } from '@/store/preferences';
+import { useBootstrap } from './useBootstrap';
 export function useLifeEvents() {
-  return useQuery({
-    queryKey: ['life-events'],
-    queryFn: () => contentService.getLifeEvents(),
-  });
+  const result = useBootstrap();
+  const locale = usePreferencesStore((s) => s.selectedLanguage);
+  return { ...result, resource: result.data, data: result.data?.data.lifeEvents.map((entry) => ({ id: entry.id, label: localize(entry.label, locale), query: localize(entry.query, locale) })) };
 }

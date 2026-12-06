@@ -1,20 +1,22 @@
 import React, { useCallback, useMemo } from 'react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { GradientHeader } from '@/components/ui/GradientHeader';
-import { Icon } from '@/components/ui/Icon';
+import { useRouter } from 'expo-router';
+import { AppHeader } from '@/components/ui/AppHeader';
 import { SearchBar } from '@/components/ui/SearchBar';
+import { useSidebar } from '@/components/ui/SidebarNav';
+import { LANGUAGE_CODES } from '@/content/languages';
 import { useStrings } from '@/content/useStrings';
 import type { LanguageCode } from '@/domain/types';
+import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
-import { handleUnimplementedAction } from '@/utils/noopAction';
+import { haptics } from '@/utils/haptics';
 
 export interface WelcomeHeaderProps {
-  editable: boolean;
   query?: string;
   onChangeQuery?: (text: string) => void;
   onSubmitSearch?: () => void;
-  onPressSearchBar?: () => void;
 }
 
 function getLanguageBadgeLabel(
@@ -33,132 +35,125 @@ function getLanguageBadgeLabel(
 }
 
 export const WelcomeHeader = React.memo(function WelcomeHeader({
-  editable,
   query,
   onChangeQuery,
   onSubmitSearch,
-  onPressSearchBar,
 }: WelcomeHeaderProps) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const sidebar = useSidebar();
   const theme = useTheme();
   const strings = useStrings();
   const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
+  const setSelectedLanguage = usePreferencesStore((s) => s.setSelectedLanguage);
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const langBadge = getLanguageBadgeLabel(selectedLanguage, strings.header.languageBadge);
+  const initial = user
+    ? (user.displayName ?? user.email ?? 'U').slice(0, 1).toLocaleUpperCase()
+    : strings.auth.guestLabel.slice(0, 1).toLocaleUpperCase();
 
-  const handleAvatar = useCallback(() => handleUnimplementedAction('avatar'), []);
-  const handleNotifications = useCallback(() => handleUnimplementedAction('notifications'), []);
-  const handleMic = useCallback(() => handleUnimplementedAction('voiceSearch'), []);
-  const handleFilter = useCallback(() => handleUnimplementedAction('searchFilter'), []);
+  const handleAvatar = useCallback(() => {
+    haptics.selection();
+    router.push('/account');
+  }, [router]);
+
+  const handleCycleLanguage = useCallback(() => {
+    haptics.selection();
+    const next = LANGUAGE_CODES.at(
+      (LANGUAGE_CODES.indexOf(selectedLanguage) + 1) % LANGUAGE_CODES.length,
+    );
+    if (next) setSelectedLanguage(next);
+  }, [selectedLanguage, setSelectedLanguage]);
 
   return (
-    <GradientHeader>
-      <View style={styles.topRow}>
-        <View style={styles.leftGroup}>
-          {/* TODO(design): White circle avatar placeholder (no avatar graphic provided) */}
-          <Pressable
-            onPress={handleAvatar}
-            accessibilityRole="button"
-            accessibilityLabel={strings.header.avatarA11y}
-            style={({ pressed }) => [styles.avatarTouch, pressed && styles.pressed]}
-          >
-            <View style={styles.avatarCircle} />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.welcomeText}>
-            {strings.header.welcome}
-          </Text>
-        </View>
-
+    <AppHeader
+      hairline
+      onMenuPress={sidebar?.openSidebar}
+      rightSlot={
         <View style={styles.rightGroup}>
-          <View
-            style={styles.langPill}
-            accessible
-            accessibilityLabel={`${strings.header.languagePillA11y}: ${langBadge}`}
-          >
-            <Icon name="Globe" size={16} color={theme.colors.textOnHeader} />
-            <Text maxFontSizeMultiplier={1.2} style={styles.langPillText}>
-              {langBadge}
-            </Text>
+          <View style={styles.brandRow}>
+            <BrandLogo variant="wordmark" width={104} />
+
           </View>
 
-          <Pressable
-            onPress={handleNotifications}
-            accessibilityRole="button"
-            accessibilityLabel={strings.header.notificationsA11y}
-            style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}
-          >
-            <Icon name="Bell" size={22} color={theme.colors.textOnHeader} />
-          </Pressable>
+          <View style={styles.actionsGroup}>
+            <Pressable
+              onPress={handleAvatar}
+              accessibilityRole="button"
+              accessibilityLabel={strings.header.avatarA11y}
+              style={({ pressed }) => [styles.avatarTouch, pressed && styles.pressed]}
+            >
+              <View style={styles.avatarCircle}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.avatarInitial}>
+                  {initial}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
         </View>
-      </View>
-
+      }
+    >
       <SearchBar
-        editable={editable}
         value={query}
         onChangeText={onChangeQuery}
         onSubmit={onSubmitSearch}
-        onPressBar={onPressSearchBar}
-        onPressMic={handleMic}
-        onPressFilter={handleFilter}
+        rightChipLabel={langBadge}
+        onPressRightChip={handleCycleLanguage}
+        rightChipAccessibilityLabel={`${strings.header.languagePillA11y}: ${langBadge}`}
       />
-    </GradientHeader>
+    </AppHeader>
   );
 });
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
-    topRow: {
+    rightGroup: {
+      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: theme.spacing.sm,
     },
-    leftGroup: {
+    brandRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    actionsGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    iconActionBtn: {
+      minWidth: theme.spacing.tapMin,
+      minHeight: theme.spacing.tapMin,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.bgField,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     avatarTouch: {
       minWidth: theme.spacing.tapMin,
       minHeight: theme.spacing.tapMin,
+      alignItems: 'center',
       justifyContent: 'center',
     },
     avatarCircle: {
-      width: 40,
-      height: 40,
+      width: theme.sizes.avatarSm,
+      height: theme.sizes.avatarSm,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgSurface,
-    },
-    welcomeText: {
-      ...theme.typography.screenTitle,
-      color: theme.colors.textOnHeader,
-    },
-    rightGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
-    langPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.headerOverlay,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-    },
-    langPillText: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnHeader,
-    },
-    bellButton: {
-      minWidth: theme.spacing.tapMin,
-      minHeight: theme.spacing.tapMin,
+      backgroundColor: theme.colors.actionPrimary,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    avatarInitial: {
+      ...theme.typography.agency,
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      color: theme.colors.textOnPrimary,
+    },
     pressed: {
-      opacity: 0.75,
+      opacity: 0.72,
     },
   });
   return styles;
