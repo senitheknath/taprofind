@@ -31,7 +31,6 @@ describe('GuideSchema', () => {
           cost: { amount: '1000.00', currency: 'LKR' },
           duration: { min: 'PT10M', max: 'PT30M' },
           media: [],
-          applies_when: null,
         },
       ],
       costs: [
@@ -45,7 +44,6 @@ describe('GuideSchema', () => {
         },
       ],
       processing_time: { min: 'P3D', max: 'P14D' },
-      validity: { duration: 'P10Y' },
       related: [],
       sources: ['src_01jb0000000000000000000005'],
       locales: {
@@ -54,7 +52,6 @@ describe('GuideSchema', () => {
           title: 'Replace a lost NIC',
           summary: 'Sample summary',
           eligibility: ['Citizens aged 15+'],
-          outcome: 'Duplicate NIC',
           steps: {
             st_01jb0000000000000000000003: {
               title: 'Prepare documents',
@@ -72,9 +69,6 @@ describe('GuideSchema', () => {
       lifecycle: {
         status: 'draft',
         version: 1,
-        confidence: 'official_confirmed',
-        last_verified: '2026-11-01',
-        next_review_due: '2027-05-01',
         created_by: 'Officer A',
         updated_by: 'Officer A',
         created_at: '2026-11-01T00:00:00.000Z',
@@ -85,8 +79,9 @@ describe('GuideSchema', () => {
     const parsed = GuideSchema.parse(sample);
     expect(parsed.locales['si-LK'].status).toBe('missing');
     expect(parsed.steps[0].cost?.amount).toBe('1000.00');
+    expect(parsed.steps[0]).not.toHaveProperty('applies_when');
 
-    const readiness = validateGuideReadiness(parsed, { today: '2026-12-02' });
+    const readiness = validateGuideReadiness(parsed);
     expect(readiness.readyToPublish).toBe(true);
     expect(readiness.warnings.some((w) => w.code === 'MISSING_TRANSLATION_si-LK')).toBe(true);
   });

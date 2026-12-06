@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createId,
+  fuzzyMatchScore,
+  type Agency,
+  type Contact,
+  type ContactType,
+} from "@shared/index";
+import { api, type WithUsage } from "@/services/api";
+import { useApp } from "@/contexts/appContextStore";
+
+export function useContacts() {
+  const [contacts, setContacts] = useState<Array<WithUsage<Contact>>>([]);
+  const [agencies, setAgencies] = useState<Array<WithUsage<Agency>>>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<WithUsage<Contact> | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<WithUsage<Contact> | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+  const { notify, t } = useApp();
+
+  // Form state
+  const [type, setType] = useState<ContactType>("phone");
+  const [agencyId, setAgencyId] = useState("");
+  const [labelEn, setLabelEn] = useState("");
+  const [labelSi, setLabelSi] = useState("");
+  const [labelTa, setLabelTa] = useState("");
+  const [value, setValue] = useState("");
+  const [hours, setHours] = useState("");
+  const [addrEn, setAddrEn] = useState("");
+  const [addrSi, setAddrSi] = useState("");
+  const [addrTa, setAddrTa] = useState("");
+  const [lastVerified, setLastVerified] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [cRes, aRes] = await Promise.all([
+        api.listContacts(),
+        api.listAgencies(),
+      ]);
+      setContacts(cRes.items);
+      setAgencies(aRes.items);
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("msg.loadFailed", { items: t("nav.contacts").toLowerCase() }),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [notify, t]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setType("phone");
+    setAgencyId("");
+    setLabelEn("");
+    setLabelSi("");
+    setLabelTa("");
+    setValue("");
+    setHours("");
+    setAddrEn("");
+    setAddrSi("");
+    setAddrTa("");
+    setLastVerified(new Date().toISOString().slice(0, 10));
+    setDrawerOpen(true);
+  };
+
+  const openEdit = (c: WithUsage<Contact>) => {
+    setEditing(c);
+    setType(c.type);
+    setAgencyId(c.agency_id ?? "");
+    setLabelEn(c.label.en);
+    setLabelSi(c.label.si);
+    setLabelTa(c.label.ta);
+    setValue(c.value);
+    setHours(c.hours);
+    setAddrEn(c.address.en);
+    setAddrSi(c.address.si);
+    setAddrTa(c.address.ta);
+    setLastVerified(c.last_verified || new Date().toISOString().slice(0, 10));
+    setDrawerOpen(true);
+  };
+
+  const possibleDupes = useMemo(() => {
+    if (editing) return [];
+    const q = `${labelEn} ${value}`.trim();
+    if (q.length < 3) return [];
+    return contacts.filter(
+      (c) => fuzzyMatchScore(q, [c.label.en, c.value]) >= 50,
+    );
+  }, [editing, labelEn, value, contacts]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload: Contact = {
+        id: editing?.id ?? createId("contact"),
+        type,
+        agency_id: agencyId || null,
+        label: { en: labelEn.trim(), si: labelSi.trim(), ta: labelTa.trim() },
+        value: value.trim(),
+        hours: hours.trim(),
+        address: { en: addrEn.trim(), si: addrSi.trim(), ta: addrTa.trim() },
+        geo: editing?.geo ?? null,
+        status: editing?.status ?? "active",
+        last_verified: lastVerified || new Date().toISOString().slice(0, 10),
+      };
+      if (editing) await api.updateContact(editing.id, payload);
+      else await api.createContact(payload);
+      notify({ tone: "success", title: t("msg.contactSaved") });
+      setDrawerOpen(false);
+      load();
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("msg.saveFailed", {
+          item: t("citizen.contactsTitle").toLowerCase(),
+        }),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleArchive = async (c: WithUsage<Contact>) => {
+    try {
+      const nextArchived = c.status !== "archived";
+      await api.updateContact(c.id, {
+        ...c,
+        status: nextArchived ? "archived" : "active",
+      });
+      notify({
+        tone: "success",
+        title: nextArchived
+          ? t("msg.contactArchived")
+          : t("msg.contactRestored"),
+      });
+      load();
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("msg.updateFailed", {
+          item: t("citizen.contactsTitle").toLowerCase(),
+        }),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    }
+  };
+
+  const handleVerifyToday = async (c: WithUsage<Contact>) => {
+    try {
+      await api.updateContact(c.id, {
+        ...c,
+        last_verified: new Date().toISOString().slice(0, 10),
+      });
+      notify({ tone: "success", title: t("msg.contactVerified") });
+      load();
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("msg.updateFailed", {
+          item: t("citizen.contactsTitle").toLowerCase(),
+        }),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await api.deleteContact(pendingDelete.id, true);
+      notify({ tone: "success", title: t("msg.contactDeleted") });
+      setPendingDelete(null);
+      load();
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("msg.deleteFailed", { item: pendingDelete.label.en }),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const filtered = useMemo(() => {
+    return contacts.filter((c) => {
+      if (typeFilter !== "all" && c.type !== typeFilter) return false;
+      if (!query.trim()) return true;
+      return (
+        fuzzyMatchScore(query, [
+          c.label.en,
+          c.label.si,
+          c.label.ta,
+          c.value,
+          c.address.en,
+        ]) > 0
+      );
+    });
+  }, [contacts, typeFilter, query]);
+
+  return {
+    agencies,
+    loading,
+    query,
+    setQuery,
+    typeFilter,
+    setTypeFilter,
+    drawerOpen,
+    setDrawerOpen,
+    editing,
+    pendingDelete,
+    setPendingDelete,
+    deleting,
+    t,
+    type,
+    setType,
+    agencyId,
+    setAgencyId,
+    labelEn,
+    setLabelEn,
+    labelSi,
+    setLabelSi,
+    labelTa,
+    setLabelTa,
+    value,
+    setValue,
+    hours,
+    setHours,
+    addrEn,
+    setAddrEn,
+    addrSi,
+    setAddrSi,
+    addrTa,
+    setAddrTa,
+    lastVerified,
+    setLastVerified,
+    saving,
+    openCreate,
+    openEdit,
+    possibleDupes,
+    handleSubmit,
+    toggleArchive,
+    handleVerifyToday,
+    confirmDelete,
+    filtered,
+  };
+}

@@ -172,7 +172,6 @@ export async function createTestGuideFixture(
         ...base.locales['en-LK'],
         title: 'Replace a lost National Identity Card',
         summary: 'Follow these steps to replace a lost National Identity Card.',
-        outcome: 'A duplicate National Identity Card issued with your original NIC number.',
       },
       'si-LK': {
         ...base.locales['si-LK'],

@@ -10,7 +10,7 @@ interface MarkdownList {
 }
 interface MarkdownCallout {
   type: 'callout';
-  variant: 'info' | 'warning' | 'quote';
+  variant: 'info' | 'quote';
   text: string;
 }
 
@@ -39,14 +39,13 @@ export function parseMarkdownBlocks(raw: string): MarkdownBlock[] {
         i++;
       }
       const joined = quoteLines.join('\n').trim();
-      const warningMatch = joined.match(/^\[!WARNING\]\s*([\s\S]*)$/i);
       const infoMatch = joined.match(/^\[!(?:INFO|NOTE|TIP)\]\s*([\s\S]*)$/i);
-      if (warningMatch) {
-        blocks.push({ type: 'callout', variant: 'warning', text: warningMatch[1].trim() });
-      } else if (infoMatch) {
+      if (infoMatch) {
         blocks.push({ type: 'callout', variant: 'info', text: infoMatch[1].trim() });
       } else {
-        blocks.push({ type: 'callout', variant: 'quote', text: joined });
+        // Keep text from older warning callouts as an ordinary quote.
+        const text = joined.replace(/^\[!WARNING\]\s*/i, '');
+        if (text) blocks.push({ type: 'callout', variant: 'quote', text });
       }
       continue;
     }
@@ -156,7 +155,7 @@ export function markdownToEditorHtml(markdown: string): string {
       }
       if (b.type === 'callout') {
         const attr =
-          b.variant === 'warning' || b.variant === 'info' ? ` data-callout="${b.variant}"` : '';
+          b.variant === 'info' ? ' data-callout="info"' : '';
         return `<blockquote${attr}><p>${inlineMarkdownToHtml(b.text)}</p></blockquote>`;
       }
       return '';
@@ -222,7 +221,7 @@ export function tiptapJsonToMarkdown(doc: TipTapNodeLike): string {
         .filter(Boolean)
         .join(' ');
       const callout = node.attrs?.callout;
-      const prefix = callout === 'warning' ? '[!WARNING] ' : callout === 'info' ? '[!INFO] ' : '';
+      const prefix = callout === 'info' ? '[!INFO] ' : '';
       if (inner) {
         parts.push(`> ${prefix}${inner}`);
       }

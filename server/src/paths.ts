@@ -45,7 +45,6 @@ export interface DataPaths {
   documents: string;
   sources: string;
   media: string;
-  versions: string;
   trash: string;
   indexFile: string;
   activityFile: string;
@@ -61,7 +60,6 @@ export function buildDataPaths(dataRoot: string): DataPaths {
     documents: path.join(root, 'documents'),
     sources: path.join(root, 'sources'),
     media: path.join(root, 'media'),
-    versions: path.join(root, '_versions'),
     trash: path.join(root, '_trash'),
     indexFile: path.join(root, 'index.json'),
     activityFile: path.join(root, '_activity.json'),

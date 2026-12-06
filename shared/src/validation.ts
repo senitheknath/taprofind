@@ -19,7 +19,6 @@ interface ValidationIssue {
 interface GuideValidationContext {
   contacts?: Contact[];
   sources?: SourceRef[];
-  today?: string;
 }
 
 export interface GuideValidationResult {
@@ -28,20 +27,12 @@ export interface GuideValidationResult {
   warnings: ValidationIssue[];
 }
 
-function daysBetween(dateA: string, dateB: string): number {
-  const msA = Date.parse(`${dateA}T00:00:00Z`);
-  const msB = Date.parse(`${dateB}T00:00:00Z`);
-  if (!Number.isFinite(msA) || !Number.isFinite(msB)) return 0;
-  return Math.round((msB - msA) / (1000 * 60 * 60 * 24));
-}
-
 export function validateGuideReadiness(
   guide: Guide,
   ctx: GuideValidationContext = {},
 ): GuideValidationResult {
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
-  const today = ctx.today ?? new Date().toISOString().slice(0, 10);
 
   const contactById = new Map((ctx.contacts ?? []).map((c) => [c.id, c]));
   const sourceById = new Map((ctx.sources ?? []).map((s) => [s.id, s]));
@@ -298,7 +289,7 @@ export function validateGuideReadiness(
     }
   }
 
-  // 6. Processing time & validity duration range check
+  // 6. Processing time range check
   if (guide.processing_time) {
     const minM = isoDurationToMinutes(guide.processing_time.min) ?? 0;
     const maxM = isoDurationToMinutes(guide.processing_time.max) ?? 0;
@@ -312,43 +303,7 @@ export function validateGuideReadiness(
     }
   }
 
-  // 7. Verification & review dates
-  if (!guide.lifecycle.last_verified) {
-    warnings.push({
-      code: 'MISSING_LAST_VERIFIED',
-      severity: 'warning',
-      field: 'lifecycle.last_verified',
-      message: 'Set a Last Verified date to show citizens when this guide was confirmed.',
-    });
-  } else if (daysBetween(guide.lifecycle.last_verified, today) > 180) {
-    warnings.push({
-      code: 'STALE_VERIFICATION',
-      severity: 'warning',
-      field: 'lifecycle.last_verified',
-      message: 'Guide was last verified over 6 months ago.',
-    });
-  }
-
-  if (guide.lifecycle.next_review_due && guide.lifecycle.next_review_due < today) {
-    warnings.push({
-      code: 'PAST_REVIEW_DUE',
-      severity: 'warning',
-      field: 'lifecycle.next_review_due',
-      message: `Review due date (${guide.lifecycle.next_review_due}) has passed.`,
-    });
-  }
-
-  if (guide.lifecycle.confidence === 'unverified') {
-    warnings.push({
-      code: 'UNVERIFIED_CONFIDENCE',
-      severity: 'warning',
-      field: 'lifecycle.confidence',
-      message:
-        'Confidence level is still "Unverified". Confirm with an official source before publishing.',
-    });
-  }
-
-  // 8. Multilingual completeness warnings (Sinhala & Tamil)
+  // 7. Multilingual completeness warnings (Sinhala & Tamil)
   for (const loc of ['si-LK', 'ta-LK'] as const) {
     const langName = loc === 'si-LK' ? 'Sinhala' : 'Tamil';
     const content = guide.locales[loc];

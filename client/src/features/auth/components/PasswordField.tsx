@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Input } from "@/components/ui/input";
+import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 interface PasswordFieldProps {
   id: string;
@@ -23,33 +24,36 @@ export function PasswordField({
   icon,
   showLabel,
   hideLabel,
-  autoComplete = 'current-password',
+  autoComplete = "current-password",
   disabled,
   style,
-  className = '',
+  className = "",
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
     <div style={style} className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-slate-200">
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[13px] font-medium text-[var(--color-text-secondary)]"
+      >
         {label}
       </label>
       <div className="relative">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-300"
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--color-text-secondary)]"
         >
           {icon}
         </span>
-        <input
+        <Input
           id={id}
-          type={visible ? 'text' : 'password'}
+          type={visible ? "text" : "password"}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
           disabled={disabled}
-          className="h-12 w-full rounded-[12px] border border-white/20 bg-slate-900/65 pr-11 pl-10 text-[14px] text-white placeholder:text-slate-400 transition-colors focus:border-[var(--color-action-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-action-primary)] disabled:opacity-60"
+          className="h-12 w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] pr-11 pl-10 text-[14px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] transition-colors focus:border-[var(--color-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-60"
         />
         <button
           type="button"
@@ -57,12 +61,12 @@ export function PasswordField({
           aria-label={visible ? hideLabel : showLabel}
           aria-pressed={visible}
           disabled={disabled}
-          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[8px] p-2 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-action-primary)] cursor-pointer disabled:opacity-50"
+          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[8px] p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface-subtle)] hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] cursor-pointer disabled:opacity-50"
         >
           {visible ? (
-            <EyeOff className="h-4 w-4" strokeWidth={1.8} />
+            <EyeOff size={16} strokeWidth={1.75} />
           ) : (
-            <Eye className="h-4 w-4" strokeWidth={1.8} />
+            <Eye size={16} strokeWidth={1.75} />
           )}
         </button>
       </div>

@@ -1,7 +1,7 @@
-import { createContext, useContext } from 'react';
-import type { ActorIdentity } from '../../api/client';
+import { createContext, useContext } from "react";
+import type { ActorIdentity } from "@/services/api";
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
 interface AuthContextValue {
   user: ActorIdentity | null;
@@ -15,6 +15,6 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }

@@ -7,6 +7,7 @@ import {
   parseFriendlyAmount,
   sanitizeMarkdown,
 } from '../parsers';
+import { getStepDurationFields, parseStepDurationFields } from '../stepDuration';
 
 describe('parseFriendlyAmount', () => {
   it('normalizes commas, currency prefixes, and decimals into LKR strings', () => {
@@ -43,6 +44,32 @@ describe('ISO 8601 duration parsing & formatting', () => {
   it('formats duration ranges back into human strings', () => {
     expect(formatDurationRange({ min: 'P3D', max: 'P14D' }, 'en-LK')).toBe('3 days to 14 days');
     expect(formatDurationRange({ min: 'P14D', max: 'P14D' }, 'en-LK')).toBe('14 days');
+  });
+});
+
+describe('step duration fields', () => {
+  it('saves amounts and ranges as ISO values for all three selectable units', () => {
+    expect(parseStepDurationFields({ min: '10', max: '30', unit: 'minutes' }))
+      .toEqual({ min: 'PT10M', max: 'PT30M' });
+    expect(parseStepDurationFields({ min: '1.5', max: '', unit: 'hours' }))
+      .toEqual({ min: 'PT1H30M', max: 'PT1H30M' });
+    expect(parseStepDurationFields({ min: '3', max: '14', unit: 'days' }))
+      .toEqual({ min: 'P3D', max: 'P14D' });
+  });
+
+  it('reads existing mixed units without losing precision or converting calendar periods', () => {
+    expect(getStepDurationFields({ min: 'PT1H', max: 'P2D' }))
+      .toEqual({ min: '1', max: '48', unit: 'hours' });
+    expect(getStepDurationFields({ min: 'PT1H30M', max: 'PT1H30M' }))
+      .toEqual({ min: '1.5', max: '', unit: 'hours' });
+    expect(getStepDurationFields({ min: 'P1M', max: 'P2M' })).toBeNull();
+    expect(getStepDurationFields({ min: 'PT30S', max: 'PT30S' })).toBeNull();
+  });
+
+  it('distinguishes clearing a duration from entering an invalid range', () => {
+    expect(parseStepDurationFields({ min: '', max: '', unit: 'minutes' })).toBeNull();
+    expect(parseStepDurationFields({ min: '', max: '30', unit: 'minutes' })).toBeUndefined();
+    expect(parseStepDurationFields({ min: '30', max: '10', unit: 'minutes' })).toBeUndefined();
   });
 });
 

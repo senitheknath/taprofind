@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, api, setOnUnauthorized } from '../api/client';
+import { ApiError, api, setOnUnauthorized } from '../services/api';
 
 describe('client auth API & 401 handling', () => {
   const originalFetch = globalThis.fetch;
@@ -50,5 +50,14 @@ describe('client auth API & 401 handling', () => {
       expect((err as ApiError).status).toBe(429);
       expect((err as ApiError).details).toEqual({ retry_after_minutes: 15 });
     }
+  });
+
+  it('recognizes an HTML hosting fallback as an unavailable API even when it returns 200', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response('<!doctype html><title>Taprofind</title>', { status: 200 }),
+    );
+    await expect(api.authLogin('user', 'password')).rejects.toMatchObject({
+      code: 'API_UNAVAILABLE',
+    });
   });
 });

@@ -3,11 +3,11 @@
   "short_name": "Taprofind",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#3b5bfd",
-  "background_color": "#f4f5f7",
+  "theme_color": "#00629B",
+  "background_color": "#F7F9FB",
   "icons": [
     {
-      "src": "/brand/main-logo-blue.png",
+      "src": "/brand/main_blue.png",
       "sizes": "584x584",
       "type": "image/png"
     }

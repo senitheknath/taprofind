@@ -39,7 +39,7 @@ async function renameWithRetry(src: string, dest: string, attempts = 5): Promise
   throw lastError;
 }
 
-export async function writeBufferAtomic(targetPath: string, content: Buffer): Promise<void> {
+export async function writeBufferAtomic(targetPath: string, content: Buffer, fileMode = 0o644): Promise<void> {
   const dir = path.dirname(targetPath);
   await fs.mkdir(dir, { recursive: true });
   const tempPath = path.join(
@@ -50,7 +50,7 @@ export async function writeBufferAtomic(targetPath: string, content: Buffer): Pr
   );
 
   try {
-    const handle = await fs.open(tempPath, 'w', 0o644);
+    const handle = await fs.open(tempPath, 'w', fileMode);
     try {
       await handle.writeFile(content);
       await handle.sync();
@@ -68,11 +68,11 @@ export async function writeBufferAtomic(targetPath: string, content: Buffer): Pr
   }
 }
 
-export async function writeJsonAtomic<T>(targetPath: string, data: T): Promise<string> {
+export async function writeJsonAtomic<T>(targetPath: string, data: T, fileMode = 0o644): Promise<string> {
   const nfcData = normalizeNfcDeep(data);
   const pretty = `${JSON.stringify(nfcData, null, 2)}\n`;
   const buf = Buffer.from(pretty, 'utf8');
-  await writeBufferAtomic(targetPath, buf);
+  await writeBufferAtomic(targetPath, buf, fileMode);
   return computeRevision(buf);
 }
 

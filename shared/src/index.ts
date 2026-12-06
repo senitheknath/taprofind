@@ -26,7 +26,6 @@ export {
   type SourceType,
 } from './schemas/entities';
 export {
-  ConfidenceSchema,
   CostTypeSchema,
   DocumentRequirementSchema,
   GuideCategorySchema,
@@ -40,7 +39,6 @@ export {
   UserRoleSchema,
   type BlockKind,
   type BlockOrderItem,
-  type ConfidenceLevel,
   type CostType,
   type DocumentRequirement,
   type Guide,
@@ -52,7 +50,6 @@ export {
   type LocaleCode,
   type LocaleStatus,
   type RelatedRelation,
-  type ReviewComment,
   type StepChannel,
   type UserRole,
 } from './schemas/guide';

@@ -1,10 +1,18 @@
-import { type ComponentType, Suspense, lazy } from 'react';
-import { Loader2 } from 'lucide-react';
-import { Outlet, RouterProvider, createBrowserRouter } from 'react-router-dom';
-import { SidebarLayout } from './components/layout/SidebarLayout';
-import { AppProvider } from './contexts/AppContext';
-import { AuthProvider } from './features/auth/AuthContext';
-import { AuthGate } from './features/auth/AuthGate';
+import { type ComponentType, Suspense, lazy } from "react";
+import { FileQuestion, Loader2 } from "lucide-react";
+import {
+  Link,
+  Outlet,
+  RouterProvider,
+  createBrowserRouter,
+} from "react-router-dom";
+import { EmptyState } from "@/components/common/UiPrimitives";
+import { SidebarLayout } from "@/components/layout/SidebarLayout";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { AppProvider } from "@/contexts/AppContext";
+import { useApp } from "@/contexts/appContextStore";
+import { AuthProvider } from "@/features/auth/AuthContext";
+import { AuthGate } from "@/features/auth/AuthGate";
 
 function lazyNamed<K extends string, T extends Record<K, ComponentType>>(
   loader: () => Promise<T>,
@@ -13,17 +21,50 @@ function lazyNamed<K extends string, T extends Record<K, ComponentType>>(
   return lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
 }
 
-const AgenciesPage = lazyNamed(() => import('./pages/AgenciesPage'), 'AgenciesPage');
-const ContactsPage = lazyNamed(() => import('./pages/ContactsPage'), 'ContactsPage');
-const DashboardPage = lazyNamed(() => import('./pages/DashboardPage'), 'DashboardPage');
-const DocumentsPage = lazyNamed(() => import('./pages/DocumentsPage'), 'DocumentsPage');
-const GuideEditorPage = lazyNamed(() => import('./pages/GuideEditorPage'), 'GuideEditorPage');
-const GuidesListPage = lazyNamed(() => import('./pages/GuidesListPage'), 'GuidesListPage');
-const MediaPage = lazyNamed(() => import('./pages/MediaPage'), 'MediaPage');
-const ReportsPage = lazyNamed(() => import('./pages/ReportsPage'), 'ReportsPage');
-const ReviewQueuePage = lazyNamed(() => import('./pages/ReviewQueuePage'), 'ReviewQueuePage');
-const SettingsPage = lazyNamed(() => import('./pages/SettingsPage'), 'SettingsPage');
-const SourcesPage = lazyNamed(() => import('./pages/SourcesPage'), 'SourcesPage');
+const AgenciesPage = lazyNamed(
+  () => import("@/features/records/AgenciesPage"),
+  "AgenciesPage",
+);
+const ContactsPage = lazyNamed(
+  () => import("@/features/records/ContactsPage"),
+  "ContactsPage",
+);
+const DashboardPage = lazyNamed(
+  () => import("@/features/overview/DashboardPage"),
+  "DashboardPage",
+);
+const DocumentsPage = lazyNamed(
+  () => import("@/features/records/DocumentsPage"),
+  "DocumentsPage",
+);
+const GuideEditorPage = lazyNamed(
+  () => import("@/features/guides/GuideEditorPage"),
+  "GuideEditorPage",
+);
+const GuidesListPage = lazyNamed(
+  () => import("@/features/guides/GuidesListPage"),
+  "GuidesListPage",
+);
+const MediaPage = lazyNamed(
+  () => import("@/features/media/MediaPage"),
+  "MediaPage",
+);
+const ReportsPage = lazyNamed(
+  () => import("@/features/reports/ReportsPage"),
+  "ReportsPage",
+);
+const ReviewQueuePage = lazyNamed(
+  () => import("@/features/reviews/ReviewQueuePage"),
+  "ReviewQueuePage",
+);
+const SettingsPage = lazyNamed(
+  () => import("@/features/settings/SettingsPage"),
+  "SettingsPage",
+);
+const SourcesPage = lazyNamed(
+  () => import("@/features/records/SourcesPage"),
+  "SourcesPage",
+);
 
 function PageFallback() {
   return (
@@ -32,7 +73,11 @@ function PageFallback() {
       aria-live="polite"
       className="flex h-full min-h-[240px] items-center justify-center p-8"
     >
-      <Loader2 className="h-6 w-6 animate-spin text-[var(--color-action-primary)]" />
+      <Loader2
+        size={16}
+        strokeWidth={1.75}
+        className="animate-spin text-[var(--color-action-text)]"
+      />
     </div>
   );
 }
@@ -47,22 +92,44 @@ function RootShell() {
   );
 }
 
+function MissingPage() {
+  const { t } = useApp();
+
+  return (
+    <PageContainer>
+      <EmptyState
+        icon={<FileQuestion size={16} strokeWidth={1.75} />}
+        title={t("app.pageNotFound")}
+        action={
+          <Link
+            to="/"
+            className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-border-control)] px-3 text-sm font-medium hover:bg-[var(--color-bg-surface-subtle)]"
+          >
+            {t("nav.dashboard")}
+          </Link>
+        }
+      />
+    </PageContainer>
+  );
+}
+
 const router = createBrowserRouter([
   {
-    path: '/',
+    path: "/",
     element: <RootShell />,
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'guides', element: <GuidesListPage /> },
-      { path: 'guides/:slug', element: <GuideEditorPage /> },
-      { path: 'contacts', element: <ContactsPage /> },
-      { path: 'agencies', element: <AgenciesPage /> },
-      { path: 'documents', element: <DocumentsPage /> },
-      { path: 'sources', element: <SourcesPage /> },
-      { path: 'media', element: <MediaPage /> },
-      { path: 'review-queue', element: <ReviewQueuePage /> },
-      { path: 'reports', element: <ReportsPage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      { path: "guides", element: <GuidesListPage /> },
+      { path: "guides/:slug", element: <GuideEditorPage /> },
+      { path: "contacts", element: <ContactsPage /> },
+      { path: "agencies", element: <AgenciesPage /> },
+      { path: "documents", element: <DocumentsPage /> },
+      { path: "sources", element: <SourcesPage /> },
+      { path: "media", element: <MediaPage /> },
+      { path: "review-queue", element: <ReviewQueuePage /> },
+      { path: "reports", element: <ReportsPage /> },
+      { path: "settings", element: <SettingsPage /> },
+      { path: "*", element: <MissingPage /> },
     ],
   },
 ]);

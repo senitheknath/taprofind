@@ -424,3 +424,8 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Server-only authentication data. Never include credentials in a browser build.
+**/login.json
+**/login.json.*
+dist/

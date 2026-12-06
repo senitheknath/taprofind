@@ -6,7 +6,7 @@ import {
 } from '../utils/markdownCodec';
 
 describe('markdownCodec', () => {
-  it('parses paragraphs, lists, links, and info/warning callouts safely', () => {
+  it('preserves legacy warning text as a plain quote', () => {
     const md = [
       'Visit the **Divisional Secretariat** with *two photos*.',
       '',
@@ -28,13 +28,14 @@ describe('markdownCodec', () => {
     });
     expect(blocks[2]).toEqual({
       type: 'callout',
-      variant: 'warning',
+      variant: 'quote',
       text: 'Do not pay unofficial agents.',
     });
 
     const html = markdownToEditorHtml(md);
     expect(html).toContain('<strong>Divisional Secretariat</strong>');
-    expect(html).toContain('data-callout="warning"');
+    expect(html).toContain('<blockquote><p>Do not pay unofficial agents.</p></blockquote>');
+    expect(html).not.toContain('[!WARNING]');
   });
 
   it('serializes TipTap JSON back into sanitized Markdown without raw HTML', () => {

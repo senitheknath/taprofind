@@ -11,7 +11,6 @@ const ID_PREFIXES = {
   callout: 'cal_',
   media: 'med_',
   faq: 'faq_',
-  comment: 'cmt_',
   activity: 'act_',
 } as const;
 
