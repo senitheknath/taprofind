@@ -20,6 +20,7 @@ import { queryClient } from '@/cache/queryClient';
 import { DataState } from '@/components/ui/DataState';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { WebViewportShell } from '@/components/ui/WebViewportShell';
 import { useContentSync } from '@/hooks/useContentSync';
 import { useProfileSync } from '@/hooks/useProfileSync';
 import { AuthProvider, useAuth } from '@/services/auth/AuthProvider';
@@ -53,9 +54,11 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <SafeAreaProvider>
-            <ErrorBoundary>
-              <RootNavigator />
-            </ErrorBoundary>
+            <WebViewportShell>
+              <ErrorBoundary>
+                <RootNavigator />
+              </ErrorBoundary>
+            </WebViewportShell>
           </SafeAreaProvider>
         </AuthProvider>
       </QueryClientProvider>

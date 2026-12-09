@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useViewportDimensions } from '@/components/ui/WebViewportShell';
 
 /**
  * Shared layout metrics across all three onboarding screens (language, intro-1, welcome)
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * position across every step.
  */
 export function useOnboardingLayout() {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useViewportDimensions();
   const insets = useSafeAreaInsets();
 
   const isCompact = width < 380 || height < 680;

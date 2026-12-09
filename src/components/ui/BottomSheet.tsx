@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -13,6 +13,7 @@ import { useStrings } from '@/content/useStrings';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
+import { WEB_APP_MAX_WIDTH } from './WebViewportShell';
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -86,7 +87,7 @@ export const BottomSheet = React.memo(function BottomSheet({
           />
         </Animated.View>
 
-        <Animated.View style={[styles.sheet, sheetStyle]}>
+        <Animated.View style={[styles.sheet, Platform.OS === 'web' && styles.sheetWeb, sheetStyle]}>
           <SafeAreaView edges={['bottom']} style={styles.safeArea}>
             <View style={styles.handleWrap}>
               <View style={styles.handle} />
@@ -137,6 +138,11 @@ function createStyles(theme: Theme) {
       borderTopLeftRadius: theme.radius['2xl'],
       borderTopRightRadius: theme.radius['2xl'],
       ...theme.elevation.floating,
+    },
+    sheetWeb: {
+      width: '100%',
+      maxWidth: WEB_APP_MAX_WIDTH,
+      alignSelf: 'center',
     },
     safeArea: {
       paddingBottom: theme.spacing.lg,

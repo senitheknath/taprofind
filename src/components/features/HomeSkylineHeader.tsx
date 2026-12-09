@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon } from '@/components/ui/Icon';
+import { useViewportDimensions } from '@/components/ui/WebViewportShell';
 import { welcomeTokens } from '@/theme/tokens';
 import { useTheme, type Theme } from '@/theme/useTheme';
 
@@ -35,7 +36,7 @@ export function HomeSkylineHeader({
 }: HomeSkylineHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useViewportDimensions();
   const isDark = theme.mode === 'dark';
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
