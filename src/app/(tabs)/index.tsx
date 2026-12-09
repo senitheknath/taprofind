@@ -9,9 +9,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { HomeSkylineHeader } from '@/components/features/HomeSkylineHeader';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -148,59 +148,36 @@ export default function HomeScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
-      <SafeAreaView edges={['top']} style={styles.safeArea}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              refreshing={(bootstrap.isFetching && !bootstrap.isPending) || catalog.isRefetching}
-              onRefresh={handleRefresh}
-            />
-          }
-        >
-          {/* Top Citizen Greeting Header */}
-          <View style={styles.greetingBar}>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                router.navigate('/(tabs)/more');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={strings.header.avatarA11y}
-              style={({ pressed }) => [styles.userIdentity, pressed && styles.pressed]}
-            >
-              <View style={styles.avatarCircle}>
-                <Text maxFontSizeMultiplier={1.15} style={styles.avatarInitials}>
-                  {initials}
-                </Text>
-              </View>
-              <View style={styles.greetingCopy}>
-                <Text numberOfLines={1} style={styles.greetingLine}>
-                  {greeting}
-                </Text>
-                <Text numberOfLines={1} style={styles.userName}>
-                  {displayName}
-                </Text>
-              </View>
-            </Pressable>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={(bootstrap.isFetching && !bootstrap.isPending) || catalog.isRefetching}
+            onRefresh={handleRefresh}
+          />
+        }
+      >
+        {/* Full-bleed Sri Lankan skyline header + Citizen Greeting Bar */}
+        <HomeSkylineHeader
+          initials={initials}
+          greeting={greeting}
+          displayName={displayName}
+          avatarA11y={strings.header.avatarA11y}
+          languageA11y={strings.header.languagePillA11y}
+          onPressProfile={() => {
+            haptics.selection();
+            router.navigate('/(tabs)/more');
+          }}
+          onPressLanguage={() => {
+            haptics.selection();
+            setLanguageSheetOpen(true);
+          }}
+        />
 
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                setLanguageSheetOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={strings.header.languagePillA11y}
-              style={({ pressed }) => [styles.topCircleBtn, pressed && styles.pressed]}
-            >
-              <Icon name="Globe" size={theme.sizes.iconMd} color={theme.colors.textPrimary} />
-              <View style={styles.topCircleDot} />
-            </Pressable>
-          </View>
-
+        <View style={styles.bodyContent}>
           {/* Hero Question Title */}
           <Text accessibilityRole="header" style={styles.heroHeading}>
             {strings.header.searchPlaceholder}
@@ -461,8 +438,8 @@ export default function HomeScreen() {
               </View>
             </View>
           ) : null}
-        </ScrollView>
-      </SafeAreaView>
+        </View>
+      </ScrollView>
 
       <BottomSheet
         visible={languageSheetOpen}
@@ -489,78 +466,16 @@ function createStyles(theme: Theme) {
       flex: 1,
       backgroundColor: theme.colors.bgCanvas,
     },
-    safeArea: {
-      flex: 1,
-    },
     scroll: {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
       paddingBottom: theme.spacing['3xl'],
+    },
+    bodyContent: {
+      paddingHorizontal: theme.spacing.lg,
+      marginTop: -theme.spacing.md,
       gap: theme.spacing.lg,
-    },
-    greetingBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.md,
-    },
-    userIdentity: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.md,
-      minHeight: theme.spacing.tapMin,
-    },
-    avatarCircle: {
-      width: theme.spacing.tapMin,
-      height: theme.spacing.tapMin,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarInitials: {
-      ...theme.typography.agency,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnPrimary,
-    },
-    greetingCopy: {
-      flex: 1,
-      gap: theme.spacing.xxs,
-    },
-    greetingLine: {
-      ...theme.typography.caption,
-      color: theme.colors.textMuted,
-    },
-    userName: {
-      ...theme.typography.bodyMedium,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-    },
-    topCircleBtn: {
-      width: theme.spacing.tapMin,
-      height: theme.spacing.tapMin,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgSurface,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      alignItems: 'center',
-      justifyContent: 'center',
-      position: 'relative',
-    },
-    topCircleDot: {
-      position: 'absolute',
-      top: 10,
-      right: 10,
-      width: theme.sizes.dotMd,
-      height: theme.sizes.dotMd,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.bgSurface,
     },
     heroHeading: {
       ...theme.typography.largeTitle,

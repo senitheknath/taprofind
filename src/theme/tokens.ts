@@ -433,6 +433,8 @@ export const welcomeTokens = {
   googleGreen: '#34A853',
   googleYellow: '#FBBC05',
   googleRed: '#EA4335',
+  homeSkyLight: '#EEF6FF',
+  homeSkyDark: '#05233B',
   focusRing: 'rgba(215, 229, 250, 0.85)',
   logoBorder: 'rgba(255, 255, 255, 0.24)',
   logoShadow: '#0A1C3A',
