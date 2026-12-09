@@ -56,6 +56,10 @@ export default function SearchScreen() {
       setQueryText('');
       return;
     }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
     router.navigate('/(tabs)');
   }, [queryText, router]);
 

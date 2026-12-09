@@ -158,8 +158,17 @@ export const strings = {
     home: 'Home',
     search: 'Search',
     categories: 'Services',
+    contacts: 'Contacts',
     saved: 'Saved',
     more: 'Account',
+  },
+  contacts: {
+    headerTitle: 'Contacts',
+    governmentServicesTitle: 'Government service contacts',
+    tapToCall: 'Tap to call',
+    searchPlaceholder: 'Search contacts...',
+    clearSearchA11y: 'Clear search',
+    noResults: 'No matching contacts found.',
   },
   ui: {
     highConfidence: 'Official confirmed',

@@ -73,5 +73,6 @@ export async function invalidatePublicContent(uid: string) {
   await Promise.all([
     invalidateDisk(uid, 'publicCatalog:'),
     invalidateDisk(uid, 'publicGuideDetails:'),
+    invalidateDisk(uid, 'contacts:'),
   ]);
 }

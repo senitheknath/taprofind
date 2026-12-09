@@ -8,7 +8,7 @@ import { useTheme, type Theme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
-export type TabKey = 'home' | 'search' | 'categories' | 'saved' | 'more';
+export type TabKey = 'home' | 'search' | 'categories' | 'contacts' | 'saved' | 'more';
 
 export interface TabBarProps {
   activeTab: TabKey;
@@ -16,19 +16,19 @@ export interface TabBarProps {
 }
 
 interface TabItemConfig {
-  key: Exclude<TabKey, 'search'>;
+  key: Exclude<TabKey, 'search' | 'saved'>;
   icon: IconName;
-  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/saved' | '/(tabs)/more';
+  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/contacts' | '/(tabs)/more';
 }
 
 /**
- * 4-tab bottom bar matching the Taprofind reference screenshots (with Offices omitted):
- * Home · Guides · Saved · Profile
+ * 4-tab bottom bar:
+ * Home · Guides · Contacts · Account
  */
 const TAB_ITEMS: TabItemConfig[] = [
   { key: 'home', icon: 'Home', route: '/(tabs)' },
   { key: 'categories', icon: 'BookOpen', route: '/(tabs)/categories' },
-  { key: 'saved', icon: 'Bookmark', route: '/(tabs)/saved' },
+  { key: 'contacts', icon: 'Phone', route: '/(tabs)/contacts' },
   { key: 'more', icon: 'User', route: '/(tabs)/more' },
 ];
 
@@ -45,8 +45,8 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
           return strings.tabs.home;
         case 'categories':
           return strings.search.filters.guide;
-        case 'saved':
-          return strings.tabs.saved;
+        case 'contacts':
+          return strings.tabs.contacts;
         case 'more':
           return strings.more.headerTitle;
       }

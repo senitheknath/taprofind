@@ -61,6 +61,7 @@ it('does not repopulate an account cache after sign-out races an active read', a
 it('a publication bypasses old in-flight content without removing saved data', async () => {
   let resolve!: (value: { title: string }) => void;
   await AsyncStorage.setItem('taprofind:content:v1:one:saved:test', 'saved');
+  await AsyncStorage.setItem('taprofind:content:v1:one:contacts:active', '{"data":[],"syncedAt":1}');
   const old = cachedRead('one', 'publicCatalog:test', 60000, schema, () => new Promise((done) => { resolve = done; }));
   await new Promise((done) => setTimeout(done, 0));
   await invalidatePublicContent('one');
@@ -69,5 +70,6 @@ it('a publication bypasses old in-flight content without removing saved data', a
   expect(fresh.data.title).toBe('New');
   const disk = await AsyncStorage.getItem('taprofind:content:v1:one:publicCatalog:test');
   expect(JSON.parse(disk!).data.title).toBe('New');
+  expect(await AsyncStorage.getItem('taprofind:content:v1:one:contacts:active')).toBeNull();
   expect(await AsyncStorage.getItem('taprofind:content:v1:one:saved:test')).toBe('saved');
 });

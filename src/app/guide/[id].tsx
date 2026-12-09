@@ -17,6 +17,7 @@ import { useStrings } from '@/content/useStrings';
 import { idSchema } from '@/domain/public';
 import { getVerifiedDate, isOfficiallyConfirmed } from '@/domain/verification';
 import { useGuide } from '@/hooks/useGuide';
+import { useRememberGuide } from '@/hooks/useRecentGuides';
 import { useRelatedGuides } from '@/hooks/useRelatedGuides';
 import { useRemoveSavedGuide, useSaveGuide, useSavedMembership } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
@@ -44,6 +45,7 @@ export default function GuideScreen() {
   const { user } = useAuth();
   const valid = idSchema.safeParse(id);
   const result = useGuide(valid.success ? valid.data : '');
+  const rememberGuide = useRememberGuide();
   const save = useSaveGuide();
   const removeSaved = useRemoveSavedGuide();
   const resetSave = save.reset;
@@ -61,6 +63,16 @@ export default function GuideScreen() {
   const errorCode = (result.error as { code?: string } | null)?.code?.split('/').at(-1);
   const unavailable = !valid.success || errorCode === 'not-found' || errorCode === 'permission-denied';
   const guide = unavailable ? undefined : result.data?.data;
+  useEffect(() => {
+    if (!guide) return;
+    rememberGuide({
+      catalogId: guide.catalogId,
+      categoryId: guide.catalog.categoryId,
+      locale: guide.locale,
+      title: guide.title,
+      agencyName: guide.catalog.agencyName,
+    });
+  }, [guide, rememberGuide]);
   const membership = useSavedMembership(guide?.catalogId);
   const related = useRelatedGuides(guide?.relatedCatalogIds ?? []);
   const isAlreadySaved = membership.status === 'saved';

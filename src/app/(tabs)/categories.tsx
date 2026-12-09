@@ -1,173 +1,97 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Chip } from '@/components/ui/Chip';
+import { Button } from '@/components/ui/Button';
 import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { PageFooter } from '@/components/ui/PageFooter';
-import { SignInPromptSheet } from '@/components/ui/SignInPromptSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
-import type { CatalogEntry } from '@/domain/public';
-import type { CatalogSortDirection, Category, ServiceType } from '@/domain/types';
-import { getVerifiedDate } from '@/domain/verification';
-import { useCatalog } from '@/hooks/useCatalog';
+import type { CatalogSortDirection } from '@/domain/types';
+import { isIsoDateString } from '@/domain/verification';
 import { useCategories } from '@/hooks/useCategories';
 import { useOpenService } from '@/hooks/useOpenService';
-import { useRemoveSavedGuide, useSavedIdsForCatalog, useSaveGuide } from '@/hooks/useSaved';
-import { toServiceItem } from '@/repositories/catalogRepository';
+import { useSaved } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
-import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { resolveCategoryIcon } from '@/utils/categoryVisuals';
 import { haptics } from '@/utils/haptics';
 
-type KindFilter = ServiceType | 'all';
+type GuidesTab = 'all' | 'saved';
 
 /**
  * Taprofind Guides Screen:
  * - Large bold "Guides" header + Search icon button + "Sort & filter" pill
- * - White pill horizontal category track with solid #00629B active capsule
- * - Category-grouped white guide cards with soft-blue icon circles & accurate bookmark toggles
- * - Slide-up Sort & filter BottomSheet driving true server-side ordering & filtering
+ * - 2-tab pill segmented bar: All Types | Saved
+ * - All Types: compact category cards for every category (tapping opens /category/[id])
+ * - Saved: citizen's saved guides list with offline cache & one-tap bookmark removal
  */
 export default function CategoriesScreen() {
   const theme = useTheme();
   const strings = useStrings();
   const router = useRouter();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { user } = useAuth();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const openService = useOpenService();
 
-  const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
-
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [activeSegment, setActiveSegment] = useState<GuidesTab>(tab === 'saved' ? 'saved' : 'all');
+  const [prevTabParam, setPrevTabParam] = useState(tab);
+  if (tab !== prevTabParam) {
+    setPrevTabParam(tab);
+    if (tab === 'saved' || tab === 'all') {
+      setActiveSegment(tab);
+    }
+  }
   const [sortDir, setSortDir] = useState<CatalogSortDirection>('asc');
-  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
-
-  // Draft sheet state applied on confirm
   const [draftSort, setDraftSort] = useState<CatalogSortDirection>('asc');
-  const [draftKind, setDraftKind] = useState<KindFilter>('all');
 
   const categoriesResult = useCategories();
-  const categories = useMemo(() => categoriesResult.data ?? [], [categoriesResult.data]);
+  const savedResult = useSaved();
 
-  const catalog = useCatalog({
-    locale: selectedLanguage,
-    kind: kindFilter,
-    categoryId: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
-    sortDir,
-  });
-
-  const visibleCatalogIds = useMemo(
-    () => catalog.items.map((item) => item.catalogId),
-    [catalog.items],
-  );
-  const savedBatch = useSavedIdsForCatalog(visibleCatalogIds);
-  const savedIds = savedBatch.savedIds;
-  const saveGuide = useSaveGuide();
-  const removeSaved = useRemoveSavedGuide();
-
-  const groupedSections = useMemo(() => {
-    const byCategory = new Map<string, CatalogEntry[]>();
-    for (const item of catalog.items) {
-      const list = byCategory.get(item.categoryId) ?? [];
-      list.push(item);
-      byCategory.set(item.categoryId, list);
+  const sortedCategories = useMemo(() => {
+    const raw = categoriesResult.data ?? [];
+    if (sortDir === 'desc') {
+      return [...raw].sort((a, b) => b.name.localeCompare(a.name));
     }
-
-    const visibleCategories: Category[] =
-      selectedCategoryId === 'all'
-        ? categories
-        : categories.filter((c) => c.id === selectedCategoryId);
-
-    const sections: { category: Category; items: CatalogEntry[] }[] = [];
-    for (const category of visibleCategories) {
-      const items = byCategory.get(category.id) ?? [];
-      if (items.length > 0 || selectedCategoryId !== 'all') {
-        sections.push({ category, items });
-      }
-    }
-
-    // Include any catalog items whose category isn't in bootstrap yet
-    for (const [catId, items] of byCategory.entries()) {
-      if (!visibleCategories.some((c) => c.id === catId)) {
-        sections.push({
-          category: {
-            id: catId,
-            name: catId,
-            guideCount: items.length,
-            iconName: resolveCategoryIcon(catId),
-          },
-          items,
-        });
-      }
-    }
-
-    return sections;
-  }, [catalog.items, categories, selectedCategoryId]);
-
-  const remainingCategories = useMemo(() => {
-    if (selectedCategoryId !== 'all') return [];
-    const shownIds = new Set(groupedSections.map((s) => s.category.id));
-    return categories.filter((c) => !shownIds.has(c.id));
-  }, [categories, groupedSections, selectedCategoryId]);
+    return raw;
+  }, [categoriesResult.data, sortDir]);
 
   const openFilterSheet = useCallback(() => {
     haptics.selection();
     setDraftSort(sortDir);
-    setDraftKind(kindFilter);
     setSheetOpen(true);
-  }, [sortDir, kindFilter]);
+  }, [sortDir]);
 
   const applyFilterSheet = useCallback(() => {
     haptics.selection();
     setSortDir(draftSort);
-    setKindFilter(draftKind);
     setSheetOpen(false);
-  }, [draftSort, draftKind]);
+  }, [draftSort]);
 
   const resetFilterSheet = useCallback(() => {
     haptics.selection();
     setDraftSort('asc');
-    setDraftKind('all');
     setSortDir('asc');
-    setKindFilter('all');
-    setSelectedCategoryId('all');
     setSheetOpen(false);
   }, []);
 
-  const handleToggleBookmark = useCallback(
-    (entry: CatalogEntry) => {
-      haptics.selection();
-      if (!user) {
-        setSignInPromptOpen(true);
-        return;
-      }
-      if (savedIds.has(entry.catalogId)) {
-        removeSaved.mutate(entry.catalogId);
-      } else {
-        saveGuide.mutate(entry);
-      }
-    },
-    [user, savedIds, removeSaved, saveGuide],
-  );
-
   const handleRefresh = useCallback(() => {
-    void Promise.all([
-      categoriesResult.refresh().catch(() => undefined),
-      catalog.refresh().catch(() => undefined),
-      user ? savedBatch.refresh().catch(() => undefined) : Promise.resolve(),
-    ]);
-  }, [categoriesResult, catalog, savedBatch, user]);
+    if (activeSegment === 'saved') {
+      void savedResult.refresh().catch(() => undefined);
+      return;
+    }
+    void categoriesResult.refresh().catch(() => undefined);
+  }, [activeSegment, categoriesResult, savedResult]);
 
-  const activeFilterCount = (sortDir !== 'asc' ? 1 : 0) + (kindFilter !== 'all' ? 1 : 0);
+  const activeFilterCount = sortDir !== 'asc' ? 1 : 0;
+  const isRefreshing =
+    activeSegment === 'saved' ? savedResult.isRefetching : categoriesResult.isRefetching;
 
   return (
     <View style={styles.screen}>
@@ -190,221 +114,106 @@ export default function CategoriesScreen() {
             >
               <Icon name="Search" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
             </Pressable>
-            <Pressable
-              onPress={openFilterSheet}
-              accessibilityRole="button"
-              accessibilityLabel={strings.header.filterA11y}
-              style={({ pressed }) => [styles.sortPill, pressed && styles.pressed]}
-            >
-              <Icon name="Sliders" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
-              <Text maxFontSizeMultiplier={1.2} style={styles.sortPillText}>
-                {activeFilterCount > 0
-                  ? formatString(strings.search.filterWithCount, {
-                      label: strings.search.filterLabel,
-                      count: activeFilterCount,
-                    })
-                  : strings.search.filterLabel}
-              </Text>
-            </Pressable>
+            {activeSegment === 'all' ? (
+              <Pressable
+                onPress={openFilterSheet}
+                accessibilityRole="button"
+                accessibilityLabel={strings.header.filterA11y}
+                style={({ pressed }) => [styles.sortPill, pressed && styles.pressed]}
+              >
+                <Icon name="Sliders" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
+                <Text maxFontSizeMultiplier={1.2} style={styles.sortPillText}>
+                  {activeFilterCount > 0
+                    ? formatString(strings.search.filterWithCount, {
+                        label: strings.search.filterLabel,
+                        count: activeFilterCount,
+                      })
+                    : strings.search.filterLabel}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
-        {/* White Pill Segmented Category Track */}
-        {categories.length > 0 ? (
-          <View style={styles.trackOuter}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.trackScroll}
+        {/* 2-Tab Pill Segmented Bar: All Types | Saved */}
+        <View style={styles.trackOuter} accessibilityRole="tablist">
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setActiveSegment('all');
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={strings.search.filters.all}
+            accessibilityState={{ selected: activeSegment === 'all' }}
+            style={[styles.trackTab, activeSegment === 'all' && styles.trackTabActive]}
+          >
+            <Text
+              maxFontSizeMultiplier={1.2}
+              numberOfLines={1}
+              style={[styles.trackTabText, activeSegment === 'all' && styles.trackTabTextActive]}
             >
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  setSelectedCategoryId('all');
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: selectedCategoryId === 'all' }}
-                style={[
-                  styles.trackTab,
-                  selectedCategoryId === 'all' && styles.trackTabActive,
-                ]}
-              >
-                <Text
-                  maxFontSizeMultiplier={1.2}
-                  style={[
-                    styles.trackTabText,
-                    selectedCategoryId === 'all' && styles.trackTabTextActive,
-                  ]}
-                >
-                  {strings.search.filters.all}
-                </Text>
-              </Pressable>
+              {strings.search.filters.all}
+            </Text>
+          </Pressable>
 
-              {categories.map((category) => {
-                const active = selectedCategoryId === category.id;
-                return (
-                  <Pressable
-                    key={category.id}
-                    onPress={() => {
-                      haptics.selection();
-                      setSelectedCategoryId(category.id);
-                    }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.trackTab, active && styles.trackTabActive]}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={1.2}
-                      numberOfLines={1}
-                      style={[styles.trackTabText, active && styles.trackTabTextActive]}
-                    >
-                      {category.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setActiveSegment('saved');
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={strings.tabs.saved}
+            accessibilityState={{ selected: activeSegment === 'saved' }}
+            style={[styles.trackTab, activeSegment === 'saved' && styles.trackTabActive]}
+          >
+            <Text
+              maxFontSizeMultiplier={1.2}
+              numberOfLines={1}
+              style={[styles.trackTabText, activeSegment === 'saved' && styles.trackTabTextActive]}
+            >
+              {strings.tabs.saved}
+            </Text>
+          </Pressable>
+        </View>
 
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={catalog.isRefetching}
-              onRefresh={handleRefresh}
-              tintColor={theme.colors.actionPrimary}
-              colors={[theme.colors.actionPrimary]}
+        {activeSegment === 'all' ? (
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
+                tintColor={theme.colors.actionPrimary}
+                colors={[theme.colors.actionPrimary]}
+              />
+            }
+          >
+            <DataState
+              error={categoriesResult.error}
+              onRetry={handleRefresh}
+              offline={categoriesResult.resource?.offline}
             />
-          }
-        >
-          <DataState
-            error={categoriesResult.error ?? catalog.error}
-            onRetry={handleRefresh}
-            offline={categoriesResult.resource?.offline || catalog.offline}
-          />
-          <DataState error={saveGuide.error ?? removeSaved.error} />
 
-          {catalog.isPending || categoriesResult.isPending ? (
-            <View style={styles.cardsStack}>
-              <View style={styles.skeletonCard}>
-                <Skeleton width="55%" height={18} />
-                <Skeleton width="70%" height={14} />
-              </View>
-              <View style={styles.skeletonCard}>
-                <Skeleton width="65%" height={18} />
-                <Skeleton width="60%" height={14} />
-              </View>
-            </View>
-          ) : null}
-
-          {/* Grouped Category Sections */}
-          {groupedSections.map(({ category, items }) => {
-            const countLabel = formatString(strings.categories.guideCountLabel, {
-              count: items.length || category.guideCount,
-            });
-            return (
-              <View key={category.id} style={styles.sectionBlock}>
-                <Pressable
-                  onPress={() => {
-                    haptics.selection();
-                    router.push({ pathname: '/category/[id]', params: { id: category.id } });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${category.name}, ${countLabel}`}
-                  style={styles.sectionHeaderRow}
-                >
-                  <Text style={styles.sectionTitle}>{category.name}</Text>
-                  <Text style={styles.sectionCount}>{countLabel}</Text>
-                </Pressable>
-
-                {items.length > 0 ? (
-                  <View style={styles.cardsStack}>
-                    {items.map((entry) => {
-                      const isSaved = savedIds.has(entry.catalogId);
-                      const iconName = resolveCategoryIcon(entry.categoryId, category.iconName);
-                      const verifiedDate = getVerifiedDate(entry.confidence, entry.lastVerified);
-                      return (
-                        <View key={entry.catalogId} style={styles.guideCard}>
-                          <Pressable
-                            onPress={() => {
-                              haptics.selection();
-                              openService(toServiceItem(entry));
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${entry.title}, ${entry.agencyName}`}
-                            style={({ pressed }) => [styles.guideCardMain, pressed && styles.pressed]}
-                          >
-                            <View style={styles.iconCircle}>
-                              <Icon
-                                name={iconName}
-                                size={theme.sizes.iconMd}
-                                color={theme.colors.actionPrimary}
-                              />
-                            </View>
-                            <View style={styles.guideCopy}>
-                              <Text numberOfLines={2} style={styles.guideTitle}>
-                                {entry.title}
-                              </Text>
-                              <View style={styles.guideMetaRow}>
-                                <Icon
-                                  name={verifiedDate ? 'Shield' : 'Info'}
-                                  size={theme.sizes.iconXs}
-                                  color={verifiedDate ? theme.colors.actionPrimary : theme.colors.textMuted}
-                                />
-                                <Text numberOfLines={1} style={styles.guideMetaText}>
-                                  {verifiedDate
-                                    ? formatString(strings.guide.verifiedDateLabel, { date: verifiedDate })
-                                    : entry.agencyName || entry.sourceDomain}
-                                </Text>
-                              </View>
-                            </View>
-                          </Pressable>
-
-                          <Pressable
-                            onPress={() => handleToggleBookmark(entry)}
-                            accessibilityRole="button"
-                            accessibilityLabel={isSaved ? strings.data.saved : strings.data.save}
-                            accessibilityState={{ selected: isSaved }}
-                            disabled={saveGuide.isPending || removeSaved.isPending}
-                            style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
-                          >
-                            <Icon
-                              name="Bookmark"
-                              size={theme.sizes.iconMd}
-                              color={
-                                isSaved ? theme.colors.actionPrimary : theme.colors.textMuted
-                              }
-                              strokeWidth={isSaved ? 2.2 : 1.6}
-                            />
-                          </Pressable>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  <DataState empty />
-                )}
-              </View>
-            );
-          })}
-
-          {!catalog.isPending &&
-          !categoriesResult.isPending &&
-          groupedSections.length === 0 &&
-          remainingCategories.length === 0 &&
-          (catalog.isSuccess || categoriesResult.isSuccess) ? (
-            <DataState empty />
-          ) : null}
-
-          {/* Directory of remaining categories */}
-          {remainingCategories.length > 0 ? (
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>{strings.categories.allTitle}</Text>
+            {categoriesResult.isPending ? (
               <View style={styles.cardsStack}>
-                {remainingCategories.map((category) => {
+                <View style={styles.skeletonCard}>
+                  <Skeleton width="55%" height={18} />
+                  <Skeleton width="35%" height={14} />
+                </View>
+                <View style={styles.skeletonCard}>
+                  <Skeleton width="65%" height={18} />
+                  <Skeleton width="30%" height={14} />
+                </View>
+                <View style={styles.skeletonCard}>
+                  <Skeleton width="50%" height={18} />
+                  <Skeleton width="40%" height={14} />
+                </View>
+              </View>
+            ) : sortedCategories.length > 0 ? (
+              <View style={styles.cardsStack}>
+                {sortedCategories.map((category) => {
                   const countLabel = formatString(strings.categories.guideCountLabel, {
                     count: category.guideCount,
                   });
@@ -441,19 +250,159 @@ export default function CategoriesScreen() {
                   );
                 })}
               </View>
+            ) : !categoriesResult.error ? (
+              <DataState empty />
+            ) : null}
+          </ScrollView>
+        ) : !user ? (
+          <View style={styles.guestWrap}>
+            <View style={styles.guestCard}>
+              <View style={styles.guestIconCircle}>
+                <Icon
+                  name="Bookmark"
+                  size={theme.sizes.iconLg}
+                  color={theme.colors.actionPrimary}
+                />
+              </View>
+              <Text style={styles.guestTitle}>{strings.saved.headerTitle}</Text>
+              <Text style={styles.guestBody}>{strings.auth.guestPromptSaved}</Text>
+              <Button
+                label={strings.auth.googleButton}
+                iconName="User"
+                pill
+                onPress={() => router.push('/(onboarding)/welcome')}
+              />
             </View>
-          ) : null}
+          </View>
+        ) : (
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
+                tintColor={theme.colors.actionPrimary}
+                colors={[theme.colors.actionPrimary]}
+              />
+            }
+          >
+            <DataState
+              error={savedResult.error}
+              offline={savedResult.offline}
+              onRetry={savedResult.refresh}
+            />
+            <DataState
+              error={savedResult.remove.error}
+              onRetry={() => {
+                if (savedResult.remove.variables) {
+                  savedResult.remove.mutate(savedResult.remove.variables);
+                }
+              }}
+            />
 
-          <PageFooter
-            more={!!catalog.hasNextPage}
-            loading={catalog.isFetchingNextPage}
-            error={catalog.isFetchNextPageError ? catalog.error : undefined}
-            onMore={() => catalog.fetchNextPage({ cancelRefetch: false })}
-          />
-        </ScrollView>
+            {savedResult.isPending ? (
+              <View style={styles.cardsStack}>
+                <View style={styles.skeletonCard}>
+                  <Skeleton width="60%" height={18} />
+                  <Skeleton width="45%" height={14} />
+                </View>
+                <View style={styles.skeletonCard}>
+                  <Skeleton width="55%" height={18} />
+                  <Skeleton width="40%" height={14} />
+                </View>
+              </View>
+            ) : savedResult.items.length > 0 ? (
+              <View style={styles.cardsStack}>
+                {savedResult.items.map((item) => {
+                  const iconName = resolveCategoryIcon(item.categoryId);
+                  const verifiedBadge = isIsoDateString(item.lastVerified)
+                    ? formatString(strings.guide.verifiedDateLabel, { date: item.lastVerified })
+                    : undefined;
+                  const subtitle = [item.agencyName || item.sourceDomain, verifiedBadge]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <View key={item.catalogId} style={styles.savedCard}>
+                      <Pressable
+                        onPress={() => {
+                          haptics.selection();
+                          openService({
+                            id: item.catalogId,
+                            locale: item.locale,
+                            type: item.kind,
+                            categoryId: item.categoryId,
+                            title: item.title,
+                            agency: item.agencyName,
+                            description: item.summary,
+                            sourceDomain: item.sourceDomain,
+                            sourceUrl: item.sourceUrl,
+                            verifiedDate: isIsoDateString(item.lastVerified)
+                              ? item.lastVerified
+                              : undefined,
+                          });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.title}, ${item.agencyName}`}
+                        style={({ pressed }) => [styles.savedCardMain, pressed && styles.pressed]}
+                      >
+                        <View style={styles.iconCircle}>
+                          <Icon
+                            name={iconName}
+                            size={theme.sizes.iconMd}
+                            color={theme.colors.actionPrimary}
+                          />
+                        </View>
+                        <View style={styles.guideCopy}>
+                          <Text numberOfLines={2} style={styles.guideTitle}>
+                            {item.title}
+                          </Text>
+                          {subtitle ? (
+                            <Text numberOfLines={1} style={styles.guideMetaText}>
+                              {subtitle}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          haptics.selection();
+                          savedResult.remove.mutate(item.catalogId);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${strings.data.remove} ${item.title}`}
+                        disabled={savedResult.remove.isPending}
+                        style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
+                      >
+                        <Icon
+                          name="Bookmark"
+                          size={theme.sizes.iconMd}
+                          color={theme.colors.actionPrimary}
+                          strokeWidth={2.2}
+                        />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : savedResult.isSuccess ? (
+              <DataState message={strings.data.savedEmpty} />
+            ) : null}
+
+            <PageFooter
+              more={!!savedResult.hasNextPage}
+              loading={savedResult.isFetchingNextPage}
+              error={savedResult.isFetchNextPageError ? savedResult.error : undefined}
+              onMore={() => savedResult.fetchNextPage({ cancelRefetch: false })}
+            />
+          </ScrollView>
+        )}
       </SafeAreaView>
 
-      {/* Sort & Filter Bottom Sheet */}
+      {/* Sort Bottom Sheet */}
       <BottomSheet
         visible={sheetOpen}
         title={strings.search.filterLabel}
@@ -473,10 +422,7 @@ export default function CategoriesScreen() {
             >
               <Text style={styles.radioLabel}>{strings.ui.sortTitleAsc}</Text>
               <View
-                style={[
-                  styles.radioOuter,
-                  draftSort === 'asc' && styles.radioOuterSelected,
-                ]}
+                style={[styles.radioOuter, draftSort === 'asc' && styles.radioOuterSelected]}
               >
                 {draftSort === 'asc' ? <View style={styles.radioInner} /> : null}
               </View>
@@ -503,27 +449,6 @@ export default function CategoriesScreen() {
           </View>
         </View>
 
-        <View style={styles.sheetSection}>
-          <Text style={styles.sheetEyebrow}>{strings.search.typeFilterTitle.toUpperCase()}</Text>
-          <View style={styles.filterChipsWrap}>
-            {(
-              [
-                { key: 'all', label: strings.search.filters.all },
-                { key: 'guide', label: strings.search.filters.guide },
-                { key: 'form', label: strings.search.filters.form },
-                { key: 'gazette', label: strings.search.filters.gazette },
-              ] as const
-            ).map((opt) => (
-              <Chip
-                key={opt.key}
-                label={opt.label}
-                selected={draftKind === opt.key}
-                onPress={() => setDraftKind(opt.key)}
-              />
-            ))}
-          </View>
-        </View>
-
         <View style={styles.sheetActionsRow}>
           <Pressable
             onPress={resetFilterSheet}
@@ -543,12 +468,6 @@ export default function CategoriesScreen() {
           </Pressable>
         </View>
       </BottomSheet>
-
-      <SignInPromptSheet
-        visible={signInPromptOpen}
-        message={strings.auth.guestPromptSaved}
-        onClose={() => setSignInPromptOpen(false)}
-      />
     </View>
   );
 }
@@ -608,6 +527,8 @@ function createStyles(theme: Theme) {
       color: theme.colors.textPrimary,
     },
     trackOuter: {
+      flexDirection: 'row',
+      alignItems: 'center',
       marginHorizontal: theme.spacing.lg,
       marginBottom: theme.spacing.md,
       backgroundColor: theme.colors.bgSurface,
@@ -615,13 +536,10 @@ function createStyles(theme: Theme) {
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderSubtle,
       padding: theme.spacing.xs,
-    },
-    trackScroll: {
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: theme.spacing.xs,
     },
     trackTab: {
+      flex: 1,
       minHeight: theme.sizes.iconBox,
       paddingHorizontal: theme.spacing.lg,
       borderRadius: theme.radius.pill,
@@ -646,27 +564,7 @@ function createStyles(theme: Theme) {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.xs,
       paddingBottom: theme.spacing['3xl'],
-      gap: theme.spacing.xl,
-    },
-    sectionBlock: {
       gap: theme.spacing.md,
-    },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.md,
-    },
-    sectionTitle: {
-      ...theme.typography.screenTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-      flex: 1,
-    },
-    sectionCount: {
-      ...theme.typography.caption,
-      color: theme.colors.textMuted,
-      fontVariant: ['tabular-nums'],
     },
     cardsStack: {
       gap: theme.spacing.md,
@@ -677,7 +575,17 @@ function createStyles(theme: Theme) {
       padding: theme.spacing.lg,
       gap: theme.spacing.sm,
     },
-    guideCard: {
+    directoryCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.bgSurface,
+      borderRadius: theme.radius.xl,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
+      padding: theme.spacing.lg,
+      gap: theme.spacing.md,
+    },
+    savedCard: {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: theme.colors.bgSurface,
@@ -689,22 +597,12 @@ function createStyles(theme: Theme) {
       paddingVertical: theme.spacing.md,
       gap: theme.spacing.sm,
     },
-    guideCardMain: {
+    savedCardMain: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.md,
       minHeight: theme.spacing.tapMin,
-    },
-    directoryCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
     },
     iconCircle: {
       width: theme.sizes.avatarLg - theme.spacing.xs,
@@ -723,15 +621,9 @@ function createStyles(theme: Theme) {
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
     },
-    guideMetaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
     guideMetaText: {
       ...theme.typography.caption,
       color: theme.colors.textMuted,
-      flex: 1,
     },
     bookmarkBtn: {
       width: theme.spacing.tapMin,
@@ -739,6 +631,37 @@ function createStyles(theme: Theme) {
       borderRadius: theme.radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    guestWrap: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.xs,
+    },
+    guestCard: {
+      backgroundColor: theme.colors.bgSurface,
+      borderRadius: theme.radius.xl,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
+      padding: theme.spacing['2xl'],
+      alignItems: 'center',
+      gap: theme.spacing.md,
+    },
+    guestIconCircle: {
+      width: theme.sizes.avatarLg,
+      height: theme.sizes.avatarLg,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.brand100,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    guestTitle: {
+      ...theme.typography.screenTitle,
+      color: theme.colors.textPrimary,
+      textAlign: 'center',
+    },
+    guestBody: {
+      ...theme.typography.body,
+      color: theme.colors.textMuted,
+      textAlign: 'center',
     },
     sheetSection: {
       gap: theme.spacing.sm,
@@ -783,11 +706,6 @@ function createStyles(theme: Theme) {
     radioDivider: {
       height: theme.border.hairline,
       backgroundColor: theme.colors.borderSubtle,
-    },
-    filterChipsWrap: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: theme.spacing.sm,
     },
     sheetActionsRow: {
       flexDirection: 'row',

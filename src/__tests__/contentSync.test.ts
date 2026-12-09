@@ -8,6 +8,7 @@ it('invalidates catalog and guide caches for this citizen once per publication',
   const client = new QueryClient();
   client.setQueryData(['one', 'catalog', {}], { pages: [] });
   client.setQueryData(['one', 'guide', 'guide_en'], { title: 'Old' });
+  client.setQueryData(['one', 'contacts'], { data: [] });
   client.setQueryData(['one', 'saved'], ['saved']);
   client.setQueryData(['two', 'catalog', {}], { pages: [] });
   const sync = contentSynchronizer('one', client, () => true);
@@ -15,6 +16,7 @@ it('invalidates catalog and guide caches for this citizen once per publication',
   expect(invalidatePublicContent).toHaveBeenCalledTimes(1);
   expect(client.getQueryState(['one', 'catalog', {}])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['one', 'guide', 'guide_en'])?.isInvalidated).toBe(true);
+  expect(client.getQueryState(['one', 'contacts'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['two', 'catalog', {}])?.isInvalidated).toBe(false);
   expect(client.getQueryState(['one', 'saved'])?.isInvalidated).toBe(false);
   await sync(signal('second'));

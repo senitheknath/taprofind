@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { configurationError } from '@/config/env';
 import { clearAccountCache } from '@/cache/persistentCache';
+import { flushRecentGuides } from '@/cache/recentGuides';
 import { flushRecentSearches } from '@/cache/recentSearches';
 import { queryClient } from '@/cache/queryClient';
 import { usePreferencesStore } from '@/store/preferences';
@@ -32,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (oldUid && oldUid !== mapped?.uid) {
             setUser(null); setLoading(true);
             try {
-              await queryClient.cancelQueries(); queryClient.clear(); await flushRecentSearches(); await clearAccountCache(oldUid);
+              await queryClient.cancelQueries(); queryClient.clear(); await flushRecentSearches(); await flushRecentGuides(); await clearAccountCache(oldUid);
               await resetContentSession();
             } catch { if (active && current === generation.current) { setSetupError('Session cleanup failed. Restart the app before signing in again.'); setLoading(false); } return; }
           }
@@ -52,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       await queryClient.cancelQueries(); queryClient.clear();
-      await flushRecentSearches(); await clearAccountCache(account.uid);
+      await flushRecentSearches(); await flushRecentGuides(); await clearAccountCache(account.uid);
       // Terminate before clearing the native cache so a different account cannot reuse it.
       await resetContentSession();
     } catch (error) {

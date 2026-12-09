@@ -17,21 +17,15 @@ import { Chip } from '@/components/ui/Chip';
 import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/SegmentedControl';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { formatString } from '@/content/format';
 import type { AppStrings } from '@/content/strings';
 import { useStrings } from '@/content/useStrings';
 import type { EmergencyNumber, LanguageCode } from '@/domain/types';
-import { getVerifiedDate } from '@/domain/verification';
 import { useBootstrap } from '@/hooks/useBootstrap';
-import { useCatalog } from '@/hooks/useCatalog';
 import { useCategories } from '@/hooks/useCategories';
 import { useCitizenSearch } from '@/hooks/useCitizenSearch';
 import { useEmergencyNumbers } from '@/hooks/useEmergencyNumbers';
 import { useLifeEvents } from '@/hooks/useLifeEvents';
-import { useOpenService } from '@/hooks/useOpenService';
-import { useRecentSearches } from '@/hooks/useSearch';
-import { toServiceItem } from '@/repositories/catalogRepository';
+import { useRecentGuides } from '@/hooks/useRecentGuides';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
@@ -52,8 +46,7 @@ function getGreetingPrefix(strings: AppStrings): string {
  * - Full-bleed Sri Lankan skyline header + citizen greeting bar
  * - Bold 2-line hero heading + rounded search box with search/filter entry
  * - Horizontal category pill strip
- * - Popular guides section with validated verification metadata
- * - Horizontal recent searches / citizen topics strip & emergency helplines
+ * - Horizontal recent searches / citizen topics strip
  */
 export default function HomeScreen() {
   const theme = useTheme();
@@ -62,44 +55,37 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { openResults } = useCitizenSearch();
-  const openService = useOpenService();
 
   const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
   const setSelectedLanguage = usePreferencesStore((s) => s.setSelectedLanguage);
 
   const [query, setQuery] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [languageSheetOpen, setLanguageSheetOpen] = useState(false);
 
   const bootstrap = useBootstrap();
   const { data: categories = [] } = useCategories();
   const { data: lifeEvents = [] } = useLifeEvents();
   const { data: emergencyNumbers = [] } = useEmergencyNumbers();
-  const { data: recentSearches = [] } = useRecentSearches();
+  const { data: recentGuides = [] } = useRecentGuides();
 
-  const catalog = useCatalog({
-    locale: selectedLanguage,
-    kind: 'guide',
-    categoryId: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
-  });
-
-  const popularGuides = useMemo(() => catalog.items.slice(0, 6), [catalog.items]);
   const quickHorizontalItems = useMemo(() => {
-    if (recentSearches.length > 0) {
-      return recentSearches.slice(0, 5).map((item) => ({
-        id: `recent-${item.id}`,
-        title: item.query,
-        query: item.query,
-        icon: resolveCategoryIcon(item.query, 'Clock'),
+    if (recentGuides.length > 0) {
+      return recentGuides.slice(0, 5).map((item) => ({
+        id: `recent-guide-${item.catalogId}`,
+        title: item.title,
+        catalogId: item.catalogId,
+        query: undefined as string | undefined,
+        icon: resolveCategoryIcon(item.categoryId, 'FileText'),
       }));
     }
     return lifeEvents.slice(0, 5).map((event) => ({
       id: `life-${event.id}`,
       title: event.label,
+      catalogId: undefined as string | undefined,
       query: event.query,
       icon: resolveCategoryIcon(event.id, 'FileText'),
     }));
-  }, [recentSearches, lifeEvents]);
+  }, [recentGuides, lifeEvents]);
 
   const initials = getUserInitials(user?.displayName, user?.email, strings.auth.guestLabel);
   const displayName = user
@@ -127,11 +113,8 @@ export default function HomeScreen() {
   }, [query, openResults, router]);
 
   const handleRefresh = useCallback(() => {
-    void Promise.all([
-      bootstrap.refresh().catch(() => undefined),
-      catalog.refresh().catch(() => undefined),
-    ]);
-  }, [bootstrap, catalog]);
+    void bootstrap.refresh().catch(() => undefined);
+  }, [bootstrap]);
 
   const handleEmergencyPress = useCallback(
     (item: EmergencyNumber) => {
@@ -152,7 +135,7 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={(bootstrap.isFetching && !bootstrap.isPending) || catalog.isRefetching}
+            refreshing={bootstrap.isFetching && !bootstrap.isPending}
             onRefresh={handleRefresh}
             tintColor={theme.colors.actionPrimary}
             colors={[theme.colors.actionPrimary]}
@@ -232,124 +215,33 @@ export default function HomeScreen() {
             >
               <Chip
                 label={strings.search.filters.all}
-                selected={selectedCategoryId === 'all'}
-                onPress={() => setSelectedCategoryId('all')}
+                selected
+                onPress={() => router.navigate('/(tabs)/categories')}
               />
               {categories.map((category) => (
                 <Chip
                   key={category.id}
                   label={category.name}
                   iconName={resolveCategoryIcon(category.id, category.iconName)}
-                  selected={selectedCategoryId === category.id}
-                  onPress={() => setSelectedCategoryId(category.id)}
+                  onPress={() =>
+                    router.push({ pathname: '/category/[id]', params: { id: category.id } })
+                  }
                 />
               ))}
             </ScrollView>
           ) : null}
 
           <DataState
-            error={bootstrap.error ?? catalog.error}
+            error={bootstrap.error}
             onRetry={handleRefresh}
-            offline={bootstrap.data?.offline || catalog.offline}
+            offline={bootstrap.data?.offline}
           />
 
-          {/* Popular Guides Section */}
-          <View style={styles.sectionHeaderRow}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              {strings.home.allGuides}
-            </Text>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                router.navigate('/(tabs)/categories');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={strings.home.seeAll}
-              style={({ pressed }) => [styles.seeAllPill, pressed && styles.pressed]}
-            >
-              <Text maxFontSizeMultiplier={1.2} style={styles.seeAllText}>
-                {strings.home.seeAll}
-              </Text>
-            </Pressable>
-          </View>
-
-          {catalog.isPending || bootstrap.isPending ? (
-            <View style={styles.cardsStack}>
-              <View style={styles.whiteCard}>
-                <Skeleton width="65%" height={18} />
-                <Skeleton width="90%" height={14} />
-                <Skeleton width="40%" height={12} />
-              </View>
-              <View style={styles.whiteCard}>
-                <Skeleton width="55%" height={18} />
-                <Skeleton width="85%" height={14} />
-                <Skeleton width="35%" height={12} />
-              </View>
-            </View>
-          ) : popularGuides.length > 0 ? (
-            <View style={styles.cardsStack}>
-              {popularGuides.map((entry) => {
-                const service = toServiceItem(entry);
-                const iconName = resolveCategoryIcon(entry.categoryId);
-                const verifiedDate = getVerifiedDate(entry.confidence, entry.lastVerified);
-                return (
-                  <Pressable
-                    key={entry.catalogId}
-                    onPress={() => {
-                      haptics.selection();
-                      openService(service);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${entry.title}, ${entry.agencyName}`}
-                    style={({ pressed }) => [styles.guideCard, pressed && styles.pressedCard]}
-                  >
-                    <View style={styles.guideIconCircle}>
-                      <Icon
-                        name={iconName}
-                        size={theme.sizes.iconMd}
-                        color={theme.colors.actionPrimary}
-                      />
-                    </View>
-                    <View style={styles.guideCardBody}>
-                      <Text numberOfLines={2} style={styles.cardTitle}>
-                        {entry.title}
-                      </Text>
-                      {entry.summary ? (
-                        <Text numberOfLines={2} style={styles.cardSummary}>
-                          {entry.summary}
-                        </Text>
-                      ) : null}
-                      <View style={styles.metaRow}>
-                        <Icon
-                          name={verifiedDate ? 'Shield' : 'Info'}
-                          size={theme.sizes.iconXs}
-                          color={verifiedDate ? theme.colors.actionPrimary : theme.colors.textMuted}
-                        />
-                        <Text numberOfLines={1} style={styles.metaText}>
-                          {verifiedDate
-                            ? formatString(strings.guide.verifiedDateLabel, { date: verifiedDate })
-                            : entry.agencyName || entry.sourceDomain}
-                        </Text>
-                      </View>
-                    </View>
-                    <Icon
-                      name="ChevronRight"
-                      size={theme.sizes.iconSm}
-                      color={theme.colors.textMuted}
-                    />
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : catalog.isSuccess ? (
-            <DataState empty />
-          ) : null}
-
-          {/* Horizontal Recently Viewed / Citizen Topics Strip */}
+          {/* Horizontal Recently Viewed Guides / Citizen Topics Strip */}
           {quickHorizontalItems.length > 0 ? (
             <View style={styles.sectionBlock}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
-                {recentSearches.length > 0 ? strings.home.recentTitle : strings.home.lifeEventsTitle}
+                {recentGuides.length > 0 ? strings.home.recentTitle : strings.home.lifeEventsTitle}
               </Text>
               <ScrollView
                 horizontal
@@ -361,7 +253,11 @@ export default function HomeScreen() {
                     key={item.id}
                     onPress={() => {
                       haptics.selection();
-                      openResults(item.query);
+                      if (item.catalogId) {
+                        router.push({ pathname: '/guide/[id]', params: { id: item.catalogId } });
+                      } else if (item.query) {
+                        openResults(item.query);
+                      }
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={item.title}
@@ -514,84 +410,10 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.sm,
       paddingRight: theme.spacing.md,
     },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.md,
-    },
     sectionTitle: {
       ...theme.typography.screenTitle,
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
-    },
-    seeAllPill: {
-      minHeight: theme.sizes.iconBox,
-      paddingHorizontal: theme.spacing.lg,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgSurface,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    seeAllText: {
-      ...theme.typography.agency,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textLink,
-    },
-    cardsStack: {
-      gap: theme.spacing.md,
-    },
-    whiteCard: {
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-    },
-    guideCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-    },
-    guideIconCircle: {
-      width: theme.sizes.avatarLg - theme.spacing.xs,
-      height: theme.sizes.avatarLg - theme.spacing.xs,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.brand100,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    guideCardBody: {
-      flex: 1,
-      gap: theme.spacing.xs,
-    },
-    cardTitle: {
-      ...theme.typography.cardTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-    },
-    cardSummary: {
-      ...theme.typography.caption,
-      color: theme.colors.textMuted,
-    },
-    metaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      paddingTop: theme.spacing.xxs,
-    },
-    metaText: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-      flex: 1,
     },
     sectionBlock: {
       gap: theme.spacing.md,

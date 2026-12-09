@@ -28,7 +28,7 @@ export function useBootstrap() {
         await queryClient.invalidateQueries({
           predicate: (query) =>
             query.queryKey[0] === PUBLIC_CACHE_SCOPE &&
-            ['catalog', 'guide', 'related-guides'].includes(String(query.queryKey[1])),
+            ['catalog', 'guide', 'related-guides', 'contacts'].includes(String(query.queryKey[1])),
         });
       }
       queryClient.setQueryData(key, data);
