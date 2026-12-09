@@ -17,6 +17,7 @@ export interface ButtonProps {
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'link' | 'danger';
   size?: 'md' | 'sm';
+  fullWidth?: boolean;
   pill?: boolean;
   iconName?: IconName;
   disabled?: boolean;
@@ -31,6 +32,7 @@ export const Button = React.memo(function Button({
   onPress,
   variant = 'primary',
   size = 'md',
+  fullWidth,
   pill = false,
   iconName,
   disabled = false,
@@ -65,6 +67,8 @@ export const Button = React.memo(function Button({
   };
 
   const isLink = variant === 'link';
+  const isSmall = size === 'sm';
+  const isFullWidth = fullWidth ?? (!isLink && !isSmall);
   const containerVariant =
     variant === 'secondary'
       ? styles.secondaryButton
@@ -93,7 +97,12 @@ export const Button = React.memo(function Button({
           : theme.colors.textPrimary;
 
   return (
-    <Animated.View style={[isLink ? styles.linkWrap : styles.fullWrap, animatedStyle]}>
+    <Animated.View
+      style={[
+        isLink ? styles.linkWrap : isFullWidth ? styles.fullWrap : styles.compactWrap,
+        animatedStyle,
+      ]}
+    >
       <Pressable
         onPress={handlePress}
         onPressIn={handlePressIn}
@@ -106,14 +115,19 @@ export const Button = React.memo(function Button({
         style={[
           styles.base,
           containerVariant,
-          size === 'sm' && styles.smallSize,
+          isFullWidth && styles.fullWidth,
+          isSmall && styles.smallSize,
           pill && styles.pillRadius,
           disabled && styles.disabled,
         ]}
       >
         <View style={styles.contentRow}>
           {iconName ? <Icon name={iconName} size={theme.sizes.iconSm} color={iconColor} /> : null}
-          <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.textBase, textVariant]}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            numberOfLines={1}
+            style={[styles.textBase, isSmall && styles.smallText, textVariant]}
+          >
             {label}
           </Text>
         </View>
@@ -127,8 +141,15 @@ function createStyles(theme: Theme) {
     fullWrap: {
       width: '100%',
     },
+    compactWrap: {
+      alignSelf: 'flex-start',
+      flexShrink: 0,
+    },
     linkWrap: {
       alignSelf: 'center',
+    },
+    fullWidth: {
+      width: '100%',
     },
     base: {
       minHeight: theme.spacing.tapMin,
@@ -140,7 +161,7 @@ function createStyles(theme: Theme) {
       paddingVertical: theme.spacing.sm,
     },
     smallSize: {
-      paddingHorizontal: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md + 2,
       paddingVertical: theme.spacing.xs,
     },
     pillRadius: {
@@ -153,17 +174,14 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.sm,
     },
     primaryButton: {
-      width: '100%',
       backgroundColor: theme.colors.actionPrimary,
     },
     secondaryButton: {
-      width: '100%',
       backgroundColor: theme.colors.bgSurface,
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderStrong,
     },
     dangerButton: {
-      width: '100%',
       backgroundColor: theme.colors.semanticDangerBg,
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.semanticDangerBorder,
@@ -174,6 +192,10 @@ function createStyles(theme: Theme) {
     },
     textBase: {
       ...theme.typography.bodyMedium,
+      fontFamily: theme.fontFamilies.headingSemiBold,
+    },
+    smallText: {
+      ...theme.typography.agency,
       fontFamily: theme.fontFamilies.headingSemiBold,
     },
     primaryText: {

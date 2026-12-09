@@ -128,6 +128,7 @@ function createStyles(theme: Theme) {
     },
     titleGroup: {
       flex: 1,
+      minWidth: 0,
       gap: theme.spacing.xxs,
     },
     largeTitleBlock: {
@@ -153,6 +154,7 @@ function createStyles(theme: Theme) {
     rightSlot: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexShrink: 0,
       gap: theme.spacing.xs,
     },
     pressed: {
