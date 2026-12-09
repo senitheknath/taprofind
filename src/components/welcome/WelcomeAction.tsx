@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { ArrowRight } from 'lucide-react-native';
 import { welcomeTokens as tokens } from '@/theme/tokens';
@@ -18,8 +18,9 @@ export function WelcomeAction({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const reduced = useWelcomeReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const [focused, setFocused] = useState(false);
+  const scaleStyle = useMemo(() => ({ transform: [{ scale }] }), [scale]);
   const animate = (value: number) => {
     Animated.timing(scale, {
       toValue: value,
@@ -28,7 +29,7 @@ export function WelcomeAction({
     }).start();
   };
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
+    <Animated.View style={scaleStyle}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -61,7 +62,7 @@ export function WelcomeAction({
 }
 
 function createStyles(theme: Theme) {
-  return StyleSheet.create({
+  const styles = StyleSheet.create({
     button: {
       minHeight: 56,
       paddingVertical: 13,
@@ -81,4 +82,5 @@ function createStyles(theme: Theme) {
     primaryLabel: { color: tokens.navy },
     secondaryLabel: { color: tokens.secondary, textDecorationLine: 'underline' },
   });
+  return styles;
 }

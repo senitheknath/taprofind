@@ -59,8 +59,10 @@ export const strings = {
     ],
     page2Counter: '2 / 2',
     page2Title: 'Welcome to Taprofind',
-    page2Subtitle: 'Browse freely or sign in with Google anytime to save guides offline across devices.',
-    page2Footer: 'Independent citizen guide. Always confirm details on official government websites.',
+    page2Subtitle:
+      'Browse freely or sign in with Google anytime to save guides offline across devices.',
+    page2Footer:
+      'Independent citizen guide. Always confirm details on official government websites.',
   },
   header: {
     welcome: 'Taprofind',
@@ -177,10 +179,12 @@ export const strings = {
     guestButton: 'Continue without signing in',
     orDivider: 'or',
     guestLabel: 'Guest',
-    guestPromptSaved: 'Sign in with Google to save guides offline and sync them across your devices.',
+    guestPromptSaved:
+      'Sign in with Google to save guides offline and sync them across your devices.',
     guestPromptFeedback: 'Sign in with Google to send feedback under your account.',
     loginError: 'Sign-in could not be completed. Please try again.',
-    setupUnavailable: 'Google sign-in is unavailable. Check the connection or restart the app and try again.',
+    setupUnavailable:
+      'Google sign-in is unavailable. Check the connection or restart the app and try again.',
     signOut: 'Sign out',
   },
   account: {
@@ -196,7 +200,8 @@ export const strings = {
     tabIssue: 'Content issue',
     linkedGuide: 'This report is linked to the guide you opened.',
     message: 'Your feedback',
-    placeholder: 'Tell us what could be improved. Do not include private identity or payment information.',
+    placeholder:
+      'Tell us what could be improved. Do not include private identity or payment information.',
     submit: 'Submit feedback',
     success: 'Thank you. Your feedback was submitted.',
     invalid: 'Please enter between 10 and 2,000 characters.',
@@ -217,7 +222,8 @@ export const strings = {
     contactsTitle: 'Contact information',
     faqTitle: 'Frequently asked questions',
     notesTitle: 'Important information',
-    infoNotice: 'Independent citizen guide — confirm final deadlines and fees with the issuing office.',
+    infoNotice:
+      'Independent citizen guide — confirm final deadlines and fees with the issuing office.',
     reportIssue: 'Report outdated info',
   },
 } as const;

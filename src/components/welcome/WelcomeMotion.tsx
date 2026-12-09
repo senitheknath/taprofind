@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -42,7 +42,7 @@ export function WelcomeReveal({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useWelcomeReducedMotion();
-  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const [progress] = useState(() => new Animated.Value(reduced ? 1 : 0));
   useEffect(() => {
     if (reduced) {
       progress.stopAnimation();
@@ -59,18 +59,22 @@ export function WelcomeReveal({
     animation.start();
     return () => animation.stop();
   }, [delay, duration, progress, reduced]);
-  const transform =
-    kind === 'text'
-      ? [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }]
-      : [
-          {
-            scale: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [kind === 'logo' ? 0.92 : 1.035, 1],
-            }),
-          },
-        ];
-  return (
-    <Animated.View style={[style, { opacity: progress, transform }]}>{children}</Animated.View>
+  const revealStyle = useMemo(
+    () => ({
+      opacity: progress,
+      transform:
+        kind === 'text'
+          ? [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }]
+          : [
+              {
+                scale: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [kind === 'logo' ? 0.92 : 1.035, 1],
+                }),
+              },
+            ],
+    }),
+    [kind, progress],
   );
+  return <Animated.View style={[style, revealStyle]}>{children}</Animated.View>;
 }

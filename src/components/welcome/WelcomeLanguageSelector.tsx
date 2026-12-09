@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStrings } from '@/content/useStrings';
 import { usePreferencesStore } from '@/store/preferences';
@@ -7,9 +7,9 @@ import { haptics } from '@/utils/haptics';
 import { useWelcomeReducedMotion } from './WelcomeMotion';
 
 const options = [
-  { code: 'si', label: 'සිංහල', family: fontFamilies.sinhalaMedium },
-  { code: 'ta', label: 'தமிழ்', family: fontFamilies.tamilMedium },
-  { code: 'en', label: 'EN', family: fontFamilies.bodyMedium },
+  { code: 'si', label: 'සිංහල', styleKey: 'labelSi' },
+  { code: 'ta', label: 'தமிழ்', styleKey: 'labelTa' },
+  { code: 'en', label: 'EN', styleKey: 'labelEn' },
 ] as const;
 
 export function WelcomeLanguageSelector() {
@@ -19,7 +19,7 @@ export function WelcomeLanguageSelector() {
   const reduced = useWelcomeReducedMotion();
   const [focused, setFocused] = useState<string | null>(null);
   const index = options.findIndex((option) => option.code === language);
-  const position = useRef(new Animated.Value(index * tokens.segmentWidth)).current;
+  const [position] = useState(() => new Animated.Value(index * tokens.segmentWidth));
   useEffect(() => {
     const animation = Animated.timing(position, {
       toValue: index * tokens.segmentWidth,
@@ -54,7 +54,18 @@ export function WelcomeLanguageSelector() {
           }}
           style={[styles.option, focused === option.code && styles.focused]}
         >
-          <Text style={[styles.label, { fontFamily: option.family }]}>{option.label}</Text>
+          <Text
+            style={[
+              styles.label,
+              option.styleKey === 'labelSi'
+                ? styles.labelSi
+                : option.styleKey === 'labelTa'
+                  ? styles.labelTa
+                  : styles.labelEn,
+            ]}
+          >
+            {option.label}
+          </Text>
         </Pressable>
       ))}
     </View>
@@ -90,4 +101,7 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: tokens.focus },
   label: { fontSize: 13, lineHeight: 24, color: tokens.white },
+  labelSi: { fontFamily: fontFamilies.sinhalaMedium },
+  labelTa: { fontFamily: fontFamilies.tamilMedium },
+  labelEn: { fontFamily: fontFamilies.bodyMedium },
 });

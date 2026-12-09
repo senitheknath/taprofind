@@ -422,6 +422,7 @@ export const welcomeTokens = {
   border: 'rgba(215, 229, 250, 0.40)',
   selected: 'rgba(255, 255, 255, 0.14)',
   focus: '#FFFFFF',
+  transparent: 'transparent',
   maxContentWidth: 460,
   segmentWidth: 92,
 } as const;
