@@ -7,6 +7,8 @@ const PREFIX = 'taprofind:content:v1:';
 const inflight = new Map<string, Promise<Resource<unknown>>>();
 const diskWrites = new Set<Promise<void>>();
 let epoch = 0;
+export const PUBLIC_CACHE_SCOPE = 'public';
+export const GUEST_SCOPE = 'guest';
 export const BOOTSTRAP_CACHE_KEY = 'publicConfig:bootstrap';
 
 export async function storeBootstrap<T>(uid: string, resource: Resource<T>) {

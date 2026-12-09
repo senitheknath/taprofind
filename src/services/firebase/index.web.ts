@@ -2,6 +2,7 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { configurationError, env } from '@/config/env';
+import { ensureWebAppCheck } from './appCheck.web';
 
 export function firebaseClients() {
   const problem = configurationError();
@@ -11,6 +12,7 @@ export function firebaseClients() {
     appId: env.webAppId, messagingSenderId: env.messagingSenderId,
   });
   if (app.options.projectId !== env.projectId || app.options.appId !== env.webAppId) throw new Error('Firebase citizen web configuration does not match.');
+  ensureWebAppCheck(app);
   // The account-scoped TTL disk cache owns browser offline content. Firebase uses memory,
   // avoiding a second persistent cache shared by different users on the same browser.
   return { app, auth: getAuth(app), db: getFirestore(app) };

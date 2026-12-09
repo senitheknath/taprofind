@@ -10,7 +10,7 @@
       "name": "Taprofind",
       "favicon": "./assets/taprof-mark-blue.png"
     },
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "lk.osmex.infolanka",

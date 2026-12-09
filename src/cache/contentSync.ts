@@ -12,7 +12,7 @@ export function contentSynchronizer(uid: string, client: QueryClient, active: ()
       const data = bootstrapSchema.parse(value);
       if (data.contentVersion === version) return;
       const publicQuery = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === uid
-        && ['bootstrap', 'catalog', 'guide'].includes(String(query.queryKey[1]));
+        && ['bootstrap', 'catalog', 'guide', 'related-guides'].includes(String(query.queryKey[1]));
       await client.cancelQueries({ predicate: publicQuery });
       await invalidatePublicContent(uid);
       if (!active()) return;

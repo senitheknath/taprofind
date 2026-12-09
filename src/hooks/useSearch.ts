@@ -14,7 +14,12 @@ export function useSearch(query: string, filters?: SearchFilters, browse = false
   const normalized = normalizeSearch(query);
   const clean = useDebouncedValue(normalized);
   const result = useCatalog(
-    { locale: filters?.language ?? language, kind: filters?.type ?? 'all', search: clean },
+    {
+      locale: filters?.language ?? language,
+      kind: filters?.type ?? 'all',
+      search: clean,
+      sortDir: filters?.sortDir ?? 'asc',
+    },
     clean === normalized && (browse || Array.from(clean).length >= 2),
   );
   return {
@@ -24,10 +29,11 @@ export function useSearch(query: string, filters?: SearchFilters, browse = false
   };
 }
 export function useRecentSearches() {
-  const { user } = useAuth();
-  const scope = user?.uid ?? GUEST_SCOPE;
+  const { user, guest } = useAuth();
+  const scope = user?.uid ?? (guest ? GUEST_SCOPE : '');
   return useQuery({
     queryKey: [scope, 'recent'],
+    enabled: !!scope,
     queryFn: async () => (await readRecentSearches(scope)).map((query) => ({ id: query, query })),
   });
 }

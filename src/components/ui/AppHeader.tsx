@@ -13,14 +13,13 @@ export interface AppHeaderProps {
   variant?: 'default' | 'large';
   hairline?: boolean;
   onBackPress?: () => void;
-  onMenuPress?: () => void;
   rightSlot?: ReactNode;
   children?: ReactNode;
 }
 
 /**
  * Clean Apple iOS + Uber top header with large left-aligned title mode or
- * compact navigation chrome with soft circular back/menu controls.
+ * compact navigation chrome with soft circular back controls.
  */
 export const AppHeader = React.memo(function AppHeader({
   title,
@@ -29,7 +28,6 @@ export const AppHeader = React.memo(function AppHeader({
   variant = 'default',
   hairline = true,
   onBackPress,
-  onMenuPress,
   rightSlot,
   children,
 }: AppHeaderProps) {
@@ -41,7 +39,7 @@ export const AppHeader = React.memo(function AppHeader({
   return (
     <SafeAreaView edges={['top']} style={[styles.safeArea, hairline && styles.safeAreaHairline]}>
       <View style={styles.container}>
-        {(onBackPress || onMenuPress || rightSlot || (!isLarge && (title || eyebrow || subtitle))) ? (
+        {(onBackPress || rightSlot || (!isLarge && (title || eyebrow || subtitle))) ? (
           <View style={styles.topRow}>
             {onBackPress ? (
               <Pressable
@@ -54,18 +52,6 @@ export const AppHeader = React.memo(function AppHeader({
                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
               >
                 <Icon name="ChevronLeft" size={theme.sizes.iconLg} color={theme.colors.textPrimary} />
-              </Pressable>
-            ) : onMenuPress ? (
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  onMenuPress();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={strings.common.menuA11y}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-              >
-                <Icon name="Menu" size={theme.sizes.iconLg} color={theme.colors.textPrimary} />
               </Pressable>
             ) : null}
 

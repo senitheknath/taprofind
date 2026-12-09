@@ -28,14 +28,17 @@ export function DataState({
   if (!loading && !error && !empty && !offline && !message) return null;
 
   const isError = !!error;
+  const errorCode = (error as { code?: string } | null)?.code;
   const resolvedMessage =
     message ??
     (loading
       ? t.common.loading
       : error
-        ? (error as { code?: string }).code === 'app/offline'
+        ? errorCode === 'app/offline'
           ? t.data.offlineWrite
-          : t.data.error
+          : errorCode === 'app/auth-required'
+            ? t.auth.guestPromptSaved
+            : t.data.error
         : offline
           ? t.data.offline
           : t.data.empty);

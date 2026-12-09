@@ -51,7 +51,10 @@ export const guideSchema = z.object({
   relatedCatalogIds: z.array(idSchema).max(20),
 }).strict().refine((value) => JSON.stringify(value).length <= 16384, 'Guide is too large');
 export const profileSchema = z.object({
-  preferredLanguage: languageSchema, createdAt: z.unknown(), updatedAt: z.unknown(),
+  preferredLanguage: languageSchema,
+  savedCount: z.number().int().nonnegative().max(100000).optional(),
+  createdAt: z.unknown(),
+  updatedAt: z.unknown(),
 }).strict();
 export const savedSchema = z.object({
   catalogId: idSchema, locale: languageSchema, sourceVersion: z.number().int().positive(),

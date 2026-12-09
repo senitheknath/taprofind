@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { AppHeader } from './AppHeader';
-import { useSidebar } from './SidebarNav';
 
 export function usePageStyles() {
   const t = useTheme();
@@ -48,7 +47,6 @@ export function Screen({
 }) {
   const s = usePageStyles();
   const router = useRouter();
-  const sidebar = useSidebar();
 
   return (
     <View style={s.screen}>
@@ -64,7 +62,6 @@ export function Screen({
               }
             : undefined
         }
-        onMenuPress={!back && sidebar ? sidebar.openSidebar : undefined}
         rightSlot={rightSlot}
       />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>

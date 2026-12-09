@@ -8,7 +8,9 @@ import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { PageFooter } from '@/components/ui/PageFooter';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
+import { isIsoDateString } from '@/domain/verification';
 import { useOpenService } from '@/hooks/useOpenService';
 import { useSaved } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
@@ -130,7 +132,10 @@ export default function SavedScreen() {
           }
           renderItem={({ item }) => {
             const iconName = resolveCategoryIcon(item.categoryId);
-            const subtitle = [item.agencyName || item.sourceDomain, item.lastVerified]
+            const verifiedBadge = isIsoDateString(item.lastVerified)
+              ? formatString(t.guide.verifiedDateLabel, { date: item.lastVerified })
+              : undefined;
+            const subtitle = [item.agencyName || item.sourceDomain, verifiedBadge]
               .filter(Boolean)
               .join(' · ');
 
@@ -149,7 +154,7 @@ export default function SavedScreen() {
                       description: item.summary,
                       sourceDomain: item.sourceDomain,
                       sourceUrl: item.sourceUrl,
-                      verifiedDate: item.lastVerified || undefined,
+                      verifiedDate: isIsoDateString(item.lastVerified) ? item.lastVerified : undefined,
                     });
                   }}
                   accessibilityRole="button"

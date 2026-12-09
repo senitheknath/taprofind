@@ -102,6 +102,7 @@ export default function FeedbackScreen() {
               }}
               placeholder={t.feedback.placeholder}
               placeholderTextColor={theme.colors.textMuted}
+              keyboardAppearance={theme.mode}
               accessibilityLabel={t.feedback.message}
               multiline
               maxLength={2000}

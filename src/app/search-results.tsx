@@ -9,8 +9,9 @@ import { PageFooter } from '@/components/ui/PageFooter';
 import { usePageStyles } from '@/components/ui/Screen';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { TabBar } from '@/components/ui/TabBar';
+import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
-import type { ServiceType } from '@/domain/types';
+import type { CatalogSortDirection, ServiceType } from '@/domain/types';
 import { parseCitizenQuery, useCitizenSearch } from '@/hooks/useCitizenSearch';
 import { useOpenService } from '@/hooks/useOpenService';
 import { useSearch } from '@/hooks/useSearch';
@@ -54,16 +55,12 @@ function SearchResultsContent({
   const [submitted, setSubmitted] = useState(initial);
   const [kind, setKind] = useState<ServiceType | 'all'>(initialKind);
   const [browse, setBrowse] = useState(initialBrowse);
-  const [sortAsc, setSortAsc] = useState(false);
+  const [sortDir, setSortDir] = useState<CatalogSortDirection>('asc');
 
   const valid = browse || parseCitizenQuery(submitted) !== null;
-  const result = useSearch(submitted, { type: kind }, browse);
+  const result = useSearch(submitted, { type: kind, sortDir }, browse);
 
-  const displayedItems = useMemo(() => {
-    if (!valid) return [];
-    if (!sortAsc) return result.items;
-    return [...result.items].sort((a, b) => a.title.localeCompare(b.title));
-  }, [valid, sortAsc, result.items]);
+  const displayedItems = valid ? result.items : [];
 
   const submit = () => {
     setSubmitted(submitQuery(input) ?? '');
@@ -80,8 +77,9 @@ function SearchResultsContent({
     [t],
   );
 
+  const countText = `${displayedItems.length}${result.hasNextPage ? '+' : ''}`;
   const summaryText = valid
-    ? `${displayedItems.length}${result.hasNextPage ? '+' : ''} ${t.data.loaded}${submitted ? ` · ${submitted}` : ''}`
+    ? `${formatString(t.data.loadedCount, { count: countText })}${submitted ? ` · ${submitted}` : ''}`
     : t.data.minQuery;
 
   return (
@@ -120,9 +118,9 @@ function SearchResultsContent({
               filters={filterOptions}
               selectedKey={kind}
               onSelect={setKind}
-              sortLabel={sortAsc ? t.ui.sortTitleAsc : t.ui.sortDefault}
-              sortActive={sortAsc}
-              onToggleSort={() => setSortAsc((prev) => !prev)}
+              sortLabel={sortDir === 'desc' ? t.ui.sortTitleDesc : t.ui.sortTitleAsc}
+              sortActive={sortDir === 'desc'}
+              onToggleSort={() => setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
               summaryText={summaryText}
             />
             <DataState

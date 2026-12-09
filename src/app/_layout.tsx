@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Appearance, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Lexend_400Regular } from '@expo-google-fonts/lexend/400Regular';
 import { Lexend_500Medium } from '@expo-google-fonts/lexend/500Medium';
@@ -13,20 +13,40 @@ import { NotoSansTamil_600SemiBold } from '@expo-google-fonts/noto-sans-tamil/60
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { queryClient } from '@/cache/queryClient';
 import { DataState } from '@/components/ui/DataState';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { SidebarProvider } from '@/components/ui/SidebarNav';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useContentSync } from '@/hooks/useContentSync';
 import { useProfileSync } from '@/hooks/useProfileSync';
 import { AuthProvider, useAuth } from '@/services/auth/AuthProvider';
+import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
+
+const FONT_LOAD_TIMEOUT_MS = 5000;
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const theme = useTheme();
   const rootStyle = useMemo(() => createRootStyle(theme), [theme]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.style.colorScheme = theme.mode;
+      }
+      return;
+    }
+    try {
+      Appearance.setColorScheme?.(theme.mode);
+    } catch {
+      // Ignore platforms that disallow runtime scheme overrides.
+    }
+  }, [theme.mode]);
 
   return (
     <GestureHandlerRootView style={rootStyle.root}>
@@ -34,9 +54,7 @@ export default function RootLayout() {
         <AuthProvider>
           <SafeAreaProvider>
             <ErrorBoundary>
-              <SidebarProvider>
-                <RootNavigator />
-              </SidebarProvider>
+              <RootNavigator />
             </ErrorBoundary>
           </SafeAreaProvider>
         </AuthProvider>
@@ -47,12 +65,16 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user, guest, loading } = useAuth();
+  const hasHydrated = usePreferencesStore((state) => state.hasHydrated);
+  const setFontsAvailable = usePreferencesStore((state) => state.setFontsAvailable);
   useProfileSync();
   const sync = useContentSync();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const splashHidden = useRef(false);
+  const [fontTimedOut, setFontTimedOut] = useState(false);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Lexend_400Regular,
     Lexend_500Medium,
     Lexend_600SemiBold,
@@ -64,8 +86,39 @@ function RootNavigator() {
     NotoSansTamil_600SemiBold,
   });
 
-  if (!fontsLoaded || loading) {
-    return <View style={styles.loadingFallback} />;
+  useEffect(() => {
+    if (fontsLoaded || fontError) return;
+    const timer = setTimeout(() => {
+      setFontTimedOut(true);
+    }, FONT_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded, fontError]);
+
+  const fontsSettled = fontsLoaded || !!fontError || fontTimedOut;
+
+  useEffect(() => {
+    if (fontsLoaded && !fontError) {
+      setFontsAvailable(true);
+    } else if (fontError || fontTimedOut) {
+      setFontsAvailable(false);
+    }
+  }, [fontsLoaded, fontError, fontTimedOut, setFontsAvailable]);
+
+  const appReady = fontsSettled && hasHydrated && !loading;
+
+  useEffect(() => {
+    if (!appReady || splashHidden.current) return;
+    splashHidden.current = true;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, [appReady]);
+
+  if (!appReady) {
+    return (
+      <View style={styles.loadingFallback}>
+        <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+        <LoadingState />
+      </View>
+    );
   }
 
   return (
@@ -106,6 +159,8 @@ function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
     loadingFallback: {
       flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: theme.colors.bgCanvas,
     },
     syncErrorBanner: {

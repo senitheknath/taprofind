@@ -8,6 +8,8 @@ export const env = Object.freeze({
   webAuthDomain: (process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? '').trim(),
   webAppId: (process.env.EXPO_PUBLIC_FIREBASE_WEB_APP_ID ?? '').trim(),
   messagingSenderId: (process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '').trim(),
+  appCheckWebSiteKey: (process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_WEB_SITE_KEY ?? '').trim(),
+  appCheckDebug: __DEV__ && process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_DEBUG === 'true',
 });
 export function configurationError(): string | null {
   if (Platform.OS === 'web') return env.projectId && env.webApiKey && env.webAuthDomain && env.webAppId

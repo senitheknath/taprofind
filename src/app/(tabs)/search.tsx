@@ -18,10 +18,10 @@ import { haptics } from '@/utils/haptics';
 import { MAX_QUERY_LENGTH } from '@/utils/sanitizeQuery';
 
 /**
- * Taprofind Search Screen matching reference design:
- * - White rounded search input with blue magnifying glass + right blue "Cancel" button
- * - Hairline-divided Recent searches with Clock icons and right blue "Clear" action
- * - Suggested topic white pill chips with Taprofind blue trending-arrow icons
+ * Taprofind Search Screen:
+ * - Rounded search input with leading magnifying glass, submit control & localized Cancel button
+ * - Hairline-divided Recent searches with Clock icons and localized Clear action
+ * - Suggested topic white pill chips with trending icons
  */
 export default function SearchScreen() {
   const theme = useTheme();
@@ -32,6 +32,7 @@ export default function SearchScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [queryText, setQueryText] = useState('');
+  const [tooShort, setTooShort] = useState(false);
 
   const { data: recentSearches = [] } = useRecentSearches();
   const suggestions = usePopularSearches();
@@ -40,11 +41,17 @@ export default function SearchScreen() {
   const { openResults } = useCitizenSearch();
 
   const handleSubmit = useCallback(() => {
-    openResults(queryText);
+    const submitted = openResults(queryText);
+    if (!submitted && queryText.trim().length > 0) {
+      setTooShort(true);
+      return;
+    }
+    setTooShort(false);
   }, [openResults, queryText]);
 
   const handleCancel = useCallback(() => {
     haptics.selection();
+    setTooShort(false);
     if (queryText) {
       setQueryText('');
       return;
@@ -62,6 +69,7 @@ export default function SearchScreen() {
   const handleSelectRecent = useCallback(
     (item: RecentSearch) => {
       haptics.selection();
+      setTooShort(false);
       openResults(item.query);
     },
     [openResults],
@@ -77,10 +85,14 @@ export default function SearchScreen() {
             <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.actionPrimary} />
             <TextInput
               value={queryText}
-              onChangeText={setQueryText}
+              onChangeText={(value) => {
+                setQueryText(value);
+                if (tooShort) setTooShort(false);
+              }}
               onSubmitEditing={handleSubmit}
               placeholder={strings.header.searchPlaceholder}
               placeholderTextColor={theme.colors.textMuted}
+              keyboardAppearance={theme.mode}
               returnKeyType="search"
               autoCorrect={false}
               autoCapitalize="none"
@@ -88,15 +100,28 @@ export default function SearchScreen() {
               accessibilityLabel={strings.tabs.search}
               style={styles.searchInput}
             />
+            {queryText.trim().length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  handleSubmit();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={strings.header.submitSearchA11y}
+                style={({ pressed }) => [styles.submitBtn, pressed && styles.pressed]}
+              >
+                <Icon name="ArrowUpRight" size={theme.sizes.iconSm} color={theme.colors.textOnPrimary} />
+              </Pressable>
+            ) : null}
           </View>
           <Pressable
             onPress={handleCancel}
             accessibilityRole="button"
-            accessibilityLabel={strings.common.closeA11y}
+            accessibilityLabel={strings.common.cancel}
             style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
           >
             <Text maxFontSizeMultiplier={1.25} style={styles.cancelText}>
-              {strings.common.closeA11y}
+              {strings.common.cancel}
             </Text>
           </Pressable>
         </View>
@@ -107,6 +132,8 @@ export default function SearchScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {tooShort ? <DataState message={strings.data.minQuery} /> : null}
+
           {/* Recent Searches */}
           {recentSearches.length > 0 ? (
             <View style={styles.section}>
@@ -117,11 +144,11 @@ export default function SearchScreen() {
                 <Pressable
                   onPress={handleClearRecent}
                   accessibilityRole="button"
-                  accessibilityLabel={strings.data.remove}
+                  accessibilityLabel={strings.search.clearRecent}
                   style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
                 >
                   <Text maxFontSizeMultiplier={1.2} style={styles.clearText}>
-                    {strings.data.remove}
+                    {strings.search.clearRecent}
                   </Text>
                 </Pressable>
               </View>
@@ -214,7 +241,8 @@ function createStyles(theme: Theme) {
       borderRadius: theme.radius.lg,
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderSubtle,
-      paddingHorizontal: theme.spacing.lg,
+      paddingLeft: theme.spacing.lg,
+      paddingRight: theme.spacing.xs,
       minHeight: theme.spacing.tapMin + theme.spacing.xs,
       gap: theme.spacing.sm,
     },
@@ -223,6 +251,14 @@ function createStyles(theme: Theme) {
       minHeight: theme.spacing.tapMin,
       ...theme.typography.body,
       color: theme.colors.textPrimary,
+    },
+    submitBtn: {
+      width: theme.sizes.iconBox,
+      height: theme.sizes.iconBox,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.actionPrimary,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     cancelBtn: {
       minHeight: theme.spacing.tapMin,

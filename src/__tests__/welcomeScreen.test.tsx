@@ -47,7 +47,7 @@ afterEach(() => jest.restoreAllMocks());
 
 it('flows from Language Selection to Intro Steps without the removed multilingual name line', async () => {
   const languageScreen = await render(<LanguageSelectScreen />);
-  expect(languageScreen.getByRole('image', { name: 'TaproFind multilingual logo' })).toBeTruthy();
+  expect(languageScreen.getByRole('image', { name: 'Taprofind multilingual logo' })).toBeTruthy();
   expect(languageScreen.queryByText(/ටැප්‍රොෆයින්ඩ්|டாப்ரோஃபைண்ட்/)).toBeNull();
   await fireEvent.press(languageScreen.getByRole('radio', { name: 'සිංහල (Sinhala)' }));
   expect(usePreferencesStore.getState().selectedLanguage).toBe('si');
@@ -57,7 +57,7 @@ it('flows from Language Selection to Intro Steps without the removed multilingua
 
 it('flows from the three-card Intro Steps screen to the unified Welcome / Login screen', async () => {
   const introScreen = await render(<IntroStepOneScreen />);
-  expect(introScreen.getByRole('header', { name: 'Get started with TaproFind' })).toBeTruthy();
+  expect(introScreen.getByRole('header', { name: 'Get started with Taprofind' })).toBeTruthy();
   expect(introScreen.getByText('Search')).toBeTruthy();
   expect(introScreen.getByText('Prepare')).toBeTruthy();
   expect(introScreen.getByText('Complete')).toBeTruthy();
@@ -68,8 +68,8 @@ it('flows from the three-card Intro Steps screen to the unified Welcome / Login 
 it('renders Get started and Login with Google without Continue as guest on the welcome screen', async () => {
   const screen = await render(<WelcomeScreen />);
 
-  expect(screen.getByRole('image', { name: 'TaproFind multilingual logo' })).toBeTruthy();
-  expect(screen.getByRole('header', { name: 'TaproFind' })).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Taprofind multilingual logo' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Taprofind' })).toBeTruthy();
   expect(screen.getByText('Find information. Access services.\nAll in one place.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Get started' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Login with Google' })).toBeTruthy();

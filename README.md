@@ -31,6 +31,8 @@ Local `.env` and `native-config/` files are configured in this workspace and ign
 | `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase browser authentication domain |
 | `EXPO_PUBLIC_FIREBASE_WEB_APP_ID` | Citizen Web app ID, separate from the admin app |
 | `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Public Firebase sender/project number; no messaging SDK installed |
+| `EXPO_PUBLIC_FIREBASE_APP_CHECK_WEB_SITE_KEY` | Optional reCAPTCHA v3 public site key for Web App Check (leave blank until Console registration) |
+| `EXPO_PUBLIC_FIREBASE_APP_CHECK_DEBUG` | Set to `true` in local dev only to request an ephemeral App Check debug token (never commit tokens) |
 | `FIREBASE_ANDROID_CONFIG_PATH` | Local `google-services.json` path |
 | `FIREBASE_IOS_CONFIG_PATH` | Local `GoogleService-Info.plist` path |
 
@@ -38,13 +40,18 @@ These are client identifiers, not Admin credentials. Never include service-accou
 
 ## Architecture and checks
 
-Screens → hooks → repositories → platform-specific Firebase. Native uses the registered default app; web initializes the citizen Web app. Screens do not import Firestore. Auth clears account-scoped React Query and disk/recent-search caches during logout/account switching. Native persistence is cleared; browser SDK memory is terminated and recreated, while offline content uses the account-scoped disk cache. `src/domain/public.ts` defines strict wire contracts. `src/cache/` handles TTLs and request sharing; `src/diagnostics/` contains dev-only operation estimates. Translations, UI labels, theme/layout and application enums remain local.
+Screens → hooks → repositories → platform-specific Firebase. Native uses the registered default app; web initializes the citizen Web app (with opt-in reCAPTCHA v3 App Check when configured). Screens do not import Firestore.
+
+Published public content (`publicConfig/bootstrap`, `publicCatalog`, `publicGuideDetails`, `publicMedia`) is accessible to both **Guest** and **Google-authenticated** users and cached under the dedicated shared `public` AsyncStorage namespace. Private account data (`citizenProfiles`, `saved`, `feedback`) remains strictly Google-authenticated and owner-scoped per UID. Guest mode persists locally across restarts, while logout and account switching cancel queries, purge account-scoped caches/recent searches, clear native Firestore persistence, and terminate/recreate the browser Firestore instance so private data never leaks across sessions.
+
+`src/domain/public.ts` defines strict Zod wire contracts, `src/domain/verification.ts` gates official verification badges on `confidence === 'official_confirmed'`, and `src/utils/safeMediaUrl.ts` enforces allowlisted HTTPS media hosts. `src/cache/` handles TTLs, request deduplication, and epoch invalidation; `src/diagnostics/` contains dev-only operation estimates. Translations (EN/SI/TA), UI labels, theme/layout, and application enums remain local.
 
 ```powershell
 npm run typecheck
 npm run lint
 npm test -- --runInBand
-npx expo export --platform android --output-dir .expo/verification-export
+npx expo export --platform web --output-dir .expo/verification-web
+npx expo export --platform android --output-dir .expo/verification-android
 ```
 
-See [the implementation report](FIREBASE_IMPLEMENTATION.md) for schema, quotas and verification, and [database operations](../data-base/MOBILE_CONTENT.md) for publishing. The live catalog contains the published English identity guide. The dashboard Publish action updates the citizen projection; one foreground bootstrap listener invalidates public caches so online clients refresh automatically. Saving a draft keeps it private. Install APK 1.0.1 or later for automatic updates.
+See [the implementation report](FIREBASE_IMPLEMENTATION.md) for schema, quotas, App Check rollout, and verification, [BUG_FIX_REPORT.md](BUG_FIX_REPORT.md) for the production hardening report, and [database operations](../data-base/MOBILE_CONTENT.md) for publishing. The dashboard Publish action updates the citizen projection; one authenticated foreground bootstrap listener invalidates public caches automatically, while guests refresh via bounded TTLs and pull-to-refresh version checks. Saving a draft keeps it private. Install APK 1.0.1 or later for automatic updates.

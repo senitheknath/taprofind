@@ -1,28 +1,48 @@
+import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { invalidateDisk } from '@/cache/persistentCache';
-import type { Cursor } from '@/domain/public';
+import { invalidateDisk, PUBLIC_CACHE_SCOPE } from '@/cache/persistentCache';
+import type { CatalogEntry, Cursor } from '@/domain/public';
 import { getCatalogPage, type CatalogFilter } from '@/repositories/catalogRepository';
 import { useAuth } from '@/services/auth/AuthProvider';
-import { GUEST_SCOPE } from './useBootstrap';
 
 export function useCatalog(filter: CatalogFilter, enabled = true) {
-  const { user, setupError } = useAuth();
-  const scope = user?.uid ?? GUEST_SCOPE;
-  const queryEnabled = !!user && enabled && !setupError;
+  const { user, guest, setupError } = useAuth();
+  const queryEnabled = (!!user || guest) && enabled && !setupError;
+  const normalizedFilter: CatalogFilter = {
+    ...filter,
+    sortDir: filter.sortDir === 'desc' ? 'desc' : 'asc',
+  };
   const result = useInfiniteQuery({
-    queryKey: [scope, 'catalog', filter],
+    queryKey: [PUBLIC_CACHE_SCOPE, 'catalog', normalizedFilter],
     enabled: queryEnabled,
     initialPageParam: null as Cursor | null,
-    queryFn: ({ pageParam }) => getCatalogPage(scope, filter, pageParam),
+    queryFn: ({ pageParam }) => getCatalogPage(PUBLIC_CACHE_SCOPE, normalizedFilter, pageParam),
     getNextPageParam: (page) => page.data.nextCursor ?? undefined,
   });
+
+  const items = useMemo(() => {
+    const pages = result.data?.pages ?? [];
+    const seen = new Set<string>();
+    const deduped: CatalogEntry[] = [];
+    for (const page of pages) {
+      for (const entry of page.data.items) {
+        if (!seen.has(entry.catalogId)) {
+          seen.add(entry.catalogId);
+          deduped.push(entry);
+        }
+      }
+    }
+    return deduped;
+  }, [result.data?.pages]);
+
   return {
     ...result,
     isPending: queryEnabled && result.isPending,
-    items: result.data?.pages.flatMap((page) => page.data.items) ?? [],
+    items,
     offline: result.data?.pages.some((page) => page.offline) ?? false,
     refresh: async () => {
-      await invalidateDisk(scope, 'publicCatalog:');
+      if (!queryEnabled) return undefined;
+      await invalidateDisk(PUBLIC_CACHE_SCOPE, 'publicCatalog:');
       return result.refetch();
     },
   };

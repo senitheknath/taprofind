@@ -9,12 +9,16 @@ export interface PreferencesState {
   themeMode: ThemeMode;
   textScaleIndex: number;
   hasCompletedOnboarding: boolean;
+  isGuestMode: boolean;
   hasHydrated: boolean;
+  fontsAvailable: boolean;
   setSelectedLanguage: (language: LanguageCode) => void;
   setThemeMode: (mode: ThemeMode) => void;
   setTextScaleIndex: (index: number) => void;
   completeOnboarding: () => void;
+  setGuestMode: (enabled: boolean) => void;
   setHasHydrated: (hydrated: boolean) => void;
+  setFontsAvailable: (available: boolean) => void;
 }
 
 /**
@@ -28,12 +32,16 @@ export const usePreferencesStore = create<PreferencesState>()(
       themeMode: 'light',
       textScaleIndex: 0,
       hasCompletedOnboarding: false,
+      isGuestMode: false,
       hasHydrated: false,
+      fontsAvailable: true,
       setSelectedLanguage: (selectedLanguage) => set({ selectedLanguage }),
       setThemeMode: (themeMode) => set({ themeMode }),
       setTextScaleIndex: (index) => set({ textScaleIndex: Math.max(0, Math.min(4, Math.round(index))) }),
       completeOnboarding: () => set({ hasCompletedOnboarding: true }),
+      setGuestMode: (isGuestMode) => set({ isGuestMode }),
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
+      setFontsAvailable: (fontsAvailable) => set({ fontsAvailable }),
     }),
     {
       name: 'slic-ui-preferences-v1',
@@ -43,6 +51,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         themeMode: state.themeMode,
         textScaleIndex: state.textScaleIndex,
         hasCompletedOnboarding: state.hasCompletedOnboarding,
+        isGuestMode: state.isGuestMode,
       }),
       onRehydrateStorage: (initial) => (state) => {
         (state ?? initial).setHasHydrated(true);

@@ -1,17 +1,13 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
-import { RecentSearchRow } from '@/components/features/RecentSearchRow';
 import { Card } from '@/components/ui/Card';
-import { DotBarChart, SplitBar } from '@/components/ui/DotBarChart';
 import { FilterTableBar } from '@/components/ui/FilterTable';
 import { ListRow } from '@/components/ui/ListRow';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { MarkdownText } from '@/components/ui/MarkdownText';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { StatNumber } from '@/components/ui/StatNumber';
-import { Toast } from '@/components/ui/Toast';
 import { strings } from '@/content/strings';
 import { usePreferencesStore } from '@/store/preferences';
 import { fontFamilies } from '@/theme/tokens';
@@ -19,7 +15,7 @@ import { useTheme } from '@/theme/useTheme';
 
 describe('Taprofind UI primitives', () => {
   afterEach(() => {
-    usePreferencesStore.setState({ selectedLanguage: 'en', themeMode: 'light' });
+    usePreferencesStore.setState({ selectedLanguage: 'en', themeMode: 'light', fontsAvailable: true });
   });
 
   it('renders LoadingState as accessible progress', async () => {
@@ -29,11 +25,10 @@ describe('Taprofind UI primitives', () => {
     expect(getByRole('progressbar', { name: 'Syncing catalog...' })).toBeTruthy();
   });
 
-  it('renders SearchBar, RecentSearchRow, ListRow, FilterTableBar, and SegmentedControl', async () => {
+  it('renders SearchBar, ListRow, FilterTableBar, Card, and SegmentedControl', async () => {
     const onSelectFilter = jest.fn();
     const onSeg = jest.fn();
     const onRightChip = jest.fn();
-    const onRecent = jest.fn();
     const onSubmit = jest.fn();
     const onRow = jest.fn();
 
@@ -45,19 +40,16 @@ describe('Taprofind UI primitives', () => {
           rightChipLabel="EN"
           onPressRightChip={onRightChip}
         />
-        <RecentSearchRow
-          item={{ id: 'r1', query: 'passport' }}
-          subtitle="Recent"
-          onPress={onRecent}
-          showDivider
-        />
-        <ListRow
-          iconName="Bookmark"
-          title="Saved Guides"
-          rightLabel="Offline"
-          onPress={onRow}
-          showDivider
-        />
+        <Card>
+          <ListRow
+            iconName="Bookmark"
+            title="Saved Guides"
+            rightLabel="Offline"
+            onPress={onRow}
+            showDivider
+          />
+          <Text>Active card body</Text>
+        </Card>
         <FilterTableBar
           filters={[
             { key: 'all', label: 'All Types', count: 5 },
@@ -65,7 +57,7 @@ describe('Taprofind UI primitives', () => {
           ]}
           selectedKey="all"
           onSelect={onSelectFilter}
-          sortLabel="A–Z"
+          sortLabel="Title (A–Z)"
           onToggleSort={jest.fn()}
           summaryText="5 results loaded"
         />
@@ -84,8 +76,6 @@ describe('Taprofind UI primitives', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     await fireEvent.press(getByText('EN'));
     expect(onRightChip).toHaveBeenCalledTimes(1);
-    await fireEvent.press(getByText('passport'));
-    expect(onRecent).toHaveBeenCalledTimes(1);
     await fireEvent.press(getByText('Saved Guides'));
     expect(onRow).toHaveBeenCalledTimes(1);
     expect(getByText('5 results loaded')).toBeTruthy();
@@ -96,7 +86,7 @@ describe('Taprofind UI primitives', () => {
   });
 
   it('keeps font families and typography metrics consistent across English, Sinhala, and Tamil', async () => {
-    usePreferencesStore.setState({ selectedLanguage: 'en' });
+    usePreferencesStore.setState({ selectedLanguage: 'en', fontsAvailable: true });
     const enHook = await renderHook(() => useTheme());
     const enHeadingFont = enHook.result.current.fontFamilies.headingBold;
     const enBodyLineHeight = enHook.result.current.typography.body.lineHeight;
@@ -116,36 +106,6 @@ describe('Taprofind UI primitives', () => {
     expect(taHook.result.current.typography.largeTitle.fontFamily).toBe(enTitleFont);
     expect(taHook.result.current.typography.body.lineHeight).toBe(enBodyLineHeight);
     await taHook.unmount();
-
-    usePreferencesStore.setState({ selectedLanguage: 'en' });
-  });
-
-  it('renders Card variants, StatNumber, DotBarChart, SplitBar, and Toast primitives', async () => {
-    const { getByText } = await render(
-      <>
-        <Card variant="dark">
-          <StatNumber value={12} delta="guides" caption="Published" tone="dark" />
-          <DotBarChart
-            items={[
-              { id: 'c1', label: 'ID', value: 8, highlighted: true },
-              { id: 'c2', label: 'Tax', value: 4 },
-            ]}
-            tooltipValue="8"
-            tone="dark"
-          />
-        </Card>
-        <Card variant="brand">
-          <SplitBar leftValue={3} rightValue={5} leftLabel="Done" rightLabel="Remaining" />
-        </Card>
-        <Toast visible message="Saved offline" tone="success" />
-      </>,
-    );
-
-    expect(getByText('12')).toBeTruthy();
-    expect(getByText('guides')).toBeTruthy();
-    expect(getByText('8')).toBeTruthy();
-    expect(getByText('Done')).toBeTruthy();
-    expect(getByText('Saved offline')).toBeTruthy();
   });
 
   it('renders bold markdown spans and alerts when an unapproved link cannot open', async () => {

@@ -14,7 +14,7 @@
 
 The citizen and admin websites have separate Hosting sites. Both citizen platforms use the same Firestore/Auth project and owner-scoped saved data. The published English identity guide is now available in the citizen catalog. Draft guides and draft translations remain private.
 
-The previous 1.0.0 preview APK build completed successfully. Its local copy is `artifacts/taprofind-preview.apk` (Git ignored); it does not contain the new automatic refresh listener. The replacement 1.0.1 build is listed below. The live website's index was verified against the final local web export. Expo Doctor passes all 20 checks; typecheck, lint and 43 frontend tests pass. The APK is built and ready for installation; device-based login/acceptance testing remains to be performed.
+The previous 1.0.0 preview APK build completed successfully. Its local copy is `artifacts/taprofind-preview.apk` (Git ignored); it does not contain the automatic refresh listener or the guest-mode public-access updates. Before deploying this release to production, deploy the updated Firestore rules and composite indexes from `../data-base` (`firestore.rules` and `firestore.indexes.json`) so unauthenticated guests can read published projections, `savedCount` profile updates pass validation, and server-side Z–A / category+kind catalog queries have active indexes. Typecheck, lint (0 warnings), 81 frontend tests across 20 suites, and 33 database tests (10 publication, 8 publisher, 15 Firestore Emulator rules tests) pass. Physical Android/iOS device acceptance testing remains to be performed after rebuilding the native binary.
 
 ## Publication refresh fix (1.0.1)
 
@@ -37,7 +37,7 @@ npx expo start --web
 npx expo export --platform web
 ```
 
-The production output is `dist/`, with Expo's web output set to `single`. Keep the sibling `data-base` checkout available for tests: the contract checks execute its actual publication builder. Check Google login/logout, account isolation, language, empty/error states, a real guide, saving and feedback. A static export alone does not prove login or database permissions work.
+The production output is `dist/`, with Expo's web output set to `single`. Keep the sibling `data-base` checkout available for tests: the contract checks execute its actual publication builder. Check guest browsing/refresh, Google login/logout, account isolation, language (EN/SI/TA), dark mode, empty/error states, a real guide, saving/removing bookmarks, and feedback. A static export alone does not prove login or database permissions work.
 
 ## 3. Deploy the citizen site
 

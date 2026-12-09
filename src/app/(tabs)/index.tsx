@@ -13,14 +13,16 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { HomeSkylineHeader } from '@/components/features/HomeSkylineHeader';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { formatString } from '@/content/format';
+import type { AppStrings } from '@/content/strings';
 import { useStrings } from '@/content/useStrings';
 import type { EmergencyNumber, LanguageCode } from '@/domain/types';
+import { getVerifiedDate } from '@/domain/verification';
 import { useBootstrap } from '@/hooks/useBootstrap';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useCategories } from '@/hooks/useCategories';
@@ -38,31 +40,20 @@ import { getUserInitials, resolveCategoryIcon } from '@/utils/categoryVisuals';
 import { haptics } from '@/utils/haptics';
 import { MAX_QUERY_LENGTH } from '@/utils/sanitizeQuery';
 
-function getGreetingPrefix(language: LanguageCode): string {
+function getGreetingPrefix(strings: AppStrings): string {
   const hour = new Date().getHours();
-  if (language === 'si') {
-    if (hour < 12) return 'සුභ උදෑසනක්';
-    if (hour < 18) return 'සුභ දහවලක්';
-    return 'සුභ සන්ධ්‍යාවක්';
-  }
-  if (language === 'ta') {
-    if (hour < 12) return 'காலை வணக்கம்';
-    if (hour < 18) return 'மதிய வணக்கம்';
-    return 'மாலை வணக்கம்';
-  }
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 12) return strings.home.greetingMorning;
+  if (hour < 18) return strings.home.greetingAfternoon;
+  return strings.home.greetingEvening;
 }
 
 /**
- * Taprofind Home Screen matching reference designs:
- * - Top citizen greeting bar (initials circle, greeting + name, white round language button)
- * - Bold 2-line "What service do you need?" heading
- * - White rounded search box with trailing filter/search button
- * - Horizontal category pill strip (All + categories, solid #00629B active pill)
- * - Popular guides section with white "See all" pill & clean white guide cards
- * - Horizontal "Recently viewed" / citizen topics row & emergency helplines
+ * Taprofind Home Screen:
+ * - Full-bleed Sri Lankan skyline header + citizen greeting bar
+ * - Bold 2-line hero heading + rounded search box with search/filter entry
+ * - Horizontal category pill strip
+ * - Popular guides section with validated verification metadata
+ * - Horizontal recent searches / citizen topics strip & emergency helplines
  */
 export default function HomeScreen() {
   const theme = useTheme();
@@ -114,7 +105,7 @@ export default function HomeScreen() {
   const displayName = user
     ? (user.displayName ?? user.email ?? strings.account.title)
     : strings.auth.guestLabel;
-  const greeting = getGreetingPrefix(selectedLanguage);
+  const greeting = getGreetingPrefix(strings);
 
   const languageOptions: SegmentOption<LanguageCode>[] = useMemo(
     () => [
@@ -126,8 +117,14 @@ export default function HomeScreen() {
   );
 
   const handleSubmitSearch = useCallback(() => {
-    if (openResults(query)) setQuery('');
-  }, [query, openResults]);
+    if (openResults(query)) {
+      setQuery('');
+      return;
+    }
+    if (!query.trim()) {
+      router.navigate('/(tabs)/search');
+    }
+  }, [query, openResults, router]);
 
   const handleRefresh = useCallback(() => {
     void Promise.all([
@@ -157,6 +154,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={(bootstrap.isFetching && !bootstrap.isPending) || catalog.isRefetching}
             onRefresh={handleRefresh}
+            tintColor={theme.colors.actionPrimary}
+            colors={[theme.colors.actionPrimary]}
           />
         }
       >
@@ -180,18 +179,30 @@ export default function HomeScreen() {
         <View style={styles.bodyContent}>
           {/* Hero Question Title */}
           <Text accessibilityRole="header" style={styles.heroHeading}>
-            {strings.header.searchPlaceholder}
+            {strings.home.heroQuestion}
           </Text>
 
-          {/* White Search Box with Trailing Filter Action */}
+          {/* White Search Box with Trailing Search/Filter Entry */}
           <View style={styles.searchCard}>
-            <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.textMuted} />
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                if (!openResults(query)) router.navigate('/(tabs)/search');
+                else setQuery('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={strings.header.openSearchA11y}
+              style={styles.searchLeadingBtn}
+            >
+              <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.textMuted} />
+            </Pressable>
             <TextInput
               value={query}
               onChangeText={setQuery}
               onSubmitEditing={handleSubmitSearch}
               placeholder={strings.header.searchPlaceholder}
               placeholderTextColor={theme.colors.textMuted}
+              keyboardAppearance={theme.mode}
               returnKeyType="search"
               autoCorrect={false}
               autoCapitalize="none"
@@ -205,7 +216,7 @@ export default function HomeScreen() {
                 router.navigate('/(tabs)/search');
               }}
               accessibilityRole="button"
-              accessibilityLabel={strings.tabs.search}
+              accessibilityLabel={strings.header.openSearchA11y}
               style={({ pressed }) => [styles.searchFilterBtn, pressed && styles.pressed]}
             >
               <Icon name="Sliders" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
@@ -242,22 +253,6 @@ export default function HomeScreen() {
             offline={bootstrap.data?.offline || catalog.offline}
           />
 
-          {/* Guest Sign-In Card when signed out */}
-          {!user ? (
-            <View style={styles.whiteCard}>
-              <View style={styles.guestCopy}>
-                <Text style={styles.cardTitle}>{strings.auth.title}</Text>
-                <Text style={styles.cardSummary}>{strings.auth.subtitle}</Text>
-              </View>
-              <Button
-                label={strings.auth.googleButton}
-                iconName="User"
-                pill
-                onPress={() => router.push('/(onboarding)/welcome')}
-              />
-            </View>
-          ) : null}
-
           {/* Popular Guides Section */}
           <View style={styles.sectionHeaderRow}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -278,7 +273,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          {catalog.isPending ? (
+          {catalog.isPending || bootstrap.isPending ? (
             <View style={styles.cardsStack}>
               <View style={styles.whiteCard}>
                 <Skeleton width="65%" height={18} />
@@ -296,6 +291,7 @@ export default function HomeScreen() {
               {popularGuides.map((entry) => {
                 const service = toServiceItem(entry);
                 const iconName = resolveCategoryIcon(entry.categoryId);
+                const verifiedDate = getVerifiedDate(entry.confidence, entry.lastVerified);
                 return (
                   <Pressable
                     key={entry.catalogId}
@@ -325,13 +321,13 @@ export default function HomeScreen() {
                       ) : null}
                       <View style={styles.metaRow}>
                         <Icon
-                          name={entry.lastVerified ? 'Clock' : 'Shield'}
+                          name={verifiedDate ? 'Shield' : 'Info'}
                           size={theme.sizes.iconXs}
-                          color={theme.colors.textMuted}
+                          color={verifiedDate ? theme.colors.actionPrimary : theme.colors.textMuted}
                         />
                         <Text numberOfLines={1} style={styles.metaText}>
-                          {entry.lastVerified
-                            ? `${strings.guide.verified} · ${entry.lastVerified}`
+                          {verifiedDate
+                            ? formatString(strings.guide.verifiedDateLabel, { date: verifiedDate })
                             : entry.agencyName || entry.sourceDomain}
                         </Text>
                       </View>
@@ -345,7 +341,7 @@ export default function HomeScreen() {
                 );
               })}
             </View>
-          ) : user && catalog.isSuccess ? (
+          ) : catalog.isSuccess ? (
             <DataState empty />
           ) : null}
 
@@ -489,10 +485,16 @@ function createStyles(theme: Theme) {
       borderRadius: theme.radius.lg + theme.spacing.xxs,
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderSubtle,
-      paddingLeft: theme.spacing.lg,
+      paddingLeft: theme.spacing.sm,
       paddingRight: theme.spacing.sm,
       minHeight: theme.spacing.tapMin + theme.spacing.sm,
-      gap: theme.spacing.sm,
+      gap: theme.spacing.xs,
+    },
+    searchLeadingBtn: {
+      width: theme.spacing.tapMin,
+      height: theme.spacing.tapMin,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     searchInput: {
       flex: 1,
@@ -548,9 +550,6 @@ function createStyles(theme: Theme) {
       borderColor: theme.colors.borderSubtle,
       padding: theme.spacing.lg,
       gap: theme.spacing.md,
-    },
-    guestCopy: {
-      gap: theme.spacing.xs,
     },
     guideCard: {
       flexDirection: 'row',

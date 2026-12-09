@@ -44,8 +44,30 @@ function getPalette(mode: ThemeMode): ColorPalette {
 const WEB_REGULAR = `${fontFamilies.bodyRegular}, ${fontFamilies.sinhalaRegular}, ${fontFamilies.tamilRegular}, sans-serif`;
 const WEB_MEDIUM = `${fontFamilies.bodyMedium}, ${fontFamilies.sinhalaMedium}, ${fontFamilies.tamilMedium}, sans-serif`;
 const WEB_SEMIBOLD = `${fontFamilies.headingSemiBold}, ${fontFamilies.sinhalaSemiBold}, ${fontFamilies.tamilSemiBold}, sans-serif`;
+const WEB_SYSTEM_FALLBACK =
+  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif';
 
-function getUnifiedFontFamilies(): ThemeFontFamilies {
+function getUnifiedFontFamilies(fontsAvailable: boolean): ThemeFontFamilies {
+  if (!fontsAvailable) {
+    const fallback = Platform.OS === 'web' ? WEB_SYSTEM_FALLBACK : Platform.OS === 'ios' ? 'System' : 'sans-serif';
+    return {
+      headingBold: fallback,
+      headingSemiBold: fallback,
+      headingMedium: fallback,
+      bodyRegular: fallback,
+      bodyMedium: fallback,
+      bodySemiBold: fallback,
+      bodyBold: fallback,
+      sinhalaRegular: fallback,
+      sinhalaMedium: fallback,
+      sinhalaSemiBold: fallback,
+      sinhalaBold: fallback,
+      tamilRegular: fallback,
+      tamilMedium: fallback,
+      tamilSemiBold: fallback,
+      tamilBold: fallback,
+    };
+  }
   if (Platform.OS !== 'web') return fontFamilies;
   return {
     ...fontFamilies,
@@ -73,13 +95,29 @@ function mapTypographyFont(sourceFamily: string, active: ThemeFontFamilies): str
       return active.bodyMedium;
     case fontFamilies.bodyRegular:
       return active.bodyRegular;
+    case fontFamilies.sinhalaRegular:
+      return active.sinhalaRegular;
+    case fontFamilies.sinhalaMedium:
+      return active.sinhalaMedium;
+    case fontFamilies.sinhalaSemiBold:
+      return active.sinhalaSemiBold;
+    case fontFamilies.sinhalaBold:
+      return active.sinhalaBold;
+    case fontFamilies.tamilRegular:
+      return active.tamilRegular;
+    case fontFamilies.tamilMedium:
+      return active.tamilMedium;
+    case fontFamilies.tamilSemiBold:
+      return active.tamilSemiBold;
+    case fontFamilies.tamilBold:
+      return active.tamilBold;
     default:
       return sourceFamily;
   }
 }
 
 /**
- * Returns the TaproFind design system theme.
+ * Returns the Taprofind design system theme.
  * Keeps fonts, line heights, padding, and spacing 100% consistent across English,
  * Sinhala, and Tamil; scales typography only when the user adjusts Text Size.
  */
@@ -88,12 +126,13 @@ const TEXT_SCALES = [1, 1.08, 1.16, 1.24, 1.32] as const;
 export function useTheme(modeOverride?: ThemeMode): Theme {
   const storedMode = usePreferencesStore((state) => state.themeMode);
   const textScaleIndex = usePreferencesStore((state) => state.textScaleIndex);
+  const fontsAvailable = usePreferencesStore((state) => state.fontsAvailable);
   const mode = modeOverride ?? storedMode;
   const scale = TEXT_SCALES.at(textScaleIndex) ?? 1;
 
   return useMemo(() => {
-    const activeFonts = getUnifiedFontFamilies();
-    const needsTypographyMap = Platform.OS === 'web' || scale !== 1;
+    const activeFonts = getUnifiedFontFamilies(fontsAvailable);
+    const needsTypographyMap = Platform.OS === 'web' || scale !== 1 || !fontsAvailable;
     const type = needsTypographyMap
       ? (Object.fromEntries(
           Object.entries(typography).map(([key, style]) => {
@@ -124,5 +163,5 @@ export function useTheme(modeOverride?: ThemeMode): Theme {
       elevation,
       motion,
     };
-  }, [mode, scale]);
+  }, [mode, scale, fontsAvailable]);
 }

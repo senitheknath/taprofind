@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { contentSynchronizer } from '@/cache/contentSync';
+import { PUBLIC_CACHE_SCOPE } from '@/cache/persistentCache';
 import { isTransient, queryClient } from '@/cache/queryClient';
 import { recordOperation } from '@/diagnostics/operations';
 import { useAuth } from '@/services/auth/AuthProvider';
@@ -9,17 +10,19 @@ import { doc, onSnapshot } from '@/services/firebase/firestore';
 
 export function useContentSync() {
   const { user, setupError, loading } = useAuth();
-  const scope = user?.uid;
+  // Attach the live foreground signal listener only for authenticated sessions so casual
+  // anonymous/guest visits stay within Spark free-tier read quotas via TTL + manual refresh.
+  const activeUid = user?.uid;
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!scope || setupError || loading) return;
+    if (!activeUid || setupError || loading) return;
     let alive = true;
     let unsubscribe: (() => void) | undefined;
     let connection = 0;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = contentSynchronizer(scope, queryClient, () => alive);
+    const sync = contentSynchronizer(PUBLIC_CACHE_SCOPE, queryClient, () => alive);
     const disconnect = () => {
       connection++;
       clearTimeout(timer);
@@ -67,7 +70,7 @@ export function useContentSync() {
       disconnect();
       subscription.remove();
     };
-  }, [scope, setupError, loading, attempt]);
+  }, [activeUid, setupError, loading, attempt]);
   return {
     error,
     retry: () => {

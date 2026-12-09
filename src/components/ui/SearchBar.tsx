@@ -53,6 +53,7 @@ export const SearchBar = React.memo(function SearchBar({
         onSubmitEditing={onSubmit}
         placeholder={resolvedPlaceholder}
         placeholderTextColor={theme.colors.textMuted}
+        keyboardAppearance={theme.mode}
         returnKeyType="search"
         autoCorrect={false}
         autoCapitalize="none"

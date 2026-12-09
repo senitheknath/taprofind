@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
+import { GUEST_SCOPE } from '@/cache/persistentCache';
 import { queryClient } from '@/cache/queryClient';
 import { rememberSearch } from '@/cache/recentSearches';
 import type { ServiceType } from '@/domain/types';
@@ -12,19 +13,19 @@ export function parseCitizenQuery(raw: string) {
 }
 
 export function useCitizenSearch() {
-  const { user } = useAuth();
-  const uid = user?.uid;
+  const { user, guest } = useAuth();
+  const scope = user?.uid ?? (guest ? GUEST_SCOPE : undefined);
   const router = useRouter();
 
   const submitQuery = useCallback((raw: string) => {
     const q = parseCitizenQuery(raw);
-    if (q && uid) {
-      void rememberSearch(uid, q)
-        .then(() => queryClient.invalidateQueries({ queryKey: [uid, 'recent'] }))
+    if (q && scope) {
+      void rememberSearch(scope, q)
+        .then(() => queryClient.invalidateQueries({ queryKey: [scope, 'recent'] }))
         .catch(() => undefined);
     }
     return q;
-  }, [uid]);
+  }, [scope]);
 
   const openResults = useCallback((raw: string, type?: ServiceType | 'all') => {
     const q = submitQuery(raw);

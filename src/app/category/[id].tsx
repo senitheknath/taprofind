@@ -8,7 +8,9 @@ import { FilterTableBar, type FilterChipOption } from '@/components/ui/FilterTab
 import { PageFooter } from '@/components/ui/PageFooter';
 import { usePageStyles } from '@/components/ui/Screen';
 import { TabBar } from '@/components/ui/TabBar';
+import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
+import type { CatalogSortDirection } from '@/domain/types';
 import { useCategory } from '@/hooks/useCategories';
 import { useCategoryServices } from '@/hooks/useCategoryServices';
 import { useOpenService } from '@/hooks/useOpenService';
@@ -25,9 +27,9 @@ export default function CategoryDetailScreen() {
   const [filterState, setFilterState] = useState({ id: categoryParam, filter: 'all' });
   const filter = filterState.id === categoryParam ? filterState.filter : 'all';
   const setFilter = (next: string) => setFilterState({ id: categoryParam, filter: next });
-  const [sortAsc, setSortAsc] = useState(false);
+  const [sortDir, setSortDir] = useState<CatalogSortDirection>('asc');
 
-  const result = useCategoryServices(category.data?.id ?? '', filter);
+  const result = useCategoryServices(category.data?.id ?? '', filter, sortDir);
   const notFound = category.isSuccess && !category.data;
 
   const filterOptions: FilterChipOption[] = useMemo(() => {
@@ -39,11 +41,6 @@ export default function CategoryDetailScreen() {
     return [...base, ...extras];
   }, [category.data?.subFilters, t.search.filters.all]);
 
-  const displayedItems = useMemo(() => {
-    if (!sortAsc) return result.items;
-    return [...result.items].sort((a, b) => a.title.localeCompare(b.title));
-  }, [result.items, sortAsc]);
-
   return (
     <View style={s.screen}>
       <AppHeader
@@ -51,7 +48,7 @@ export default function CategoryDetailScreen() {
         title={category.data?.fullTitle ?? category.data?.name ?? t.categories.headerTitle}
         subtitle={
           category.data
-            ? `${category.data.guideCount} ${t.categories.guidesSuffix}`
+            ? formatString(t.categories.guideCountLabel, { count: category.data.guideCount })
             : undefined
         }
         onBackPress={() => {
@@ -60,7 +57,7 @@ export default function CategoryDetailScreen() {
         }}
       />
       <FlatList
-        data={displayedItems}
+        data={result.items}
         keyExtractor={(item) => item.catalogId}
         contentContainerStyle={s.body}
         refreshing={result.isRefetching}
@@ -78,9 +75,9 @@ export default function CategoryDetailScreen() {
               filters={filterOptions}
               selectedKey={filter}
               onSelect={setFilter}
-              sortLabel={sortAsc ? t.ui.sortTitleAsc : t.ui.sortDefault}
-              sortActive={sortAsc}
-              onToggleSort={() => setSortAsc((prev) => !prev)}
+              sortLabel={sortDir === 'desc' ? t.ui.sortTitleDesc : t.ui.sortTitleAsc}
+              sortActive={sortDir === 'desc'}
+              onToggleSort={() => setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
             />
             <DataState
               loading={category.isPending || (!!category.data && result.isPending)}

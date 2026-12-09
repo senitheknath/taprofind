@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -9,29 +9,21 @@ import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { ListRow } from '@/components/ui/ListRow';
 import { MarkdownText } from '@/components/ui/MarkdownText';
+import { SafeGuideImage } from '@/components/ui/SafeGuideImage';
 import { Screen, usePageStyles } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { SignInPromptSheet } from '@/components/ui/SignInPromptSheet';
 import { useStrings } from '@/content/useStrings';
 import { idSchema } from '@/domain/public';
+import { getVerifiedDate, isOfficiallyConfirmed } from '@/domain/verification';
 import { useGuide } from '@/hooks/useGuide';
+import { useRelatedGuides } from '@/hooks/useRelatedGuides';
 import { useRemoveSavedGuide, useSaveGuide, useSavedMembership } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { callNumber } from '@/utils/callNumber';
 import { haptics } from '@/utils/haptics';
 import { safeOpenUrl } from '@/utils/safeOpenUrl';
-
-function formatRelatedLabel(catalogId: string): string {
-  return catalogId
-    .replace(/_(en|si|ta)$/i, '')
-    .replace(/^gd_/, '')
-    .replace(/[_-]+/g, ' ')
-    .trim();
-}
-
-function getDisplayImageUrl(rawUrl: string): string | null {
-  return rawUrl.startsWith('https://') ? rawUrl : null;
-}
 
 /**
  * Apple iOS + Uber Eats inspired Citizen Guide Detail screen.
@@ -59,6 +51,7 @@ export default function GuideScreen() {
 
   const [collapsedSteps, setCollapsedSteps] = useState<Map<string, boolean>>(() => new Map());
   const [openFaqs, setOpenFaqs] = useState<Map<string, boolean>>(() => new Map());
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
 
   useEffect(() => {
     resetSave();
@@ -69,9 +62,11 @@ export default function GuideScreen() {
   const unavailable = !valid.success || errorCode === 'not-found' || errorCode === 'permission-denied';
   const guide = unavailable ? undefined : result.data?.data;
   const membership = useSavedMembership(guide?.catalogId);
+  const related = useRelatedGuides(guide?.relatedCatalogIds ?? []);
   const isAlreadySaved = membership.status === 'saved';
 
-  const isConfirmed = guide?.confidence === 'official_confirmed';
+  const isConfirmed = isOfficiallyConfirmed(guide?.confidence);
+  const verifiedDate = guide ? getVerifiedDate(guide.confidence, guide.lastVerified) : undefined;
   const confidenceLabel = isConfirmed
     ? t.ui.highConfidence
     : guide?.confidence === 'secondary_source'
@@ -116,7 +111,7 @@ export default function GuideScreen() {
   const handleSavePress = () => {
     if (!guide) return;
     if (!user) {
-      router.push('/(onboarding)/welcome');
+      setSignInPromptOpen(true);
       return;
     }
     if (isAlreadySaved) {
@@ -190,7 +185,7 @@ export default function GuideScreen() {
               pill
               size="sm"
               iconName={isAlreadySaved ? 'Check' : 'Bookmark'}
-              disabled={save.isPending || removeSaved.isPending || membership.status === 'unknown'}
+              disabled={save.isPending || removeSaved.isPending || (!!user && membership.status === 'unknown')}
               onPress={handleSavePress}
             />
           </View>
@@ -251,7 +246,7 @@ export default function GuideScreen() {
             {guide.summary ? <Text style={styles.summaryText}>{guide.summary}</Text> : null}
 
             {/* Metadata Strip */}
-            {(guide.processingTime || guide.lastVerified) ? (
+            {(guide.processingTime || verifiedDate) ? (
               <View style={styles.metaStrip}>
                 {guide.processingTime ? (
                   <View style={styles.metaCell}>
@@ -265,11 +260,11 @@ export default function GuideScreen() {
                   </View>
                 ) : null}
 
-                {guide.processingTime && guide.lastVerified ? (
+                {guide.processingTime && verifiedDate ? (
                   <View style={styles.metaDivider} />
                 ) : null}
 
-                {guide.lastVerified ? (
+                {verifiedDate ? (
                   <View style={styles.metaCell}>
                     <View style={styles.metaLabelRow}>
                       <Icon name="Check" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
@@ -277,7 +272,7 @@ export default function GuideScreen() {
                         {t.guide.verified}
                       </Text>
                     </View>
-                    <Text style={styles.metaValue}>{guide.lastVerified}</Text>
+                    <Text style={styles.metaValue}>{verifiedDate}</Text>
                   </View>
                 ) : null}
               </View>
@@ -330,17 +325,14 @@ export default function GuideScreen() {
 
           {/* Media Blocks */}
           {groupedBlocks.media.map((block) => {
-            const mediaUri = getDisplayImageUrl(block.imageUrl);
-            if (!mediaUri && !block.title && !block.alt) return null;
+            if (!block.imageUrl && !block.title && !block.alt) return null;
             return (
               <Card key={block.id} style={styles.mediaCard} noPadding>
-                {mediaUri ? (
-                  <Image
-                    accessibilityIgnoresInvertColors
-                    source={{ uri: mediaUri }}
+                {block.imageUrl ? (
+                  <SafeGuideImage
+                    uri={block.imageUrl}
+                    alt={block.alt || block.title || undefined}
                     style={s.image}
-                    accessible={!!block.alt}
-                    accessibilityLabel={block.alt || block.title || undefined}
                   />
                 ) : null}
                 {(block.title || block.alt) ? (
@@ -461,13 +453,11 @@ export default function GuideScreen() {
                             </View>
                           ))}
 
-                          {getDisplayImageUrl(step.imageUrl) ? (
-                            <Image
-                              accessibilityIgnoresInvertColors
-                              source={{ uri: getDisplayImageUrl(step.imageUrl)! }}
+                          {step.imageUrl ? (
+                            <SafeGuideImage
+                              uri={step.imageUrl}
+                              alt={step.alt || undefined}
                               style={s.image}
-                              accessible={!!step.alt}
-                              accessibilityLabel={step.alt || undefined}
                             />
                           ) : null}
 
@@ -624,17 +614,21 @@ export default function GuideScreen() {
             <View style={styles.sectionBlock}>
               <SectionHeader title={t.guide.related} />
               <Card noPadding>
-                {guide.relatedCatalogIds.map((related, idx) => (
-                  <ListRow
-                    key={related}
-                    iconName="FileText"
-                    title={formatRelatedLabel(related) || t.guide.related}
-                    onPress={() =>
-                      router.push({ pathname: '/guide/[id]', params: { id: related } })
-                    }
-                    showDivider={idx < guide.relatedCatalogIds.length - 1}
-                  />
-                ))}
+                {guide.relatedCatalogIds.map((relatedId, idx) => {
+                  const relatedEntry = related.entriesById.get(relatedId);
+                  return (
+                    <ListRow
+                      key={relatedId}
+                      iconName="FileText"
+                      title={relatedEntry?.title || t.guide.relatedFallback}
+                      subtitle={relatedEntry?.agencyName || undefined}
+                      onPress={() =>
+                        router.push({ pathname: '/guide/[id]', params: { id: relatedId } })
+                      }
+                      showDivider={idx < guide.relatedCatalogIds.length - 1}
+                    />
+                  );
+                })}
               </Card>
             </View>
           ) : null}
@@ -659,6 +653,12 @@ export default function GuideScreen() {
           </View>
         </>
       ) : null}
+
+      <SignInPromptSheet
+        visible={signInPromptOpen}
+        message={t.auth.guestPromptSaved}
+        onClose={() => setSignInPromptOpen(false)}
+      />
     </Screen>
   );
 }

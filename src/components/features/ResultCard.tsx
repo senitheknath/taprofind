@@ -11,7 +11,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { SourceChip } from '@/components/ui/SourceChip';
+import { formatString } from '@/content/format';
+import { useStrings } from '@/content/useStrings';
 import type { ServiceItem } from '@/domain/types';
+import { isIsoDateString } from '@/domain/verification';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 
@@ -33,9 +36,15 @@ export const ResultCard = React.memo(function ResultCard({
   highlighted = false,
 }: ResultCardProps) {
   const theme = useTheme();
+  const strings = useStrings();
   const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const scale = useSharedValue(1);
+  const verifiedLabel = item.verifiedDate
+    ? isIsoDateString(item.verifiedDate)
+      ? formatString(strings.guide.verifiedDateLabel, { date: item.verifiedDate })
+      : item.verifiedDate
+    : undefined;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
@@ -70,9 +79,9 @@ export const ResultCard = React.memo(function ResultCard({
           <View style={styles.topRow}>
             <Badge type={item.type} />
             <View style={styles.topRight}>
-              {item.verifiedDate ? (
+              {verifiedLabel ? (
                 <Text maxFontSizeMultiplier={1.25} style={styles.verifiedDate}>
-                  {item.verifiedDate}
+                  {verifiedLabel}
                 </Text>
               ) : null}
               <Icon name="ChevronRight" size={theme.sizes.iconSm} color={theme.colors.textMuted} />

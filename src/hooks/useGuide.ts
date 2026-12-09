@@ -1,17 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
+import { PUBLIC_CACHE_SCOPE } from '@/cache/persistentCache';
 import { queryClient } from '@/cache/queryClient';
 import { getGuide } from '@/repositories/guideRepository';
 import { useAuth } from '@/services/auth/AuthProvider';
-import { GUEST_SCOPE } from './useBootstrap';
 
 export function useGuide(id: string) {
-  const { user, setupError } = useAuth();
-  const scope = user?.uid ?? GUEST_SCOPE;
-  const key = [scope, 'guide', id];
-  const enabled = !!user && !!id && !setupError;
+  const { user, guest, setupError } = useAuth();
+  const key = [PUBLIC_CACHE_SCOPE, 'guide', id] as const;
+  const enabled = (!!user || guest) && !!id && !setupError;
   const result = useQuery({
     queryKey: key,
-    queryFn: () => getGuide(scope, id),
+    queryFn: () => getGuide(PUBLIC_CACHE_SCOPE, id),
     enabled,
     staleTime: 60 * 60_000,
   });
@@ -19,7 +18,8 @@ export function useGuide(id: string) {
     ...result,
     isPending: enabled && result.isPending,
     refresh: async () => {
-      const data = await getGuide(scope, id, true);
+      if (!enabled) return undefined;
+      const data = await getGuide(PUBLIC_CACHE_SCOPE, id, true);
       queryClient.setQueryData(key, data);
       return data;
     },

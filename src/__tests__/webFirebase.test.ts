@@ -1,14 +1,20 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, terminate } from 'firebase/firestore';
 import { firebaseClients } from '@/services/firebase/index.web';
 import { googleLogin } from '@/services/auth/google.web';
 import { resetContentSession } from '@/services/auth/session.web';
-jest.mock('@/config/env', () => ({ configurationError: () => null, env: {
+const mockEnv = {
   projectId: 'test-project', webApiKey: 'test-key', webAuthDomain: 'test-project.firebaseapp.com',
-  webAppId: 'test-app', messagingSenderId: 'test-sender',
-} }));
+  webAppId: 'test-app', messagingSenderId: 'test-sender', appCheckWebSiteKey: '', appCheckDebug: false,
+};
+jest.mock('@/config/env', () => ({ configurationError: () => null, get env() { return mockEnv; } }));
 jest.mock('firebase/app', () => ({ getApps: jest.fn(), getApp: jest.fn(), initializeApp: jest.fn() }));
+jest.mock('firebase/app-check', () => ({
+  initializeAppCheck: jest.fn(),
+  ReCaptchaV3Provider: jest.fn().mockImplementation((key: string) => ({ siteKey: key })),
+}));
 jest.mock('firebase/auth', () => ({ getAuth: () => ({ name: 'browser-auth' }), signInWithPopup: jest.fn(),
   GoogleAuthProvider: jest.fn().mockImplementation(() => ({ setCustomParameters: jest.fn() })),
 }));
@@ -49,4 +55,29 @@ it('terminates the browser Firestore client on session reset and retrieves a fre
   await resetContentSession();
   expect(terminate).toHaveBeenCalledWith(firstDb);
   expect(firebaseClients().db).toBe(secondDb);
+});
+it('activates web App Check once per app instance only when a site key is configured', () => {
+  mockEnv.appCheckWebSiteKey = '';
+  firebaseClients();
+  expect(initializeAppCheck).not.toHaveBeenCalled();
+
+  const browserApp = { options: { projectId: 'test-project', appId: 'test-app' } };
+  jest.mocked(getApps).mockReturnValue([browserApp] as never);
+  jest.mocked(getApp).mockReturnValue(browserApp as never);
+  mockEnv.appCheckWebSiteKey = 'public-recaptcha-site-key';
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {};
+  try {
+    firebaseClients();
+    firebaseClients();
+    expect(ReCaptchaV3Provider).toHaveBeenCalledWith('public-recaptcha-site-key');
+    expect(initializeAppCheck).toHaveBeenCalledTimes(1);
+    expect(initializeAppCheck).toHaveBeenCalledWith(
+      browserApp,
+      expect.objectContaining({ isTokenAutoRefreshEnabled: true }),
+    );
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+    mockEnv.appCheckWebSiteKey = '';
+  }
 });

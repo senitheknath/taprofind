@@ -8,14 +8,17 @@ import { Chip } from '@/components/ui/Chip';
 import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { PageFooter } from '@/components/ui/PageFooter';
+import { SignInPromptSheet } from '@/components/ui/SignInPromptSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
 import type { CatalogEntry } from '@/domain/public';
-import type { Category, ServiceType } from '@/domain/types';
+import type { CatalogSortDirection, Category, ServiceType } from '@/domain/types';
+import { getVerifiedDate } from '@/domain/verification';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useCategories } from '@/hooks/useCategories';
 import { useOpenService } from '@/hooks/useOpenService';
-import { useRemoveSavedGuide, useSaved, useSaveGuide } from '@/hooks/useSaved';
+import { useRemoveSavedGuide, useSavedIdsForCatalog, useSaveGuide } from '@/hooks/useSaved';
 import { toServiceItem } from '@/repositories/catalogRepository';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
@@ -23,15 +26,14 @@ import { useTheme, type Theme } from '@/theme/useTheme';
 import { resolveCategoryIcon } from '@/utils/categoryVisuals';
 import { haptics } from '@/utils/haptics';
 
-type SortKey = 'default' | 'az';
 type KindFilter = ServiceType | 'all';
 
 /**
- * Taprofind Guides Screen matching reference designs:
- * - Large bold "Guides" header + white "Sort & filter" pill button
+ * Taprofind Guides Screen:
+ * - Large bold "Guides" header + Search icon button + "Sort & filter" pill
  * - White pill horizontal category track with solid #00629B active capsule
- * - Category-grouped white guide cards with soft-blue icon circles & quick bookmark toggles
- * - Slide-up Sort & filter BottomSheet with radio sort rows, type chips, and Reset / Show buttons
+ * - Category-grouped white guide cards with soft-blue icon circles & accurate bookmark toggles
+ * - Slide-up Sort & filter BottomSheet driving true server-side ordering & filtering
  */
 export default function CategoriesScreen() {
   const theme = useTheme();
@@ -44,12 +46,13 @@ export default function CategoriesScreen() {
   const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<SortKey>('default');
+  const [sortDir, setSortDir] = useState<CatalogSortDirection>('asc');
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [signInPromptOpen, setSignInPromptOpen] = useState(false);
 
   // Draft sheet state applied on confirm
-  const [draftSort, setDraftSort] = useState<SortKey>('default');
+  const [draftSort, setDraftSort] = useState<CatalogSortDirection>('asc');
   const [draftKind, setDraftKind] = useState<KindFilter>('all');
 
   const categoriesResult = useCategories();
@@ -59,27 +62,21 @@ export default function CategoriesScreen() {
     locale: selectedLanguage,
     kind: kindFilter,
     categoryId: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
+    sortDir,
   });
 
-  const saved = useSaved();
+  const visibleCatalogIds = useMemo(
+    () => catalog.items.map((item) => item.catalogId),
+    [catalog.items],
+  );
+  const savedBatch = useSavedIdsForCatalog(visibleCatalogIds);
+  const savedIds = savedBatch.savedIds;
   const saveGuide = useSaveGuide();
   const removeSaved = useRemoveSavedGuide();
 
-  const savedIds = useMemo(
-    () => new Set(saved.items.map((item) => item.catalogId)),
-    [saved.items],
-  );
-
-  const sortedItems = useMemo(() => {
-    if (sortBy === 'az') {
-      return [...catalog.items].sort((a, b) => a.title.localeCompare(b.title));
-    }
-    return catalog.items;
-  }, [catalog.items, sortBy]);
-
   const groupedSections = useMemo(() => {
     const byCategory = new Map<string, CatalogEntry[]>();
-    for (const item of sortedItems) {
+    for (const item of catalog.items) {
       const list = byCategory.get(item.categoryId) ?? [];
       list.push(item);
       byCategory.set(item.categoryId, list);
@@ -114,7 +111,7 @@ export default function CategoriesScreen() {
     }
 
     return sections;
-  }, [sortedItems, categories, selectedCategoryId]);
+  }, [catalog.items, categories, selectedCategoryId]);
 
   const remainingCategories = useMemo(() => {
     if (selectedCategoryId !== 'all') return [];
@@ -124,23 +121,23 @@ export default function CategoriesScreen() {
 
   const openFilterSheet = useCallback(() => {
     haptics.selection();
-    setDraftSort(sortBy);
+    setDraftSort(sortDir);
     setDraftKind(kindFilter);
     setSheetOpen(true);
-  }, [sortBy, kindFilter]);
+  }, [sortDir, kindFilter]);
 
   const applyFilterSheet = useCallback(() => {
     haptics.selection();
-    setSortBy(draftSort);
+    setSortDir(draftSort);
     setKindFilter(draftKind);
     setSheetOpen(false);
   }, [draftSort, draftKind]);
 
   const resetFilterSheet = useCallback(() => {
     haptics.selection();
-    setDraftSort('default');
+    setDraftSort('asc');
     setDraftKind('all');
-    setSortBy('default');
+    setSortDir('asc');
     setKindFilter('all');
     setSelectedCategoryId('all');
     setSheetOpen(false);
@@ -150,7 +147,7 @@ export default function CategoriesScreen() {
     (entry: CatalogEntry) => {
       haptics.selection();
       if (!user) {
-        router.push('/(onboarding)/welcome');
+        setSignInPromptOpen(true);
         return;
       }
       if (savedIds.has(entry.catalogId)) {
@@ -159,40 +156,57 @@ export default function CategoriesScreen() {
         saveGuide.mutate(entry);
       }
     },
-    [user, router, savedIds, removeSaved, saveGuide],
+    [user, savedIds, removeSaved, saveGuide],
   );
 
   const handleRefresh = useCallback(() => {
     void Promise.all([
       categoriesResult.refresh().catch(() => undefined),
       catalog.refresh().catch(() => undefined),
+      user ? savedBatch.refresh().catch(() => undefined) : Promise.resolve(),
     ]);
-  }, [categoriesResult, catalog]);
+  }, [categoriesResult, catalog, savedBatch, user]);
 
-  const activeFilterCount = (sortBy !== 'default' ? 1 : 0) + (kindFilter !== 'all' ? 1 : 0);
+  const activeFilterCount = (sortDir !== 'asc' ? 1 : 0) + (kindFilter !== 'all' ? 1 : 0);
 
   return (
     <View style={styles.screen}>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
-        {/* Top Header: Large "Guides" + White "Sort & filter" pill */}
+        {/* Top Header: Large "Guides" + Search button + "Sort & filter" pill */}
         <View style={styles.headerRow}>
           <Text accessibilityRole="header" style={styles.pageTitle}>
             {strings.search.filters.guide}
           </Text>
-          <Pressable
-            onPress={openFilterSheet}
-            accessibilityRole="button"
-            accessibilityLabel={strings.header.filterA11y}
-            style={({ pressed }) => [styles.sortPill, pressed && styles.pressed]}
-          >
-            <Icon name="Sliders" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
-            <Text maxFontSizeMultiplier={1.2} style={styles.sortPillText}>
-              {activeFilterCount > 0
-                ? `${strings.search.filterLabel} (${activeFilterCount})`
-                : strings.search.filterLabel}
-            </Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                router.navigate('/(tabs)/search');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={strings.header.openSearchA11y}
+              style={({ pressed }) => [styles.searchCircleBtn, pressed && styles.pressed]}
+            >
+              <Icon name="Search" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={openFilterSheet}
+              accessibilityRole="button"
+              accessibilityLabel={strings.header.filterA11y}
+              style={({ pressed }) => [styles.sortPill, pressed && styles.pressed]}
+            >
+              <Icon name="Sliders" size={theme.sizes.iconSm} color={theme.colors.textPrimary} />
+              <Text maxFontSizeMultiplier={1.2} style={styles.sortPillText}>
+                {activeFilterCount > 0
+                  ? formatString(strings.search.filterWithCount, {
+                      label: strings.search.filterLabel,
+                      count: activeFilterCount,
+                    })
+                  : strings.search.filterLabel}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* White Pill Segmented Category Track */}
@@ -261,6 +275,8 @@ export default function CategoriesScreen() {
             <RefreshControl
               refreshing={catalog.isRefetching}
               onRefresh={handleRefresh}
+              tintColor={theme.colors.actionPrimary}
+              colors={[theme.colors.actionPrimary]}
             />
           }
         >
@@ -269,6 +285,7 @@ export default function CategoriesScreen() {
             onRetry={handleRefresh}
             offline={categoriesResult.resource?.offline || catalog.offline}
           />
+          <DataState error={saveGuide.error ?? removeSaved.error} />
 
           {catalog.isPending || categoriesResult.isPending ? (
             <View style={styles.cardsStack}>
@@ -284,128 +301,145 @@ export default function CategoriesScreen() {
           ) : null}
 
           {/* Grouped Category Sections */}
-          {groupedSections.map(({ category, items }) => (
-            <View key={category.id} style={styles.sectionBlock}>
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  router.push({ pathname: '/category/[id]', params: { id: category.id } });
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${category.name}, ${category.guideCount} ${strings.categories.guidesSuffix}`}
-                style={styles.sectionHeaderRow}
-              >
-                <Text style={styles.sectionTitle}>{category.name}</Text>
-                <Text style={styles.sectionCount}>
-                  {`${items.length || category.guideCount} ${strings.categories.guidesSuffix}`}
-                </Text>
-              </Pressable>
+          {groupedSections.map(({ category, items }) => {
+            const countLabel = formatString(strings.categories.guideCountLabel, {
+              count: items.length || category.guideCount,
+            });
+            return (
+              <View key={category.id} style={styles.sectionBlock}>
+                <Pressable
+                  onPress={() => {
+                    haptics.selection();
+                    router.push({ pathname: '/category/[id]', params: { id: category.id } });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${category.name}, ${countLabel}`}
+                  style={styles.sectionHeaderRow}
+                >
+                  <Text style={styles.sectionTitle}>{category.name}</Text>
+                  <Text style={styles.sectionCount}>{countLabel}</Text>
+                </Pressable>
 
-              {items.length > 0 ? (
-                <View style={styles.cardsStack}>
-                  {items.map((entry) => {
-                    const isSaved = savedIds.has(entry.catalogId);
-                    const iconName = resolveCategoryIcon(entry.categoryId, category.iconName);
-                    return (
-                      <View key={entry.catalogId} style={styles.guideCard}>
-                        <Pressable
-                          onPress={() => {
-                            haptics.selection();
-                            openService(toServiceItem(entry));
-                          }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${entry.title}, ${entry.agencyName}`}
-                          style={({ pressed }) => [styles.guideCardMain, pressed && styles.pressed]}
-                        >
-                          <View style={styles.iconCircle}>
-                            <Icon
-                              name={iconName}
-                              size={theme.sizes.iconMd}
-                              color={theme.colors.actionPrimary}
-                            />
-                          </View>
-                          <View style={styles.guideCopy}>
-                            <Text numberOfLines={2} style={styles.guideTitle}>
-                              {entry.title}
-                            </Text>
-                            <View style={styles.guideMetaRow}>
+                {items.length > 0 ? (
+                  <View style={styles.cardsStack}>
+                    {items.map((entry) => {
+                      const isSaved = savedIds.has(entry.catalogId);
+                      const iconName = resolveCategoryIcon(entry.categoryId, category.iconName);
+                      const verifiedDate = getVerifiedDate(entry.confidence, entry.lastVerified);
+                      return (
+                        <View key={entry.catalogId} style={styles.guideCard}>
+                          <Pressable
+                            onPress={() => {
+                              haptics.selection();
+                              openService(toServiceItem(entry));
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${entry.title}, ${entry.agencyName}`}
+                            style={({ pressed }) => [styles.guideCardMain, pressed && styles.pressed]}
+                          >
+                            <View style={styles.iconCircle}>
                               <Icon
-                                name="Clock"
-                                size={theme.sizes.iconXs}
-                                color={theme.colors.textMuted}
+                                name={iconName}
+                                size={theme.sizes.iconMd}
+                                color={theme.colors.actionPrimary}
                               />
-                              <Text numberOfLines={1} style={styles.guideMetaText}>
-                                {entry.lastVerified || entry.agencyName || entry.sourceDomain}
-                              </Text>
                             </View>
-                          </View>
-                        </Pressable>
+                            <View style={styles.guideCopy}>
+                              <Text numberOfLines={2} style={styles.guideTitle}>
+                                {entry.title}
+                              </Text>
+                              <View style={styles.guideMetaRow}>
+                                <Icon
+                                  name={verifiedDate ? 'Shield' : 'Info'}
+                                  size={theme.sizes.iconXs}
+                                  color={verifiedDate ? theme.colors.actionPrimary : theme.colors.textMuted}
+                                />
+                                <Text numberOfLines={1} style={styles.guideMetaText}>
+                                  {verifiedDate
+                                    ? formatString(strings.guide.verifiedDateLabel, { date: verifiedDate })
+                                    : entry.agencyName || entry.sourceDomain}
+                                </Text>
+                              </View>
+                            </View>
+                          </Pressable>
 
-                        <Pressable
-                          onPress={() => handleToggleBookmark(entry)}
-                          accessibilityRole="button"
-                          accessibilityLabel={isSaved ? strings.data.saved : strings.data.save}
-                          accessibilityState={{ selected: isSaved }}
-                          disabled={saveGuide.isPending || removeSaved.isPending}
-                          style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
-                        >
-                          <Icon
-                            name="Bookmark"
-                            size={theme.sizes.iconMd}
-                            color={
-                              isSaved ? theme.colors.actionPrimary : theme.colors.textMuted
-                            }
-                            strokeWidth={isSaved ? 2.2 : 1.6}
-                          />
-                        </Pressable>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : (
-                <DataState empty />
-              )}
-            </View>
-          ))}
+                          <Pressable
+                            onPress={() => handleToggleBookmark(entry)}
+                            accessibilityRole="button"
+                            accessibilityLabel={isSaved ? strings.data.saved : strings.data.save}
+                            accessibilityState={{ selected: isSaved }}
+                            disabled={saveGuide.isPending || removeSaved.isPending}
+                            style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
+                          >
+                            <Icon
+                              name="Bookmark"
+                              size={theme.sizes.iconMd}
+                              color={
+                                isSaved ? theme.colors.actionPrimary : theme.colors.textMuted
+                              }
+                              strokeWidth={isSaved ? 2.2 : 1.6}
+                            />
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <DataState empty />
+                )}
+              </View>
+            );
+          })}
+
+          {!catalog.isPending &&
+          !categoriesResult.isPending &&
+          groupedSections.length === 0 &&
+          remainingCategories.length === 0 &&
+          (catalog.isSuccess || categoriesResult.isSuccess) ? (
+            <DataState empty />
+          ) : null}
 
           {/* Directory of remaining categories */}
           {remainingCategories.length > 0 ? (
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionTitle}>{strings.categories.allTitle}</Text>
               <View style={styles.cardsStack}>
-                {remainingCategories.map((category) => (
-                  <Pressable
-                    key={category.id}
-                    onPress={() => {
-                      haptics.selection();
-                      router.push({ pathname: '/category/[id]', params: { id: category.id } });
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${category.name}, ${category.guideCount} ${strings.categories.guidesSuffix}`}
-                    style={({ pressed }) => [styles.directoryCard, pressed && styles.pressed]}
-                  >
-                    <View style={styles.iconCircle}>
+                {remainingCategories.map((category) => {
+                  const countLabel = formatString(strings.categories.guideCountLabel, {
+                    count: category.guideCount,
+                  });
+                  return (
+                    <Pressable
+                      key={category.id}
+                      onPress={() => {
+                        haptics.selection();
+                        router.push({ pathname: '/category/[id]', params: { id: category.id } });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${category.name}, ${countLabel}`}
+                      style={({ pressed }) => [styles.directoryCard, pressed && styles.pressed]}
+                    >
+                      <View style={styles.iconCircle}>
+                        <Icon
+                          name={resolveCategoryIcon(category.id, category.iconName)}
+                          size={theme.sizes.iconMd}
+                          color={theme.colors.actionPrimary}
+                        />
+                      </View>
+                      <View style={styles.guideCopy}>
+                        <Text numberOfLines={1} style={styles.guideTitle}>
+                          {category.name}
+                        </Text>
+                        <Text style={styles.guideMetaText}>{countLabel}</Text>
+                      </View>
                       <Icon
-                        name={resolveCategoryIcon(category.id, category.iconName)}
-                        size={theme.sizes.iconMd}
-                        color={theme.colors.actionPrimary}
+                        name="ChevronRight"
+                        size={theme.sizes.iconSm}
+                        color={theme.colors.textMuted}
                       />
-                    </View>
-                    <View style={styles.guideCopy}>
-                      <Text numberOfLines={1} style={styles.guideTitle}>
-                        {category.name}
-                      </Text>
-                      <Text style={styles.guideMetaText}>
-                        {`${category.guideCount} ${strings.categories.guidesSuffix}`}
-                      </Text>
-                    </View>
-                    <Icon
-                      name="ChevronRight"
-                      size={theme.sizes.iconSm}
-                      color={theme.colors.textMuted}
-                    />
-                  </Pressable>
-                ))}
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           ) : null}
@@ -419,32 +453,32 @@ export default function CategoriesScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      {/* Sort & Filter Bottom Sheet (Reference Screenshot 7) */}
+      {/* Sort & Filter Bottom Sheet */}
       <BottomSheet
         visible={sheetOpen}
         title={strings.search.filterLabel}
         onClose={() => setSheetOpen(false)}
       >
         <View style={styles.sheetSection}>
-          <Text style={styles.sheetEyebrow}>{strings.ui.sortDefault.toUpperCase()}</Text>
+          <Text style={styles.sheetEyebrow}>{strings.search.sortByTitle.toUpperCase()}</Text>
           <View style={styles.radioGroup}>
             <Pressable
               onPress={() => {
                 haptics.selection();
-                setDraftSort('default');
+                setDraftSort('asc');
               }}
               accessibilityRole="radio"
-              accessibilityState={{ selected: draftSort === 'default' }}
+              accessibilityState={{ selected: draftSort === 'asc' }}
               style={styles.radioRow}
             >
-              <Text style={styles.radioLabel}>{strings.ui.sortDefault}</Text>
+              <Text style={styles.radioLabel}>{strings.ui.sortTitleAsc}</Text>
               <View
                 style={[
                   styles.radioOuter,
-                  draftSort === 'default' && styles.radioOuterSelected,
+                  draftSort === 'asc' && styles.radioOuterSelected,
                 ]}
               >
-                {draftSort === 'default' ? <View style={styles.radioInner} /> : null}
+                {draftSort === 'asc' ? <View style={styles.radioInner} /> : null}
               </View>
             </Pressable>
 
@@ -453,24 +487,24 @@ export default function CategoriesScreen() {
             <Pressable
               onPress={() => {
                 haptics.selection();
-                setDraftSort('az');
+                setDraftSort('desc');
               }}
               accessibilityRole="radio"
-              accessibilityState={{ selected: draftSort === 'az' }}
+              accessibilityState={{ selected: draftSort === 'desc' }}
               style={styles.radioRow}
             >
-              <Text style={styles.radioLabel}>{strings.ui.sortTitleAsc}</Text>
+              <Text style={styles.radioLabel}>{strings.ui.sortTitleDesc}</Text>
               <View
-                style={[styles.radioOuter, draftSort === 'az' && styles.radioOuterSelected]}
+                style={[styles.radioOuter, draftSort === 'desc' && styles.radioOuterSelected]}
               >
-                {draftSort === 'az' ? <View style={styles.radioInner} /> : null}
+                {draftSort === 'desc' ? <View style={styles.radioInner} /> : null}
               </View>
             </Pressable>
           </View>
         </View>
 
         <View style={styles.sheetSection}>
-          <Text style={styles.sheetEyebrow}>{strings.search.filterLabel.toUpperCase()}</Text>
+          <Text style={styles.sheetEyebrow}>{strings.search.typeFilterTitle.toUpperCase()}</Text>
           <View style={styles.filterChipsWrap}>
             {(
               [
@@ -494,21 +528,27 @@ export default function CategoriesScreen() {
           <Pressable
             onPress={resetFilterSheet}
             accessibilityRole="button"
-            accessibilityLabel={strings.data.refresh}
+            accessibilityLabel={strings.common.reset}
             style={({ pressed }) => [styles.sheetResetBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.sheetResetText}>{strings.data.refresh}</Text>
+            <Text style={styles.sheetResetText}>{strings.common.reset}</Text>
           </Pressable>
           <Pressable
             onPress={applyFilterSheet}
             accessibilityRole="button"
-            accessibilityLabel={strings.home.allGuides}
+            accessibilityLabel={strings.common.apply}
             style={({ pressed }) => [styles.sheetApplyBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.sheetApplyText}>{strings.home.allGuides}</Text>
+            <Text style={styles.sheetApplyText}>{strings.common.apply}</Text>
           </Pressable>
         </View>
       </BottomSheet>
+
+      <SignInPromptSheet
+        visible={signInPromptOpen}
+        message={strings.auth.guestPromptSaved}
+        onClose={() => setSignInPromptOpen(false)}
+      />
     </View>
   );
 }
@@ -531,11 +571,26 @@ function createStyles(theme: Theme) {
       paddingBottom: theme.spacing.md,
       gap: theme.spacing.md,
     },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
     pageTitle: {
       ...theme.typography.largeTitle,
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
       flex: 1,
+    },
+    searchCircleBtn: {
+      width: theme.spacing.tapMin,
+      height: theme.spacing.tapMin,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.bgSurface,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     sortPill: {
       minHeight: theme.spacing.tapMin,

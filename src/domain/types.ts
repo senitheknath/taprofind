@@ -2,6 +2,8 @@ export type LanguageCode = 'en' | 'si' | 'ta';
 
 export type ServiceType = 'guide' | 'form' | 'gazette';
 
+export type CatalogSortDirection = 'asc' | 'desc';
+
 export type IconName =
   | 'Home'
   | 'Search'
@@ -78,12 +80,14 @@ export interface ServiceItem {
   sourceDomain: string;
   sourceUrl?: string;
   verifiedDate?: string;
+  confidence?: 'official_confirmed' | 'secondary_source' | 'unverified';
   subCategoryTag?: string;
 }
 
 export interface SearchFilters {
   type?: ServiceType | 'all';
   language?: LanguageCode;
+  sortDir?: CatalogSortDirection;
 }
 
 export interface SearchResult {

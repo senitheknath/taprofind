@@ -7,10 +7,11 @@ import { StatusBar } from 'expo-status-bar';
 import { DataState } from '@/components/ui/DataState';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/SegmentedControl';
+import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
 import type { LanguageCode } from '@/domain/types';
 import { useEmergencyNumbers } from '@/hooks/useEmergencyNumbers';
-import { useSaved } from '@/hooks/useSaved';
+import { useSavedCount } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
@@ -18,17 +19,16 @@ import { callNumber } from '@/utils/callNumber';
 import { getUserInitials } from '@/utils/categoryVisuals';
 import { haptics } from '@/utils/haptics';
 
-const SCALE_LABELS = ['Default', 'Medium', 'Large', 'Larger', 'Largest'] as const;
 const SCALE_STEPS = [0, 1, 2, 3, 4] as const;
 
 /**
- * Taprofind Profile Screen matching reference designs:
- * - Large bold Profile header
- * - User summary white card (blue initials avatar, display name, email, saved count)
- * - LANGUAGE section with white pill SegmentedControl (blue active pill)
- * - PREFERENCES grouped white card (Dark mode switch + Text size A- ••••• A+ stepper)
- * - SUPPORT grouped white card (Feedback, Gazettes & Acts) + Emergency Helplines
- * - Full-width white pill Sign out button & version footer
+ * Taprofind Account / Profile Screen:
+ * - Large bold Account header
+ * - User summary white card (blue initials avatar, display name, email, accurate saved count)
+ * - LANGUAGE section with pill SegmentedControl
+ * - PREFERENCES grouped card (Dark mode switch + Text size A- ••••• A+ stepper), fully localized
+ * - PUBLIC RESOURCES grouped card (Feedback, Gazettes & Acts) + Emergency Helplines
+ * - Full-width pill Sign out / Sign in button & version footer
  */
 export default function MoreScreen() {
   const router = useRouter();
@@ -47,7 +47,7 @@ export default function MoreScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<unknown>(null);
 
-  const saved = useSaved();
+  const savedCount = useSavedCount();
   const emergency = useEmergencyNumbers();
   const emergencyNumbers = emergency.data ?? [];
 
@@ -90,7 +90,8 @@ export default function MoreScreen() {
   }, [user, router, logout]);
 
   const initials = getUserInitials(user?.displayName, user?.email, strings.auth.guestLabel);
-  const scaleLabel = SCALE_LABELS.at(textScaleIndex) ?? 'Default';
+  const scaleLabels = strings.more.textSizeLabels;
+  const scaleLabel = scaleLabels.at(textScaleIndex) ?? scaleLabels[0] ?? '';
 
   return (
     <View style={styles.screen}>
@@ -101,7 +102,7 @@ export default function MoreScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Large Bold Profile Title */}
+          {/* Large Bold Account Title */}
           <Text accessibilityRole="header" style={styles.pageTitle}>
             {strings.more.headerTitle}
           </Text>
@@ -128,9 +129,9 @@ export default function MoreScreen() {
               <Text numberOfLines={1} style={styles.profileMeta}>
                 {user?.email ?? strings.auth.googleButton}
               </Text>
-              {user ? (
+              {user && savedCount.ready ? (
                 <Text numberOfLines={1} style={styles.profileStats}>
-                  {`${saved.items.length} ${strings.data.saved.toLocaleLowerCase()}`}
+                  {formatString(strings.more.savedCount, { count: savedCount.count })}
                 </Text>
               ) : null}
             </View>
@@ -148,7 +149,7 @@ export default function MoreScreen() {
 
           {/* PREFERENCES Section */}
           <View style={styles.section}>
-            <Text style={styles.eyebrow}>PREFERENCES</Text>
+            <Text style={styles.eyebrow}>{strings.more.preferencesTitle.toUpperCase()}</Text>
             <View style={styles.groupedCard}>
               {/* Dark Mode Toggle Row */}
               <View style={styles.prefRow}>
@@ -159,7 +160,7 @@ export default function MoreScreen() {
                     color={theme.colors.actionPrimary}
                   />
                 </View>
-                <Text style={styles.rowTitle}>Dark mode</Text>
+                <Text style={styles.rowTitle}>{strings.more.darkMode}</Text>
                 <Switch
                   value={themeMode === 'dark'}
                   onValueChange={(enabled) => {
@@ -171,7 +172,7 @@ export default function MoreScreen() {
                     true: theme.colors.actionPrimary,
                   }}
                   thumbColor={theme.colors.white}
-                  accessibilityLabel="Dark mode"
+                  accessibilityLabel={strings.more.darkMode}
                 />
               </View>
 
@@ -185,7 +186,7 @@ export default function MoreScreen() {
                       Aa
                     </Text>
                   </View>
-                  <Text style={styles.rowTitle}>Text size</Text>
+                  <Text style={styles.rowTitle}>{strings.more.textSize}</Text>
                   <Text style={styles.scaleValueLabel}>{scaleLabel}</Text>
                 </View>
 
@@ -197,7 +198,7 @@ export default function MoreScreen() {
                     }}
                     disabled={textScaleIndex <= 0}
                     accessibilityRole="button"
-                    accessibilityLabel="Decrease text size"
+                    accessibilityLabel={strings.more.decreaseTextSizeA11y}
                     style={({ pressed }) => [
                       styles.stepCircleBtn,
                       textScaleIndex <= 0 && styles.stepDisabled,
@@ -212,6 +213,7 @@ export default function MoreScreen() {
                   <View style={styles.dotsRow}>
                     {SCALE_STEPS.map((step) => {
                       const active = step <= textScaleIndex;
+                      const stepLabel = scaleLabels.at(step) ?? scaleLabels[0] ?? '';
                       return (
                         <Pressable
                           key={step}
@@ -220,7 +222,9 @@ export default function MoreScreen() {
                             setTextScaleIndex(step);
                           }}
                           accessibilityRole="button"
-                          accessibilityLabel={`Text size ${SCALE_LABELS.at(step) ?? 'Default'}`}
+                          accessibilityLabel={formatString(strings.more.textSizeOptionA11y, {
+                            label: stepLabel,
+                          })}
                           style={styles.dotHitTarget}
                         >
                           <View style={[styles.stepDot, active && styles.stepDotActive]} />
@@ -236,7 +240,7 @@ export default function MoreScreen() {
                     }}
                     disabled={textScaleIndex >= 4}
                     accessibilityRole="button"
-                    accessibilityLabel="Increase text size"
+                    accessibilityLabel={strings.more.increaseTextSizeA11y}
                     style={({ pressed }) => [
                       styles.stepCircleBtn,
                       textScaleIndex >= 4 && styles.stepDisabled,
@@ -252,7 +256,7 @@ export default function MoreScreen() {
             </View>
           </View>
 
-          {/* SUPPORT Section */}
+          {/* PUBLIC RESOURCES Section */}
           <View style={styles.section}>
             <Text style={styles.eyebrow}>{strings.more.libraryTitle.toUpperCase()}</Text>
             <View style={styles.groupedCard}>
