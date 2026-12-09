@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStrings } from '@/content/useStrings';
@@ -8,7 +8,7 @@ import { useTheme, type Theme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
-export type TabKey = 'home' | 'search' | 'categories' | 'contacts' | 'saved' | 'more';
+export type TabKey = 'home' | 'search' | 'categories' | 'news' | 'contacts' | 'saved' | 'more';
 
 export interface TabBarProps {
   activeTab: TabKey;
@@ -18,16 +18,17 @@ export interface TabBarProps {
 interface TabItemConfig {
   key: Exclude<TabKey, 'search' | 'saved'>;
   icon: IconName;
-  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/contacts' | '/(tabs)/more';
+  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/news' | '/(tabs)/contacts' | '/(tabs)/more';
 }
 
 /**
- * 4-tab bottom bar:
- * Home · Guides · Contacts · Account
+ * Mobile: 5-tab bottom bar (Home · Guides · News · Contacts · Account).
+ * Web: 4-tab bottom bar (Home · Guides · Contacts · Account) — News is mobile-only.
  */
-const TAB_ITEMS: TabItemConfig[] = [
+const ALL_TAB_ITEMS: TabItemConfig[] = [
   { key: 'home', icon: 'Home', route: '/(tabs)' },
   { key: 'categories', icon: 'BookOpen', route: '/(tabs)/categories' },
+  { key: 'news', icon: 'Newspaper', route: '/(tabs)/news' },
   { key: 'contacts', icon: 'Phone', route: '/(tabs)/contacts' },
   { key: 'more', icon: 'User', route: '/(tabs)/more' },
 ];
@@ -38,6 +39,11 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
   const router = useRouter();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const tabItems = useMemo(
+    () => (Platform.OS === 'web' ? ALL_TAB_ITEMS.filter((item) => item.key !== 'news') : ALL_TAB_ITEMS),
+    [],
+  );
+
   const getTabLabel = useCallback(
     (key: TabItemConfig['key']): string => {
       switch (key) {
@@ -45,6 +51,8 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
           return strings.tabs.home;
         case 'categories':
           return strings.search.filters.guide;
+        case 'news':
+          return strings.tabs.news;
         case 'contacts':
           return strings.tabs.contacts;
         case 'more':
@@ -69,7 +77,7 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
   return (
     <SafeAreaView edges={['bottom']} style={styles.safeArea}>
       <View style={styles.bar} accessibilityRole="tablist">
-        {TAB_ITEMS.map((item) => {
+        {tabItems.map((item) => {
           const isActive = item.key === activeTab;
           const label = getTabLabel(item.key);
 

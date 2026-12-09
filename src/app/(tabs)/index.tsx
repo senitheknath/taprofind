@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { HomeNewsSection } from '@/components/features/HomeNewsSection';
 import { HomeSkylineHeader } from '@/components/features/HomeSkylineHeader';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Chip } from '@/components/ui/Chip';
@@ -278,6 +279,9 @@ export default function HomeScreen() {
               </ScrollView>
             </View>
           ) : null}
+
+          {/* Latest Government News (Mobile-only; hidden on Web) */}
+          <HomeNewsSection />
 
           {/* Emergency Helplines */}
           {emergencyNumbers.length > 0 ? (

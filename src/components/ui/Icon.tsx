@@ -32,6 +32,7 @@ import {
   MapPin,
   Menu,
   Moon,
+  Newspaper,
   Phone,
   Plus,
   RotateCw,
@@ -168,5 +169,7 @@ export const Icon = React.memo(function Icon({
       return <Sun size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Moon':
       return <Moon size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Newspaper':
+      return <Newspaper size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
   }
 });

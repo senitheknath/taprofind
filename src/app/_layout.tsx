@@ -140,6 +140,7 @@ function RootNavigator() {
           <Stack.Screen name="search-results" />
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="guide/[id]" />
+          <Stack.Screen name="news-bookmarks" />
           <Stack.Screen name="feedback" />
           <Stack.Screen name="account" />
         </Stack.Protected>

@@ -8,6 +8,8 @@ function routeNameToTabKey(routeName: string | undefined): TabKey {
       return 'search';
     case 'categories':
       return 'categories';
+    case 'news':
+      return 'news';
     case 'contacts':
       return 'contacts';
     case 'saved':
@@ -26,6 +28,8 @@ function tabKeyToRouteName(key: TabKey): string {
       return 'search';
     case 'categories':
       return 'categories';
+    case 'news':
+      return 'news';
     case 'contacts':
       return 'contacts';
     case 'saved':
@@ -63,6 +67,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="search" />
       <Tabs.Screen name="categories" />
+      <Tabs.Screen name="news" />
       <Tabs.Screen name="contacts" />
       <Tabs.Screen name="saved" />
       <Tabs.Screen name="more" />
