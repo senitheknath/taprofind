@@ -78,7 +78,7 @@ export default function MoreScreen() {
 
   const handleSignOut = useCallback(() => {
     if (!user) {
-      router.push('/login');
+      router.push('/(onboarding)/welcome');
       return;
     }
     haptics.medium();

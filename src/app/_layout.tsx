@@ -79,9 +79,6 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" />
-        <Stack.Protected guard={!user}>
-          <Stack.Screen name="login" />
-        </Stack.Protected>
         <Stack.Protected guard={!!user || guest}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
           <Stack.Screen name="search-results" />

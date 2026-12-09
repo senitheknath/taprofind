@@ -9,8 +9,12 @@ export default function OnboardingLayout() {
       screenOptions={{
         headerShown: false,
         animation: reduced ? 'none' : 'fade',
-        animationDuration: 180,
+        animationDuration: 220,
       }}
-    />
+    >
+      <Stack.Screen name="language" />
+      <Stack.Screen name="intro-1" />
+      <Stack.Screen name="welcome" />
+    </Stack>
   );
 }

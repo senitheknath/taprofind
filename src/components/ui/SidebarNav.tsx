@@ -331,7 +331,7 @@ const SidebarDrawer = React.memo(function SidebarDrawer({
 
             <View style={styles.footer}>
               <Pressable
-                onPress={() => navigate(() => router.push(user ? '/account' : '/login'))}
+                onPress={() => navigate(() => router.push(user ? '/account' : '/(onboarding)/welcome'))}
                 accessibilityRole="button"
                 accessibilityLabel={user ? strings.account.title : strings.auth.googleButton}
                 style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}

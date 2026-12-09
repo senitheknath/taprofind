@@ -150,7 +150,7 @@ export default function CategoriesScreen() {
     (entry: CatalogEntry) => {
       haptics.selection();
       if (!user) {
-        router.push('/login');
+        router.push('/(onboarding)/welcome');
         return;
       }
       if (savedIds.has(entry.catalogId)) {

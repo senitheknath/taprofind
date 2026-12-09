@@ -116,7 +116,7 @@ export default function GuideScreen() {
   const handleSavePress = () => {
     if (!guide) return;
     if (!user) {
-      router.push('/login');
+      router.push('/(onboarding)/welcome');
       return;
     }
     if (isAlreadySaved) {

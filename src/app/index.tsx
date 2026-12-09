@@ -22,7 +22,7 @@ export default function IndexRedirect() {
   }
 
   if (hasCompletedOnboarding) {
-    return <Redirect href={user || guest ? '/(tabs)' : '/login'} />;
+    return <Redirect href={user || guest ? '/(tabs)' : '/(onboarding)/welcome'} />;
   }
 
   return <Redirect href="/(onboarding)/language" />;

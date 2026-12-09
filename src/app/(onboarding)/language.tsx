@@ -1,118 +1,136 @@
-import React, { useMemo } from 'react';
-import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '@/components/ui/Icon';
+import { PaginationDots } from '@/components/ui/PaginationDots';
 import { WelcomeAction } from '@/components/welcome/WelcomeAction';
-import { WelcomeLanguageSelector } from '@/components/welcome/WelcomeLanguageSelector';
-import { WelcomeReveal } from '@/components/welcome/WelcomeMotion';
+import { WelcomeBackdrop } from '@/components/welcome/WelcomeBackdrop';
+import { WelcomeLogo } from '@/components/welcome/WelcomeLogo';
+import { useOnboardingLayout } from '@/components/welcome/onboardingLayout';
 import { useStrings } from '@/content/useStrings';
-import { useAuth } from '@/services/auth/AuthProvider';
+import type { LanguageCode } from '@/domain/types';
 import { usePreferencesStore } from '@/store/preferences';
 import { fontFamilies, welcomeTokens as tokens } from '@/theme/tokens';
 import { useTheme, type Theme } from '@/theme/useTheme';
+import { haptics } from '@/utils/haptics';
 
-const landmarks = require('../../../assets/welcome/landmarks.webp');
-const logo = require('../../../assets/welcome/logo.png');
+interface LanguageOptionItem {
+  code: LanguageCode;
+  title: string;
+  subtitle: string;
+  a11yLabel: string;
+}
 
-/** The existing first onboarding route also serves as the citizen welcome screen. */
+/**
+ * Step 1 of Onboarding: Language selection styled with the TaproFind welcome theme
+ * and full-screen Sri Lankan architectural backdrop, using three individual floating
+ * language cards and the shared fixed top logo slot.
+ */
 export default function LanguageSelectScreen() {
   const theme = useTheme();
-  const { welcome } = useStrings();
+  const strings = useStrings();
   const router = useRouter();
-  const auth = useAuth();
-  const completeOnboarding = usePreferencesStore((state) => state.completeOnboarding);
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const portrait = height > width;
+  const { logoSize, contentInsets } = useOnboardingLayout();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const contentInsets = useMemo(
-    () => ({
-      paddingTop: Math.max(insets.top, 20),
-      paddingBottom: Math.max(insets.bottom, 16),
-      paddingLeft: Math.max(insets.left, width < 380 ? 20 : 28),
-      paddingRight: Math.max(insets.right, width < 380 ? 20 : 28),
-    }),
-    [insets.top, insets.bottom, insets.left, insets.right, width],
+
+  const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
+  const setSelectedLanguage = usePreferencesStore((s) => s.setSelectedLanguage);
+
+  const options: LanguageOptionItem[] = useMemo(
+    () => [
+      { code: 'en', title: 'English', subtitle: 'English', a11yLabel: strings.languageSelect.options.en },
+      { code: 'si', title: 'සිංහල', subtitle: 'Sinhala', a11yLabel: strings.languageSelect.options.si },
+      { code: 'ta', title: 'தமிழ்', subtitle: 'Tamil', a11yLabel: strings.languageSelect.options.ta },
+    ],
+    [strings],
   );
-  // Retain the complete landscape in portrait, including its central vanishing point.
-  const artworkStyle = useMemo(
-    () =>
-      portrait
-        ? {
-            width,
-            height: (width * 1080) / 1920,
-            top: Math.max(240, height * 0.36),
-          }
-        : { position: 'absolute' as const, top: 0, bottom: 0, left: 0, right: 0 },
-    [portrait, width, height],
+
+  const handleSelectOption = useCallback(
+    (code: LanguageCode) => {
+      haptics.selection();
+      setSelectedLanguage(code);
+    },
+    [setSelectedLanguage],
   );
-  const enterGuest = () => {
-    completeOnboarding();
-    if (!auth.user) auth.enterGuestMode();
-    router.replace('/(tabs)');
-  };
+
+  const handleContinue = useCallback(() => {
+    router.push('/(onboarding)/intro-1');
+  }, [router]);
 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <WelcomeReveal kind="background" duration={800} style={styles.background}>
-        <Image
-          source={landmarks}
-          resizeMode={portrait ? 'contain' : 'cover'}
-          accessible={false}
-          accessibilityIgnoresInvertColors
-          style={[styles.artwork, artworkStyle]}
-        />
-        <View style={styles.scrim} />
-      </WelcomeReveal>
+      <WelcomeBackdrop />
+
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, contentInsets]}
+        contentContainerStyle={[styles.scrollContent, contentInsets]}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.top}>
-          <WelcomeLanguageSelector />
-        </View>
-        <View style={[styles.brand, portrait && styles.portraitBrand]}>
-          <WelcomeReveal kind="logo" delay={200} duration={700}>
-            <View style={styles.logoFrame}>
-              <Image
-                source={logo}
-                resizeMode="contain"
-                style={styles.logo}
-                accessible={false}
-                accessibilityIgnoresInvertColors
-              />
+        <View style={styles.topSection}>
+          <WelcomeLogo size={logoSize} accessibilityLabel={strings.welcome.logoA11y} />
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={styles.appTitle}>
+            {strings.welcome.brandName}
+          </Text>
+
+          <View style={styles.selectorSection}>
+            <View style={styles.promptWrap}>
+              <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={styles.promptTitle}>
+                {strings.languageSelect.labelLine1} {strings.languageSelect.labelLine2}
+              </Text>
             </View>
-          </WelcomeReveal>
-          <WelcomeReveal delay={350}>
-            <Text accessibilityRole="header" style={styles.brandTitle}>
-              TaproFind
-            </Text>
-          </WelcomeReveal>
-          <WelcomeReveal delay={450}>
-            <Text style={styles.tagline}>{welcome.tagline}</Text>
-          </WelcomeReveal>
+            <View style={styles.cardsStack}>
+              {options.map((opt) => {
+                const selected = selectedLanguage === opt.code;
+                return (
+                  <Pressable
+                    key={opt.code}
+                    onPress={() => handleSelectOption(opt.code)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected, checked: selected }}
+                    accessibilityLabel={opt.a11yLabel}
+                    style={({ pressed }) => [
+                      styles.optionCard,
+                      selected && styles.optionCardSelected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.optionCopy}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.optionTitle, selected && styles.optionTitleSelected]}
+                      >
+                        {opt.title}
+                      </Text>
+                      <Text numberOfLines={1} style={styles.optionSubtitle}>
+                        {opt.subtitle}
+                      </Text>
+                    </View>
+                    <View style={[styles.radioCircle, selected && styles.radioCircleSelected]}>
+                      {selected ? (
+                        <Icon name="Check" size={theme.sizes.iconXs} color={tokens.white} />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
         </View>
-        <View style={[styles.bottom, portrait && styles.portraitBottom]}>
-          <WelcomeReveal delay={650}>
-            <Text accessibilityRole="header" style={styles.headline}>
-              {welcome.headline}
+
+        <View style={styles.bottomDock}>
+          <PaginationDots count={3} activeIndex={0} inverse />
+          <View style={styles.ctaWrap}>
+            <WelcomeAction label={strings.common.continue} onPress={handleContinue} />
+          </View>
+          <View style={styles.footerSlot}>
+            <Text numberOfLines={2} style={styles.footerText}>
+              {strings.languageSelect.footer}
             </Text>
-          </WelcomeReveal>
-          <WelcomeReveal delay={750}>
-            <Text style={styles.description}>{welcome.description}</Text>
-          </WelcomeReveal>
-          <WelcomeReveal delay={850} duration={450} style={styles.primaryAction}>
-            <WelcomeAction
-              label={welcome.getStarted}
-              onPress={() => router.push('/(onboarding)/intro-1')}
-            />
-          </WelcomeReveal>
-          <WelcomeReveal delay={950} duration={450}>
-            <WelcomeAction label={welcome.guest} onPress={enterGuest} secondary />
-          </WelcomeReveal>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -121,81 +139,131 @@ export default function LanguageSelectScreen() {
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
-    screen: { flex: 1, backgroundColor: tokens.artworkBlue },
-    background: {
-      ...{ position: 'absolute' as const, top: 0, bottom: 0, left: 0, right: 0 },
-      overflow: 'hidden',
+    screen: {
+      flex: 1,
+      backgroundColor: tokens.primaryBlue,
     },
-    artwork: { position: 'absolute' },
-    scrim: {
-      ...{ position: 'absolute' as const, top: 0, bottom: 0, left: 0, right: 0 },
-      backgroundColor: tokens.scrim,
+    scroll: {
+      flex: 1,
     },
-    scroll: { flex: 1 },
-    content: { flexGrow: 1, alignItems: 'center' },
-    top: { width: '100%', alignItems: 'center' },
-    brand: {
+    scrollContent: {
       flexGrow: 1,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: theme.spacing.xl,
+    },
+    topSection: {
       width: '100%',
+      maxWidth: tokens.maxContentWidth,
       alignItems: 'center',
-      justifyContent: 'center',
-      paddingTop: 32,
-      paddingBottom: 32,
     },
-    portraitBrand: {
-      minHeight: 300,
-      justifyContent: 'flex-start',
-      paddingTop: 40,
-      paddingBottom: 100,
-    },
-    logoFrame: {
-      width: 112,
-      height: 112,
-      borderRadius: 28,
-      backgroundColor: tokens.white,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
-    },
-    logo: { width: 100, height: 100 },
-    brandTitle: {
+    appTitle: {
       fontFamily: fontFamilies.headingSemiBold,
-      fontSize: 28,
-      lineHeight: 38,
+      fontSize: 34,
+      lineHeight: 42,
+      letterSpacing: -0.8,
       color: tokens.white,
       textAlign: 'center',
-      letterSpacing: -0.7,
+      marginTop: theme.spacing.lg,
     },
-    tagline: {
-      ...theme.typography.body,
-      color: tokens.secondary,
-      textAlign: 'center',
-      paddingTop: 8,
-      maxWidth: tokens.maxContentWidth,
-      minHeight: 64,
-    },
-    bottom: {
+    selectorSection: {
       width: '100%',
-      maxWidth: tokens.maxContentWidth,
-      paddingTop: 24,
-      alignSelf: 'center',
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing['2xl'],
     },
-    portraitBottom: { marginTop: 'auto', paddingTop: 32 },
-    headline: {
-      ...theme.typography.largeTitle,
-      color: tokens.white,
+    promptWrap: {
+      height: 28,
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.xs,
+    },
+    promptTitle: {
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      fontSize: 15.5,
+      lineHeight: 26,
+      color: tokens.secondaryText,
+    },
+    cardsStack: {
+      width: '100%',
+      gap: theme.spacing.md,
+    },
+    optionCard: {
+      height: 70,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing.xl,
+      gap: theme.spacing.md,
+      borderRadius: 18,
+      backgroundColor: tokens.surfaceCard,
+      borderWidth: 2,
+      borderColor: tokens.transparent,
+      shadowColor: tokens.logoShadow,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.18,
+      shadowRadius: 18,
+      elevation: 5,
+    },
+    optionCardSelected: {
+      backgroundColor: tokens.white,
+      borderColor: tokens.selectedRing,
+    },
+    optionCopy: {
+      flex: 1,
+      justifyContent: 'center',
+      gap: 2,
+    },
+    optionTitle: {
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      fontSize: 17,
+      lineHeight: 24,
+      color: tokens.darkNavy,
+    },
+    optionTitleSelected: {
+      color: tokens.darkNavy,
+    },
+    optionSubtitle: {
+      fontFamily: theme.fontFamilies.bodyRegular,
+      fontSize: 13,
+      lineHeight: 18,
+      color: tokens.surfaceTextMuted,
+    },
+    radioCircle: {
+      width: theme.sizes.iconXl,
+      height: theme.sizes.iconXl,
+      borderRadius: theme.radius.pill,
+      borderWidth: 1.5,
+      borderColor: tokens.surfaceBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioCircleSelected: {
+      backgroundColor: tokens.primaryBlue,
+      borderColor: tokens.primaryBlue,
+    },
+    bottomDock: {
+      width: '100%',
+      maxWidth: tokens.maxButtonWidth,
+      alignItems: 'center',
+      gap: theme.spacing.md,
+    },
+    ctaWrap: {
+      width: '100%',
+    },
+    footerSlot: {
+      height: 44,
+      width: '100%',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.sm,
+    },
+    footerText: {
+      fontFamily: theme.fontFamilies.bodyRegular,
+      fontSize: 12,
+      lineHeight: 20,
+      color: tokens.secondaryText,
       textAlign: 'center',
-      minHeight: 86,
     },
-    description: {
-      ...theme.typography.body,
-      color: tokens.secondary,
-      textAlign: 'center',
-      minHeight: 76,
-      paddingTop: 4,
-      paddingHorizontal: 8,
+    pressed: {
+      backgroundColor: tokens.pressHighlight,
     },
-    primaryAction: { marginTop: 10, marginBottom: 8 },
   });
   return styles;
 }

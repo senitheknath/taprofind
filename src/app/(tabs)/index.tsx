@@ -276,7 +276,7 @@ export default function HomeScreen() {
                 label={strings.auth.googleButton}
                 iconName="User"
                 pill
-                onPress={() => router.push('/login')}
+                onPress={() => router.push('/(onboarding)/welcome')}
               />
             </View>
           ) : null}

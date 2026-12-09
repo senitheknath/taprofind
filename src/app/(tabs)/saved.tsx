@@ -55,7 +55,7 @@ export default function SavedScreen() {
                 label={t.auth.googleButton}
                 iconName="User"
                 pill
-                onPress={() => router.push('/login')}
+                onPress={() => router.push('/(onboarding)/welcome')}
               />
             </View>
           </View>

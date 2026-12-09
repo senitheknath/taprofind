@@ -98,7 +98,7 @@ export default function AccountScreen() {
           label={t.auth.googleButton}
           iconName="User"
           pill
-          onPress={() => router.push('/login')}
+          onPress={() => router.push('/(onboarding)/welcome')}
         />
       )}
     </Screen>

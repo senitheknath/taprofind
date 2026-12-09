@@ -1,9 +1,7 @@
 export const strings = {
   app: {
-    name: 'Taprofind',
-    nameSinhala: 'ටැප්‍රොෆයින්ඩ්',
-    nameTamil: 'டாப்ரோஃபைண்ட்',
-    versionFooter: 'Taprofind',
+    name: 'TaproFind',
+    versionFooter: 'TaproFind',
   },
   common: {
     skip: 'Skip',
@@ -19,12 +17,13 @@ export const strings = {
     errorMessage: 'An unexpected error occurred. Please try again.',
   },
   welcome: {
-    tagline: 'Your gateway to public services.',
-    headline: 'Sri Lanka, simplified.',
-    description: 'Find information. Access services. All in one place.',
+    brandName: 'TaproFind',
+    descriptionLine1: 'Find information. Access services.',
+    descriptionLine2: 'All in one place.',
     getStarted: 'Get started',
+    loginWithGoogle: 'Login with Google',
     guest: 'Continue as guest',
-    languageLabel: 'Choose your language',
+    logoA11y: 'TaproFind multilingual logo',
   },
   languageSelect: {
     labelLine1: 'Language · භාෂාව ·',
@@ -38,23 +37,24 @@ export const strings = {
   },
   onboarding: {
     page1Counter: '1 / 2',
-    page1Title: 'Find public services in seconds',
-    page1Subtitle: 'Verified steps, fees, and documents in Sinhala, Tamil, and English.',
+    page1Title: 'Get started with TaproFind',
+    page1Subtitle: 'Quick steps to find services and information',
+    skipForNow: 'Skip for now',
     page1Steps: [
       {
         stepNumber: 1,
-        title: 'Search what you need',
-        description: 'Look up “passport”, “birth certificate”, or “driving licence”.',
+        title: 'Search',
+        description: 'Find any Sri Lankan government service in seconds.',
       },
       {
         stepNumber: 2,
-        title: 'Pick your document type',
-        description: 'Filter instantly by step-by-step Guides, Forms, or Gazettes.',
+        title: 'Prepare',
+        description: 'Check required documents, fees, and where to go.',
       },
       {
         stepNumber: 3,
-        title: 'Arrive prepared',
-        description: 'Check eligibility, required paperwork, official fees, and office links.',
+        title: 'Complete',
+        description: 'Follow clear step-by-step instructions to get it done.',
       },
     ],
     page2Counter: '2 / 2',

@@ -3,12 +3,13 @@ import { strings, type AppStrings } from './strings';
 export const si: AppStrings = {
   ...strings,
   welcome: {
-    tagline: 'පොදු සේවා වෙත ඔබේ පිවිසුම.',
-    headline: 'ශ්‍රී ලංකාව, වඩාත් සරලව.',
-    description: 'තොරතුරු සොයන්න. සේවා ලබාගන්න. සියල්ල එකම තැනකින්.',
+    brandName: 'TaproFind',
+    descriptionLine1: 'තොරතුරු සොයන්න. සේවා ලබාගන්න.',
+    descriptionLine2: 'සියල්ල එකම තැනකින්.',
     getStarted: 'ආරම්භ කරන්න',
+    loginWithGoogle: 'Google ගිණුමෙන් පිවිසෙන්න',
     guest: 'අමුත්තෙකු ලෙස ඉදිරියට යන්න',
-    languageLabel: 'ඔබේ භාෂාව තෝරන්න',
+    logoA11y: 'TaproFind බහුභාෂා ලාංඡනය',
   },
   common: {
     ...strings.common,
@@ -31,23 +32,24 @@ export const si: AppStrings = {
   onboarding: {
     ...strings.onboarding,
     page1Counter: '1 / 2',
-    page1Title: 'පියවර 3කින් සේවා සොයන්න',
-    page1Subtitle: 'සිංහල, දෙමළ හෝ ඉංග්‍රීසි භාෂාවෙන් ඔබේ අවශ්‍යතාවය සොයන්න.',
+    page1Title: 'TaproFind සමඟ ආරම්භ කරන්න',
+    page1Subtitle: 'සේවා සහ තොරතුරු සොයා ගැනීමට පහසු පියවර',
+    skipForNow: 'දැනට මඟ හරින්න',
     page1Steps: [
       {
         stepNumber: 1,
-        title: 'ඔබේ ගැටලුව ඇතුළත් කරන්න',
-        description: '“passport” හෝ “උප්පැන්න” වැනි වචන සොයන්න.',
+        title: 'සොයන්න',
+        description: 'ඕනෑම ශ්‍රී ලංකා රජයේ සේවාවක් තත්පර කිහිපයකින් සොයා ගන්න.',
       },
       {
         stepNumber: 2,
-        title: 'වර්ගය අනුව පෙරන්න',
-        description: 'මාර්ගෝපදේශ, පෝරම සහ ගැසට් පහසුවෙන් වෙන්කර හඳුනාගන්න.',
+        title: 'සූදානම් වන්න',
+        description: 'අවශ්‍ය ලේඛන, ගාස්තු සහ යා යුතු ස්ථානය පරීක්ෂා කරන්න.',
       },
       {
         stepNumber: 3,
-        title: 'නිල පියවර බලන්න',
-        description: 'සුදුසුකම්, ලේඛන, ගාස්තු සහ නිල සබැඳි පරීක්ෂා කරන්න.',
+        title: 'සම්පූර්ණ කරන්න',
+        description: 'කාර්යය සාර්ථකව නිම කිරීමට පැහැදිලි පියවරෙන් පියවර උපදෙස් අනුගමනය කරන්න.',
       },
     ],
     page2Counter: '2 / 2',
@@ -216,12 +218,13 @@ export const si: AppStrings = {
 export const ta: AppStrings = {
   ...strings,
   welcome: {
-    tagline: 'பொதுச் சேவைகளுக்கான உங்கள் நுழைவாயில்.',
-    headline: 'இலங்கை, இனி எளிதாக.',
-    description: 'தகவல்களைத் தேடுங்கள். சேவைகளை அணுகுங்கள். அனைத்தும் ஒரே இடத்தில்.',
+    brandName: 'TaproFind',
+    descriptionLine1: 'தகவல்களைத் தேடுங்கள். சேவைகளை அணுகுங்கள்.',
+    descriptionLine2: 'அனைத்தும் ஒரே இடத்தில்.',
     getStarted: 'தொடங்குங்கள்',
+    loginWithGoogle: 'Google மூலம் உள்நுழையவும்',
     guest: 'விருந்தினராகத் தொடரவும்',
-    languageLabel: 'உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்',
+    logoA11y: 'TaproFind பன்மொழி சின்னம்',
   },
   common: {
     ...strings.common,
@@ -244,23 +247,24 @@ export const ta: AppStrings = {
   onboarding: {
     ...strings.onboarding,
     page1Counter: '1 / 2',
-    page1Title: '3 படிகளில் சேவைகளைத் தேடுங்கள்',
-    page1Subtitle: 'தமிழ், சிங்களம் அல்லது ஆங்கிலத்தில் உங்கள் தேவையைத் தேடுங்கள்.',
+    page1Title: 'TaproFind உடன் தொடங்குங்கள்',
+    page1Subtitle: 'சேவைகள் மற்றும் தகவல்களைக் கண்டறிய எளிய படிகள்',
+    skipForNow: 'இப்போது தவிர்',
     page1Steps: [
       {
         stepNumber: 1,
-        title: 'உங்கள் தேவையைத் தேடுங்கள்',
-        description: '“passport” அல்லது “பிறப்புச் சான்றிதழ்” எனத் தேடுங்கள்.',
+        title: 'தேடுங்கள்',
+        description: 'எந்த இலங்கை அரச சேவையையும் சில நொடிகளில் கண்டறியுங்கள்.',
       },
       {
         stepNumber: 2,
-        title: 'வகையின்படி வடிகட்டுங்கள்',
-        description: 'வழிகாட்டிகள், படிவங்கள், வர்த்தமானிகளை எளிதில் பிரியுங்கள்.',
+        title: 'தயாராகுங்கள்',
+        description: 'தேவையான ஆவணங்கள், கட்டணங்கள் மற்றும் செல்ல வேண்டிய இடத்தைச் சரிபார்க்கவும்.',
       },
       {
         stepNumber: 3,
-        title: 'அதிகாரப்பூர்வ படிகளைப் பாருங்கள்',
-        description: 'தகுதி, ஆவணங்கள், கட்டணங்கள் மற்றும் இணைப்புகளைப் பாருங்கள்.',
+        title: 'நிறைவு செய்யுங்கள்',
+        description: 'வேலையை முடிக்கத் தெளிவான படிப்படியான வழிமுறைகளைப் பின்பற்றுங்கள்.',
       },
     ],
     page2Counter: '2 / 2',

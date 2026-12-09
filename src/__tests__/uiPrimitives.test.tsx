@@ -95,19 +95,26 @@ describe('Taprofind UI primitives', () => {
     expect(onSeg).toHaveBeenCalledWith('si');
   });
 
-  it('maps Sinhala and Tamil font families across theme typography and fontFamilies', async () => {
+  it('keeps font families and typography metrics consistent across English, Sinhala, and Tamil', async () => {
+    usePreferencesStore.setState({ selectedLanguage: 'en' });
+    const enHook = await renderHook(() => useTheme());
+    const enHeadingFont = enHook.result.current.fontFamilies.headingBold;
+    const enBodyLineHeight = enHook.result.current.typography.body.lineHeight;
+    const enTitleFont = enHook.result.current.typography.largeTitle.fontFamily;
+    await enHook.unmount();
+
     usePreferencesStore.setState({ selectedLanguage: 'si' });
     const siHook = await renderHook(() => useTheme());
-    expect(siHook.result.current.fontFamilies.headingBold).toBe(fontFamilies.sinhalaBold);
-    expect(siHook.result.current.typography.largeTitle.fontFamily).toBe(fontFamilies.sinhalaMedium);
-    expect(siHook.result.current.typography.sectionTitle.fontFamily).toBe(fontFamilies.sinhalaMedium);
+    expect(siHook.result.current.fontFamilies.headingBold).toBe(enHeadingFont);
+    expect(siHook.result.current.typography.largeTitle.fontFamily).toBe(enTitleFont);
+    expect(siHook.result.current.typography.body.lineHeight).toBe(enBodyLineHeight);
     await siHook.unmount();
 
     usePreferencesStore.setState({ selectedLanguage: 'ta' });
     const taHook = await renderHook(() => useTheme());
-    expect(taHook.result.current.fontFamilies.headingBold).toBe(fontFamilies.tamilBold);
-    expect(taHook.result.current.typography.largeTitle.fontFamily).toBe(fontFamilies.tamilMedium);
-    expect(taHook.result.current.typography.sectionTitle.fontFamily).toBe(fontFamilies.tamilMedium);
+    expect(taHook.result.current.fontFamilies.headingBold).toBe(enHeadingFont);
+    expect(taHook.result.current.typography.largeTitle.fontFamily).toBe(enTitleFont);
+    expect(taHook.result.current.typography.body.lineHeight).toBe(enBodyLineHeight);
     await taHook.unmount();
 
     usePreferencesStore.setState({ selectedLanguage: 'en' });

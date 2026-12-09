@@ -1,18 +1,21 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { welcomeTokens } from '@/theme/tokens';
 import { useTheme, type Theme } from '@/theme/useTheme';
 
 export interface PaginationDotsProps {
   count: number;
   activeIndex: number;
+  inverse?: boolean;
 }
 
 export const PaginationDots = React.memo(function PaginationDots({
   count,
   activeIndex,
+  inverse = false,
 }: PaginationDotsProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, inverse), [theme, inverse]);
 
   return (
     <View
@@ -29,7 +32,7 @@ export const PaginationDots = React.memo(function PaginationDots({
   );
 });
 
-function createStyles(theme: Theme) {
+function createStyles(theme: Theme, inverse: boolean) {
   const styles = StyleSheet.create({
     container: {
       flexDirection: 'row',
@@ -41,13 +44,13 @@ function createStyles(theme: Theme) {
       width: theme.sizes.dotActiveWidth,
       height: theme.sizes.dotMd,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
+      backgroundColor: inverse ? welcomeTokens.white : theme.colors.actionPrimary,
     },
     inactiveDot: {
       width: theme.sizes.dotMd,
       height: theme.sizes.dotMd,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.dotInactive,
+      backgroundColor: inverse ? welcomeTokens.dotInactive : theme.colors.dotInactive,
     },
   });
   return styles;

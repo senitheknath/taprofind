@@ -90,11 +90,6 @@ export function SegmentedControl<T extends string>({
               numberOfLines={1}
               style={[
                 styles.label,
-                option.value === 'si'
-                  ? styles.sinhalaLabel
-                  : option.value === 'ta'
-                    ? styles.tamilLabel
-                    : styles.defaultLabel,
                 isSelected ? styles.selectedLabel : styles.unselectedLabel,
               ]}
             >
@@ -128,26 +123,16 @@ function createStyles(theme: Theme) {
     },
     segment: {
       flex: 1,
-      minHeight: theme.spacing.tapMin,
+      height: theme.spacing.tapMin,
       borderRadius: theme.radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: theme.spacing.sm,
     },
     label: {
+      fontFamily: theme.fontFamilies.bodyMedium,
       fontSize: theme.typography.agency.fontSize,
       lineHeight: theme.typography.agency.lineHeight,
-    },
-    defaultLabel: {
-      fontFamily: theme.fontFamilies.bodyMedium,
-    },
-    sinhalaLabel: {
-      fontFamily: theme.fontFamilies.sinhalaMedium,
-      lineHeight: theme.typography.sinhalaBody.lineHeight,
-    },
-    tamilLabel: {
-      fontFamily: theme.fontFamilies.tamilMedium,
-      lineHeight: theme.typography.tamilBody.lineHeight,
     },
     selectedLabel: {
       color: theme.colors.textOnPrimary,

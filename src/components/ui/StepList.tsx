@@ -1,15 +1,17 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { OnboardingStep } from '@/domain/types';
+import { welcomeTokens } from '@/theme/tokens';
 import { useTheme, type Theme } from '@/theme/useTheme';
 
 export interface StepListProps {
   steps: readonly OnboardingStep[];
+  tone?: 'theme' | 'welcome';
 }
 
-export const StepList = React.memo(function StepList({ steps }: StepListProps) {
+export const StepList = React.memo(function StepList({ steps, tone = 'theme' }: StepListProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, tone === 'welcome'), [theme, tone]);
 
   return (
     <View style={styles.container}>
@@ -36,7 +38,7 @@ export const StepList = React.memo(function StepList({ steps }: StepListProps) {
   );
 });
 
-function createStyles(theme: Theme) {
+function createStyles(theme: Theme, isWelcome: boolean) {
   const styles = StyleSheet.create({
     container: {
       width: '100%',
@@ -54,21 +56,21 @@ function createStyles(theme: Theme) {
       width: theme.sizes.stepCircle,
       height: theme.sizes.stepCircle,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
+      backgroundColor: isWelcome ? welcomeTokens.primaryBlue : theme.colors.actionPrimary,
       alignItems: 'center',
       justifyContent: 'center',
     },
     circleNumber: {
       ...theme.typography.meta,
       fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnPrimary,
+      color: isWelcome ? welcomeTokens.white : theme.colors.textOnPrimary,
       fontVariant: ['tabular-nums'],
     },
     connectorLine: {
       width: theme.sizes.trackWidth,
       flex: 1,
       minHeight: theme.spacing.lg,
-      backgroundColor: theme.colors.borderSubtle,
+      backgroundColor: isWelcome ? welcomeTokens.surfaceBorder : theme.colors.borderSubtle,
       marginVertical: theme.spacing.xs,
     },
     textCol: {
@@ -84,11 +86,11 @@ function createStyles(theme: Theme) {
     stepTitle: {
       ...theme.typography.cardTitle,
       fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
+      color: isWelcome ? welcomeTokens.darkNavy : theme.colors.textPrimary,
     },
     stepDescription: {
       ...theme.typography.footer,
-      color: theme.colors.textSecondary,
+      color: isWelcome ? welcomeTokens.surfaceTextMuted : theme.colors.textSecondary,
     },
   });
   return styles;

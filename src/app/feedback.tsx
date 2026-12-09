@@ -62,7 +62,7 @@ export default function FeedbackScreen() {
             label={t.auth.googleButton}
             iconName="User"
             pill
-            onPress={() => router.push('/login')}
+            onPress={() => router.push('/(onboarding)/welcome')}
           />
         </Card>
       </Screen>
