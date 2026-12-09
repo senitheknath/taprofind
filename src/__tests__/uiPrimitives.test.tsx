@@ -1,13 +1,27 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
 import { RecentSearchRow } from '@/components/features/RecentSearchRow';
+import { Card } from '@/components/ui/Card';
+import { DotBarChart, SplitBar } from '@/components/ui/DotBarChart';
 import { FilterTableBar } from '@/components/ui/FilterTable';
 import { ListRow } from '@/components/ui/ListRow';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { MarkdownText } from '@/components/ui/MarkdownText';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { StatNumber } from '@/components/ui/StatNumber';
+import { Toast } from '@/components/ui/Toast';
+import { strings } from '@/content/strings';
+import { usePreferencesStore } from '@/store/preferences';
+import { fontFamilies } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 describe('Taprofind UI primitives', () => {
+  afterEach(() => {
+    usePreferencesStore.setState({ selectedLanguage: 'en', themeMode: 'light' });
+  });
+
   it('renders LoadingState as accessible progress', async () => {
     const { getByRole } = await render(
       <LoadingState label="Syncing catalog..." />,
@@ -79,5 +93,64 @@ describe('Taprofind UI primitives', () => {
     expect(onSelectFilter).toHaveBeenCalledWith('guide');
     await fireEvent.press(getByText('Sinhala'));
     expect(onSeg).toHaveBeenCalledWith('si');
+  });
+
+  it('maps Sinhala and Tamil font families across theme typography and fontFamilies', async () => {
+    usePreferencesStore.setState({ selectedLanguage: 'si' });
+    const siHook = await renderHook(() => useTheme());
+    expect(siHook.result.current.fontFamilies.headingBold).toBe(fontFamilies.sinhalaBold);
+    expect(siHook.result.current.typography.largeTitle.fontFamily).toBe(fontFamilies.sinhalaMedium);
+    expect(siHook.result.current.typography.sectionTitle.fontFamily).toBe(fontFamilies.sinhalaMedium);
+    await siHook.unmount();
+
+    usePreferencesStore.setState({ selectedLanguage: 'ta' });
+    const taHook = await renderHook(() => useTheme());
+    expect(taHook.result.current.fontFamilies.headingBold).toBe(fontFamilies.tamilBold);
+    expect(taHook.result.current.typography.largeTitle.fontFamily).toBe(fontFamilies.tamilMedium);
+    expect(taHook.result.current.typography.sectionTitle.fontFamily).toBe(fontFamilies.tamilMedium);
+    await taHook.unmount();
+
+    usePreferencesStore.setState({ selectedLanguage: 'en' });
+  });
+
+  it('renders Card variants, StatNumber, DotBarChart, SplitBar, and Toast primitives', async () => {
+    const { getByText } = await render(
+      <>
+        <Card variant="dark">
+          <StatNumber value={12} delta="guides" caption="Published" tone="dark" />
+          <DotBarChart
+            items={[
+              { id: 'c1', label: 'ID', value: 8, highlighted: true },
+              { id: 'c2', label: 'Tax', value: 4 },
+            ]}
+            tooltipValue="8"
+            tone="dark"
+          />
+        </Card>
+        <Card variant="brand">
+          <SplitBar leftValue={3} rightValue={5} leftLabel="Done" rightLabel="Remaining" />
+        </Card>
+        <Toast visible message="Saved offline" tone="success" />
+      </>,
+    );
+
+    expect(getByText('12')).toBeTruthy();
+    expect(getByText('guides')).toBeTruthy();
+    expect(getByText('8')).toBeTruthy();
+    expect(getByText('Done')).toBeTruthy();
+    expect(getByText('Saved offline')).toBeTruthy();
+  });
+
+  it('renders bold markdown spans and alerts when an unapproved link cannot open', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { getByText } = await render(
+      <MarkdownText>Bring **NIC** or visit [Unofficial](https://example.com).</MarkdownText>,
+    );
+    const boldNode = getByText('NIC');
+    expect(boldNode.props.style).toEqual(expect.objectContaining({ fontFamily: fontFamilies.bodyBold }));
+
+    await fireEvent.press(getByText('Unofficial'));
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(strings.data.linkUnavailable));
+    alertSpy.mockRestore();
   });
 });

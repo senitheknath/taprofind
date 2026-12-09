@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DataState } from '@/components/ui/DataState';
@@ -9,7 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useStrings } from '@/content/useStrings';
 import type { LanguageCode } from '@/domain/types';
-import { getOrCreateProfile } from '@/repositories/profileRepository';
+import { useProfileQuery } from '@/hooks/useProfileSync';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import { useProfileSyncState } from '@/store/profileSync';
@@ -27,12 +26,7 @@ export default function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const sync = useProfileSyncState();
 
-  const profile = useQuery({
-    queryKey: [user?.uid, 'profile'],
-    enabled: !!user,
-    queryFn: () => getOrCreateProfile(user!.uid, language),
-    staleTime: 24 * 60 * 60_000,
-  });
+  const profile = useProfileQuery();
 
   const choose = (value: LanguageCode) => setLanguage(value);
   const syncError = profile.error ?? sync.error;

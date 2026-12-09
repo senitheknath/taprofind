@@ -5,6 +5,17 @@ import { getOrCreateProfile, changeProfileLanguage } from '@/repositories/profil
 import { useAuth } from '@/services/auth/AuthProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import { useProfileSyncState } from '@/store/profileSync';
+export function useProfileQuery() {
+  const { user } = useAuth();
+  const language = usePreferencesStore((state) => state.selectedLanguage);
+  return useQuery({
+    queryKey: [user?.uid, 'profile'],
+    enabled: !!user,
+    queryFn: () => getOrCreateProfile(user!.uid, language),
+    staleTime: 24 * 60 * 60_000,
+  });
+}
+
 export function useProfileSync() {
   const { user } = useAuth();
   const language = usePreferencesStore((state) => state.selectedLanguage);
@@ -14,8 +25,7 @@ export function useProfileSync() {
   const retry = useProfileSyncState((state) => state.retry);
   const setStatus = useProfileSyncState((state) => state.setStatus);
   const previousRetry = useRef(retry);
-  const profile = useQuery({ queryKey: [user?.uid, 'profile'], enabled: !!user,
-    queryFn: () => getOrCreateProfile(user!.uid, language), staleTime: 24 * 60 * 60_000 });
+  const profile = useProfileQuery();
   useEffect(() => {
     if (!user) { hydratedUid.current = null; failedLanguage.current = null; setStatus(false); return; }
     if (!profile.data) return;

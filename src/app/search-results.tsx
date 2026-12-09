@@ -20,18 +20,40 @@ import { sanitizeQuery } from '@/utils/sanitizeQuery';
 const TYPES = ['all', 'guide', 'form', 'gazette'] as const;
 
 export default function SearchResultsScreen() {
+  const params = useLocalSearchParams<{ q?: string; type?: string; browse?: string }>();
+  const initial = sanitizeQuery(typeof params.q === 'string' ? params.q : '');
+  const initialKind = TYPES.find((value) => value === params.type) ?? 'all';
+  const initialBrowse = params.browse === '1';
+  const routeKey = `${initial}|${initialKind}|${initialBrowse ? '1' : '0'}`;
+
+  return (
+    <SearchResultsContent
+      key={routeKey}
+      initial={initial}
+      initialKind={initialKind}
+      initialBrowse={initialBrowse}
+    />
+  );
+}
+
+function SearchResultsContent({
+  initial,
+  initialKind,
+  initialBrowse,
+}: {
+  initial: string;
+  initialKind: ServiceType | 'all';
+  initialBrowse: boolean;
+}) {
   const t = useStrings();
   const s = usePageStyles();
   const router = useRouter();
   const open = useOpenService();
   const { submitQuery } = useCitizenSearch();
-  const params = useLocalSearchParams<{ q?: string; type?: string; browse?: string }>();
-  const initial = sanitizeQuery(typeof params.q === 'string' ? params.q : '');
   const [input, setInput] = useState(initial);
   const [submitted, setSubmitted] = useState(initial);
-  const initialKind = TYPES.find((value) => value === params.type) ?? 'all';
   const [kind, setKind] = useState<ServiceType | 'all'>(initialKind);
-  const [browse, setBrowse] = useState(params.browse === '1');
+  const [browse, setBrowse] = useState(initialBrowse);
   const [sortAsc, setSortAsc] = useState(false);
 
   const valid = browse || parseCitizenQuery(submitted) !== null;
@@ -66,7 +88,10 @@ export default function SearchResultsScreen() {
     <View style={s.screen}>
       <AppHeader
         title={browse ? t.home.allGuides : t.tabs.search}
-        onBackPress={() => router.back()}
+        onBackPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/search');
+        }}
       >
         <SearchBar
           value={input}

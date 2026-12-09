@@ -1,21 +1,20 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Lexend_400Regular } from '@expo-google-fonts/lexend/400Regular';
+import { Lexend_500Medium } from '@expo-google-fonts/lexend/500Medium';
+import { Lexend_600SemiBold } from '@expo-google-fonts/lexend/600SemiBold';
+import { NotoSansSinhala_400Regular } from '@expo-google-fonts/noto-sans-sinhala/400Regular';
+import { NotoSansSinhala_500Medium } from '@expo-google-fonts/noto-sans-sinhala/500Medium';
+import { NotoSansSinhala_600SemiBold } from '@expo-google-fonts/noto-sans-sinhala/600SemiBold';
 import { NotoSansTamil_400Regular } from '@expo-google-fonts/noto-sans-tamil/400Regular';
+import { NotoSansTamil_500Medium } from '@expo-google-fonts/noto-sans-tamil/500Medium';
 import { NotoSansTamil_600SemiBold } from '@expo-google-fonts/noto-sans-tamil/600SemiBold';
-import { NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil/700Bold';
-import { Poppins_400Regular } from '@expo-google-fonts/poppins/400Regular';
-import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
-import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
-import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
-import { Yaldevi_400Regular } from '@expo-google-fonts/yaldevi/400Regular';
-import { Yaldevi_600SemiBold } from '@expo-google-fonts/yaldevi/600SemiBold';
-import { Yaldevi_700Bold } from '@expo-google-fonts/yaldevi/700Bold';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { queryClient } from '@/cache/queryClient';
 import { DataState } from '@/components/ui/DataState';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -47,23 +46,22 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { user, loading } = useAuth();
+  const { user, guest, loading } = useAuth();
   useProfileSync();
   const sync = useContentSync();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [fontsLoaded] = useFonts({
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
-    Yaldevi_400Regular,
-    Yaldevi_600SemiBold,
-    Yaldevi_700Bold,
+    Lexend_400Regular,
+    Lexend_500Medium,
+    Lexend_600SemiBold,
+    NotoSansSinhala_400Regular,
+    NotoSansSinhala_500Medium,
+    NotoSansSinhala_600SemiBold,
     NotoSansTamil_400Regular,
+    NotoSansTamil_500Medium,
     NotoSansTamil_600SemiBold,
-    NotoSansTamil_700Bold,
   });
 
   if (!fontsLoaded || loading) {
@@ -72,15 +70,19 @@ function RootNavigator() {
 
   return (
     <>
-      <StatusBar style="dark" />
-      {user && sync.error ? <DataState error={sync.error} onRetry={sync.retry} /> : null}
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      {user && sync.error ? (
+        <SafeAreaView edges={['top']} style={styles.syncErrorBanner}>
+          <DataState error={sync.error} onRetry={sync.retry} />
+        </SafeAreaView>
+      ) : null}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />
         </Stack.Protected>
-        <Stack.Protected guard={!!user}>
+        <Stack.Protected guard={!!user || guest}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
           <Stack.Screen name="search-results" />
           <Stack.Screen name="category/[id]" />
@@ -108,6 +110,11 @@ function createStyles(theme: Theme) {
     loadingFallback: {
       flex: 1,
       backgroundColor: theme.colors.bgCanvas,
+    },
+    syncErrorBanner: {
+      backgroundColor: theme.colors.bgCanvas,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.xs,
     },
   });
   return styles;

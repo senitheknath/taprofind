@@ -20,8 +20,11 @@ export default function CategoryDetailScreen() {
   const router = useRouter();
   const open = useOpenService();
   const params = useLocalSearchParams<{ id?: string }>();
-  const category = useCategory(typeof params.id === 'string' ? params.id : '');
-  const [filter, setFilter] = useState('all');
+  const categoryParam = typeof params.id === 'string' ? params.id : '';
+  const category = useCategory(categoryParam);
+  const [filterState, setFilterState] = useState({ id: categoryParam, filter: 'all' });
+  const filter = filterState.id === categoryParam ? filterState.filter : 'all';
+  const setFilter = (next: string) => setFilterState({ id: categoryParam, filter: next });
   const [sortAsc, setSortAsc] = useState(false);
 
   const result = useCategoryServices(category.data?.id ?? '', filter);
@@ -51,7 +54,10 @@ export default function CategoryDetailScreen() {
             ? `${category.data.guideCount} ${t.categories.guidesSuffix}`
             : undefined
         }
-        onBackPress={() => router.back()}
+        onBackPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/categories');
+        }}
       />
       <FlatList
         data={displayedItems}

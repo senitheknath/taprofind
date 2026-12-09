@@ -39,7 +39,17 @@ export type IconName =
   | 'User'
   | 'BarChart'
   | 'Info'
-  | 'Sliders';
+  | 'Sliders'
+  | 'BookOpen'
+  | 'Bell'
+  | 'TrendingUp'
+  | 'HelpCircle'
+  | 'ListChecks'
+  | 'Car'
+  | 'Briefcase'
+  | 'CreditCard'
+  | 'Sun'
+  | 'Moon';
 
 export interface CategoryFilterChip {
   id: string;

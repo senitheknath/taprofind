@@ -51,3 +51,11 @@ export function useSaveGuide() {
     return user.uid;
   }, onSuccess: (uid, entry) => refreshSavedQueries(uid, entry.catalogId) });
 }
+export function useRemoveSavedGuide() {
+  const { user } = useAuth();
+  return useMutation({ mutationFn: async (catalogId: string) => {
+    if (!user) throw new Error('Sign in to manage saved guides.');
+    await removeSavedGuide(user.uid, catalogId);
+    return user.uid;
+  }, onSuccess: (uid, catalogId) => refreshSavedQueries(uid, catalogId) });
+}

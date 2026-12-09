@@ -112,7 +112,7 @@ function createStyles(theme: Theme) {
     track: {
       position: 'relative',
       flexDirection: 'row',
-      backgroundColor: theme.colors.bgField,
+      backgroundColor: theme.colors.bgSurface,
       borderRadius: theme.radius.pill,
       padding: theme.spacing.xs,
       borderWidth: theme.border.hairline,
@@ -139,14 +139,14 @@ function createStyles(theme: Theme) {
       lineHeight: theme.typography.agency.lineHeight,
     },
     defaultLabel: {
-      fontFamily: theme.fontFamilies.headingSemiBold,
+      fontFamily: theme.fontFamilies.bodyMedium,
     },
     sinhalaLabel: {
-      fontFamily: theme.fontFamilies.sinhalaSemiBold,
+      fontFamily: theme.fontFamilies.sinhalaMedium,
       lineHeight: theme.typography.sinhalaBody.lineHeight,
     },
     tamilLabel: {
-      fontFamily: theme.fontFamilies.tamilSemiBold,
+      fontFamily: theme.fontFamilies.tamilMedium,
       lineHeight: theme.typography.tamilBody.lineHeight,
     },
     selectedLabel: {

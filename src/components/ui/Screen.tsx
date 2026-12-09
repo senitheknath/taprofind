@@ -12,18 +12,16 @@ export function usePageStyles() {
     () =>
       StyleSheet.create({
         screen: { flex: 1, backgroundColor: t.colors.bgCanvas },
-        body: { padding: t.spacing.lg, gap: t.spacing.lg, paddingBottom: t.spacing['2xl'] },
-        text: { ...t.typography.body, color: t.colors.textPrimary },
-        secondary: { ...t.typography.meta, color: t.colors.textMuted },
+        body: { padding: t.spacing.lg, gap: t.spacing.md, paddingBottom: t.spacing['3xl'] },
+        text: { ...t.typography.body, color: t.colors.textBody },
+        secondary: { ...t.typography.caption, color: t.colors.textMuted },
         title: { ...t.typography.sectionTitle, color: t.colors.textPrimary },
         input: {
           ...t.typography.body,
           color: t.colors.textPrimary,
           backgroundColor: t.colors.bgField,
           padding: t.spacing.md,
-          borderWidth: t.border.hairline,
-          borderColor: t.colors.borderSubtle,
-          borderRadius: t.radius.md,
+          borderRadius: t.radius.lg,
           minHeight: t.sizes.inputMinHeight,
           textAlignVertical: 'top',
         },
@@ -58,7 +56,14 @@ export function Screen({
         title={title}
         subtitle={subtitle}
         eyebrow={eyebrow}
-        onBackPress={back ? () => router.back() : undefined}
+        onBackPress={
+          back
+            ? () => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)');
+              }
+            : undefined
+        }
         onMenuPress={!back && sidebar ? sidebar.openSidebar : undefined}
         rightSlot={rightSlot}
       />

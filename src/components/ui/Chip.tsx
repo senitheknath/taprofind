@@ -7,13 +7,19 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import type { IconName } from '@/domain/types';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
+import { Icon } from './Icon';
+
+export type ChipTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
 
 export interface ChipProps {
   label: string;
   selected?: boolean;
   variant?: 'filter' | 'soft' | 'popular';
+  tone?: ChipTone;
+  iconName?: IconName;
   dotTone?: 'primary' | 'neutral' | 'danger';
   count?: number;
   onPress?: () => void;
@@ -23,10 +29,16 @@ export interface ChipProps {
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
+/**
+ * Full-pill chip supporting flat white/ink filter states and pastel semantic pairs
+ * (success, warning, danger, brand, neutral) with >=44px touch targets when interactive.
+ */
 export const Chip = React.memo(function Chip({
   label,
   selected = false,
   variant = 'filter',
+  tone,
+  iconName,
   dotTone,
   count,
   onPress,
@@ -44,7 +56,12 @@ export const Chip = React.memo(function Chip({
 
   const handlePressIn = () => {
     if (!onPress || reducedMotion) return;
-    scale.set(withTiming(theme.motion.pressScale, { duration: theme.motion.duration.press, easing: EASE_OUT }));
+    scale.set(
+      withTiming(theme.motion.pressScale, {
+        duration: theme.motion.duration.press,
+        easing: EASE_OUT,
+      }),
+    );
   };
 
   const handlePressOut = () => {
@@ -59,22 +76,42 @@ export const Chip = React.memo(function Chip({
   };
 
   const pillVariantStyle =
-    variant === 'popular'
-      ? styles.popularPill
-      : variant === 'soft'
-        ? styles.softPill
-        : selected
-          ? styles.selectedFilterPill
-          : styles.unselectedFilterPill;
+    tone === 'success'
+      ? styles.successPill
+      : tone === 'warning'
+        ? styles.warningPill
+        : tone === 'danger'
+          ? styles.dangerPill
+          : tone === 'brand'
+            ? styles.softPill
+            : tone === 'neutral'
+              ? styles.popularPill
+              : variant === 'popular'
+                ? styles.popularPill
+                : variant === 'soft'
+                  ? styles.softPill
+                  : selected
+                    ? styles.selectedFilterPill
+                    : styles.unselectedFilterPill;
 
   const textVariantStyle =
-    variant === 'popular'
-      ? styles.popularText
-      : variant === 'soft'
-        ? styles.softText
-        : selected
-          ? styles.selectedFilterText
-          : styles.unselectedFilterText;
+    tone === 'success'
+      ? styles.successText
+      : tone === 'warning'
+        ? styles.warningText
+        : tone === 'danger'
+          ? styles.dangerText
+          : tone === 'brand'
+            ? styles.softText
+            : tone === 'neutral'
+              ? styles.popularText
+              : variant === 'popular'
+                ? styles.popularText
+                : variant === 'soft'
+                  ? styles.softText
+                  : selected
+                    ? styles.selectedFilterText
+                    : styles.unselectedFilterText;
 
   const dotStyle =
     dotTone === 'danger'
@@ -82,6 +119,37 @@ export const Chip = React.memo(function Chip({
       : dotTone === 'primary'
         ? styles.dotPrimary
         : styles.dotNeutral;
+
+  const iconColor =
+    selected && !tone && variant === 'filter'
+      ? theme.colors.textOnPrimary
+      : tone === 'brand' || variant === 'soft'
+        ? theme.colors.actionPrimary
+        : theme.colors.textPrimary;
+
+  const pillContent = (
+    <View style={[styles.pillBase, pillVariantStyle]}>
+      {iconName ? <Icon name={iconName} size={theme.sizes.iconSm} color={iconColor} /> : null}
+      {dotTone ? <View style={[styles.dot, dotStyle]} /> : null}
+      <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={[styles.labelBase, textVariantStyle]}>
+        {label}
+      </Text>
+      {typeof count === 'number' ? (
+        <View style={[styles.countChip, selected && styles.countChipSelected]}>
+          <Text
+            maxFontSizeMultiplier={1.2}
+            style={[styles.countText, selected && styles.countTextSelected]}
+          >
+            {count}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) {
+    return <View testID={testID}>{pillContent}</View>;
+  }
 
   return (
     <Animated.View style={animatedStyle}>
@@ -95,22 +163,7 @@ export const Chip = React.memo(function Chip({
         accessibilityState={{ selected }}
         style={styles.touchTarget}
       >
-        <View style={[styles.pillBase, pillVariantStyle]}>
-          {dotTone ? <View style={[styles.dot, dotStyle]} /> : null}
-          <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={[styles.labelBase, textVariantStyle]}>
-            {label}
-          </Text>
-          {typeof count === 'number' ? (
-            <View style={[styles.countChip, selected && styles.countChipSelected]}>
-              <Text
-                maxFontSizeMultiplier={1.2}
-                style={[styles.countText, selected && styles.countTextSelected]}
-              >
-                {count}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        {pillContent}
       </Pressable>
     </Animated.View>
   );
@@ -126,12 +179,13 @@ function createStyles(theme: Theme) {
     pillBase: {
       flexDirection: 'row',
       borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm + theme.spacing.xxs,
       borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
     selectedFilterPill: {
       backgroundColor: theme.colors.actionPrimary,
@@ -142,12 +196,19 @@ function createStyles(theme: Theme) {
       borderColor: theme.colors.borderSubtle,
     },
     softPill: {
-      backgroundColor: theme.colors.actionPrimarySoft,
-      borderColor: theme.colors.borderAccent,
+      backgroundColor: theme.colors.brand100,
     },
     popularPill: {
       backgroundColor: theme.colors.bgField,
-      borderColor: theme.colors.borderSubtle,
+    },
+    successPill: {
+      backgroundColor: theme.colors.semanticSuccessBg,
+    },
+    warningPill: {
+      backgroundColor: theme.colors.semanticWarningBg,
+    },
+    dangerPill: {
+      backgroundColor: theme.colors.semanticDangerBg,
     },
     dot: {
       width: theme.sizes.dotSm,
@@ -164,8 +225,7 @@ function createStyles(theme: Theme) {
       backgroundColor: theme.colors.semanticDanger,
     },
     labelBase: {
-      ...theme.typography.footer,
-      fontFamily: theme.fontFamilies.bodyMedium,
+      ...theme.typography.agency,
     },
     selectedFilterText: {
       color: theme.colors.textOnPrimary,
@@ -176,28 +236,35 @@ function createStyles(theme: Theme) {
     },
     softText: {
       color: theme.colors.textLink,
-      fontFamily: theme.fontFamilies.bodyMedium,
     },
     popularText: {
       color: theme.colors.textPrimary,
-      fontFamily: theme.fontFamilies.bodyMedium,
+    },
+    successText: {
+      color: theme.colors.semanticSuccess,
+    },
+    warningText: {
+      color: theme.colors.semanticWarning,
+    },
+    dangerText: {
+      color: theme.colors.semanticDanger,
     },
     countChip: {
-      borderRadius: theme.radius.xs,
+      borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.bgField,
-      paddingHorizontal: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xxs,
     },
     countChipSelected: {
-      backgroundColor: theme.colors.brandBlueTint12,
+      backgroundColor: theme.colors.bgHeroDarkSoft,
     },
     countText: {
       ...theme.typography.meta,
-      color: theme.colors.textSecondary,
+      color: theme.colors.textMuted,
       fontVariant: ['tabular-nums'],
     },
     countTextSelected: {
-      color: theme.colors.textOnPrimary,
+      color: theme.colors.textOnDark,
     },
   });
   return styles;

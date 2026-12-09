@@ -18,9 +18,11 @@ export interface SearchBarProps {
   accessibilityLabel?: string;
 }
 
+export type SearchFieldProps = SearchBarProps;
+
 /**
- * Uber-inspired rounded pill search well with bold search glyph and optional
- * nested right pill switcher (e.g. language or filter dropdown pill).
+ * Clean Apple-style search field with subtle grey fill (#EEF1F4), 16px radius,
+ * thin-outline 20px search icon, and optional trailing filter or language pill.
  */
 export const SearchBar = React.memo(function SearchBar({
   value = '',
@@ -42,7 +44,7 @@ export const SearchBar = React.memo(function SearchBar({
   return (
     <View style={styles.container}>
       <View style={styles.searchIconWrapper}>
-        <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.textPrimary} strokeWidth={2} />
+        <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.textMuted} />
       </View>
 
       <TextInput
@@ -55,7 +57,7 @@ export const SearchBar = React.memo(function SearchBar({
         autoCorrect={false}
         autoCapitalize="none"
         maxLength={MAX_QUERY_LENGTH}
-        maxFontSizeMultiplier={1.25}
+        maxFontSizeMultiplier={1.3}
         accessibilityLabel={accessibilityLabel ?? resolvedPlaceholder}
         style={styles.input}
       />
@@ -71,11 +73,10 @@ export const SearchBar = React.memo(function SearchBar({
           style={({ pressed }) => [styles.rightPillTouch, pressed && styles.pressed]}
         >
           <View style={styles.rightPill}>
-            <Icon name="Globe" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-            <Text maxFontSizeMultiplier={1.15} style={styles.rightPillText}>
+            <Icon name="Globe" size={theme.sizes.iconSm} color={theme.colors.actionPrimary} />
+            <Text maxFontSizeMultiplier={1.2} style={styles.rightPillText}>
               {rightChipLabel}
             </Text>
-            <Icon name="ChevronDown" size={theme.sizes.iconXs} color={theme.colors.textSecondary} />
           </View>
         </Pressable>
       ) : onPressFilter ? (
@@ -88,12 +89,14 @@ export const SearchBar = React.memo(function SearchBar({
           accessibilityLabel={strings.header.filterA11y}
           style={({ pressed }) => [styles.actionIconButton, pressed && styles.pressed]}
         >
-          <Icon name="Sliders" size={theme.sizes.iconMd} color={theme.colors.textSecondary} />
+          <Icon name="Sliders" size={theme.sizes.iconMd} color={theme.colors.textPrimary} />
         </Pressable>
       ) : null}
     </View>
   );
 });
+
+export const SearchField = SearchBar;
 
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
@@ -101,11 +104,11 @@ function createStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: theme.colors.bgField,
-      borderRadius: theme.radius.pill,
+      borderRadius: theme.radius.lg,
       paddingLeft: theme.spacing.lg,
       paddingRight: theme.spacing.xs,
       minHeight: theme.spacing.tapMin + theme.spacing.xs,
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
     searchIconWrapper: {
       alignItems: 'center',
@@ -115,7 +118,7 @@ function createStyles(theme: Theme) {
       flex: 1,
       minHeight: theme.spacing.tapMin,
       paddingVertical: theme.spacing.sm,
-      ...theme.typography.cardTitle,
+      ...theme.typography.body,
       color: theme.colors.textPrimary,
     },
     actionIconButton: {
@@ -123,7 +126,7 @@ function createStyles(theme: Theme) {
       minHeight: theme.spacing.tapMin,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: theme.radius.pill,
+      borderRadius: theme.radius.md,
     },
     rightPillTouch: {
       minHeight: theme.spacing.tapMin,
@@ -137,15 +140,11 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.xs,
       backgroundColor: theme.colors.bgSurface,
       borderRadius: theme.radius.pill,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      ...theme.elevation.floating,
+      paddingVertical: theme.spacing.xs,
     },
     rightPillText: {
       ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
     },
     pressed: {

@@ -10,22 +10,24 @@ export interface ListRowProps {
   title: string;
   subtitle?: string;
   rightLabel?: string;
-  iconTone?: 'soft' | 'solid';
+  iconTone?: 'neutral' | 'soft' | 'solid';
+  trailingIcon?: 'ChevronRight' | 'ArrowUpRight' | 'none';
   onPress: () => void;
   showDivider?: boolean;
   accessibilityLabel?: string;
 }
 
 /**
- * Apple iOS Settings style grouped row with leading icon badge, optional
- * trailing detail label, chevron, and text-aligned inset hairline divider.
+ * Reference-style list row: 40px rounded thumbnail on the left (14px radius),
+ * left-aligned title, muted secondary line, and clean trailing chevron or arrow-up-right.
  */
 export const ListRow = React.memo(function ListRow({
   iconName,
   title,
   subtitle,
   rightLabel,
-  iconTone = 'soft',
+  iconTone = 'neutral',
+  trailingIcon = 'ChevronRight',
   onPress,
   showDivider = false,
   accessibilityLabel,
@@ -35,6 +37,7 @@ export const ListRow = React.memo(function ListRow({
 
   const computedA11yLabel = accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title);
   const isSolid = iconTone === 'solid';
+  const isSoft = iconTone === 'soft';
 
   return (
     <View>
@@ -47,11 +50,22 @@ export const ListRow = React.memo(function ListRow({
         accessibilityLabel={computedA11yLabel}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
-        <View style={[styles.iconContainer, isSolid ? styles.solidIconBox : styles.softIconBox]}>
+        <View
+          style={[
+            styles.iconContainer,
+            isSolid ? styles.solidIconBox : isSoft ? styles.softIconBox : styles.neutralIconBox,
+          ]}
+        >
           <Icon
             name={iconName}
             size={theme.sizes.iconMd}
-            color={isSolid ? theme.colors.textOnPrimary : theme.colors.actionPrimary}
+            color={
+              isSolid
+                ? theme.colors.textOnPrimary
+                : isSoft
+                  ? theme.colors.actionPrimary
+                  : theme.colors.textPrimary
+            }
           />
         </View>
         <View style={styles.textContainer}>
@@ -69,7 +83,9 @@ export const ListRow = React.memo(function ListRow({
             {rightLabel}
           </Text>
         ) : null}
-        <Icon name="ChevronRight" size={theme.sizes.iconSm} color={theme.colors.textMuted} />
+        {trailingIcon !== 'none' ? (
+          <Icon name={trailingIcon} size={theme.sizes.iconSm} color={theme.colors.textMuted} />
+        ) : null}
       </Pressable>
       {showDivider ? <View style={styles.insetDivider} /> : null}
     </View>
@@ -79,7 +95,7 @@ export const ListRow = React.memo(function ListRow({
 function createStyles(theme: Theme) {
   const styles = StyleSheet.create({
     row: {
-      minHeight: theme.spacing.tapMin + theme.spacing.sm,
+      minHeight: theme.spacing.tapMin + theme.spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: theme.spacing.lg,
@@ -94,12 +110,15 @@ function createStyles(theme: Theme) {
     iconContainer: {
       width: theme.sizes.iconBox,
       height: theme.sizes.iconBox,
-      borderRadius: theme.radius.sm,
+      borderRadius: theme.radius.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    neutralIconBox: {
+      backgroundColor: theme.colors.bgField,
+    },
     softIconBox: {
-      backgroundColor: theme.colors.brandBlueTint9,
+      backgroundColor: theme.colors.actionPrimarySoft,
     },
     solidIconBox: {
       backgroundColor: theme.colors.actionPrimary,
@@ -109,17 +128,17 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.xxs,
     },
     title: {
-      ...theme.typography.cardTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
+      ...theme.typography.bodyMedium,
       color: theme.colors.textPrimary,
     },
     subtitle: {
-      ...theme.typography.footer,
+      ...theme.typography.caption,
       color: theme.colors.textMuted,
     },
     rightLabel: {
-      ...theme.typography.footer,
+      ...theme.typography.caption,
       color: theme.colors.textMuted,
+      fontVariant: ['tabular-nums'],
     },
     pressed: {
       backgroundColor: theme.colors.bgHover,

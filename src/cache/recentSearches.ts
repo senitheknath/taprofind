@@ -18,3 +18,9 @@ export function rememberSearch(uid: string, raw: string) {
   });
   return writeQueue;
 }
+export function clearRecentSearches(uid: string) {
+  writeQueue = writeQueue.catch(() => undefined).then(async () => {
+    await AsyncStorage.removeItem('taprofind:content:v1:' + uid + ':recent');
+  });
+  return writeQueue;
+}

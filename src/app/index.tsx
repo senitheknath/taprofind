@@ -7,7 +7,7 @@ import { usePreferencesStore } from '@/store/preferences';
 import { useTheme, type Theme } from '@/theme/useTheme';
 
 export default function IndexRedirect() {
-  const { user } = useAuth();
+  const { user, guest } = useAuth();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const hasCompletedOnboarding = usePreferencesStore((s) => s.hasCompletedOnboarding);
@@ -22,7 +22,7 @@ export default function IndexRedirect() {
   }
 
   if (hasCompletedOnboarding) {
-    return <Redirect href={user ? '/(tabs)' : '/login'} />;
+    return <Redirect href={user || guest ? '/(tabs)' : '/login'} />;
   }
 
   return <Redirect href="/(onboarding)/language" />;

@@ -125,14 +125,6 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       gap: theme.spacing.xs,
     },
-    iconActionBtn: {
-      minWidth: theme.spacing.tapMin,
-      minHeight: theme.spacing.tapMin,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgField,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     avatarTouch: {
       minWidth: theme.spacing.tapMin,
       minHeight: theme.spacing.tapMin,

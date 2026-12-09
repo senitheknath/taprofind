@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -14,7 +14,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useStrings } from '@/content/useStrings';
 import { idSchema } from '@/domain/public';
 import { useGuide } from '@/hooks/useGuide';
-import { useSaveGuide, useSavedMembership } from '@/hooks/useSaved';
+import { useRemoveSavedGuide, useSaveGuide, useSavedMembership } from '@/hooks/useSaved';
 import { useAuth } from '@/services/auth/AuthProvider';
 import { useTheme, type Theme } from '@/theme/useTheme';
 import { callNumber } from '@/utils/callNumber';
@@ -27,6 +27,10 @@ function formatRelatedLabel(catalogId: string): string {
     .replace(/^gd_/, '')
     .replace(/[_-]+/g, ' ')
     .trim();
+}
+
+function getDisplayImageUrl(rawUrl: string): string | null {
+  return rawUrl.startsWith('https://') ? rawUrl : null;
 }
 
 /**
@@ -49,14 +53,17 @@ export default function GuideScreen() {
   const valid = idSchema.safeParse(id);
   const result = useGuide(valid.success ? valid.data : '');
   const save = useSaveGuide();
+  const removeSaved = useRemoveSavedGuide();
   const resetSave = save.reset;
+  const resetRemoveSaved = removeSaved.reset;
 
   const [collapsedSteps, setCollapsedSteps] = useState<Map<string, boolean>>(() => new Map());
   const [openFaqs, setOpenFaqs] = useState<Map<string, boolean>>(() => new Map());
 
   useEffect(() => {
     resetSave();
-  }, [id, resetSave]);
+    resetRemoveSaved();
+  }, [id, resetSave, resetRemoveSaved]);
 
   const errorCode = (result.error as { code?: string } | null)?.code?.split('/').at(-1);
   const unavailable = !valid.success || errorCode === 'not-found' || errorCode === 'permission-denied';
@@ -88,13 +95,35 @@ export default function GuideScreen() {
     ? [guide.title, guide.catalog.sourceUrl].filter(Boolean).join('\n')
     : '';
 
+  const handleOpenExternalUrl = useCallback(
+    (url: string) => {
+      void safeOpenUrl(url).then((opened) => {
+        if (!opened) Alert.alert(t.data.linkUnavailable);
+      });
+    },
+    [t.data.linkUnavailable],
+  );
+
+  const handleCallNumber = useCallback(
+    (phone: string) => {
+      void callNumber(phone).then((opened) => {
+        if (!opened) Alert.alert(t.data.linkUnavailable);
+      });
+    },
+    [t.data.linkUnavailable],
+  );
+
   const handleSavePress = () => {
     if (!guide) return;
     if (!user) {
       router.push('/login');
       return;
     }
-    save.mutate(guide.catalog);
+    if (isAlreadySaved) {
+      removeSaved.mutate(guide.catalogId);
+    } else {
+      save.mutate(guide.catalog);
+    }
   };
 
   const handleSharePress = () => {
@@ -161,7 +190,7 @@ export default function GuideScreen() {
               pill
               size="sm"
               iconName={isAlreadySaved ? 'Check' : 'Bookmark'}
-              disabled={save.isPending || membership.status !== 'unsaved'}
+              disabled={save.isPending || removeSaved.isPending || membership.status === 'unknown'}
               onPress={handleSavePress}
             />
           </View>
@@ -178,9 +207,15 @@ export default function GuideScreen() {
       {guide ? (
         <>
           <DataState
-            loading={save.isPending}
-            error={save.error ?? membership.error}
-            onRetry={save.error ? () => save.mutate(guide.catalog) : membership.refresh}
+            loading={save.isPending || removeSaved.isPending}
+            error={save.error ?? removeSaved.error ?? membership.error}
+            onRetry={
+              save.error
+                ? () => save.mutate(guide.catalog)
+                : removeSaved.error
+                  ? () => removeSaved.mutate(guide.catalogId)
+                  : membership.refresh
+            }
           />
 
           {/* Citizen Hero Card */}
@@ -254,7 +289,7 @@ export default function GuideScreen() {
                 iconName="ExternalLink"
                 pill
                 onPress={() => {
-                  void safeOpenUrl(guide.catalog.sourceUrl);
+                  handleOpenExternalUrl(guide.catalog.sourceUrl);
                 }}
               />
             ) : null}
@@ -294,24 +329,28 @@ export default function GuideScreen() {
           ))}
 
           {/* Media Blocks */}
-          {groupedBlocks.media.map((block) => (
-            <Card key={block.id} style={styles.mediaCard} noPadding>
-              {block.imageUrl ? (
-                <Image
-                  accessibilityIgnoresInvertColors
-                  source={{ uri: block.imageUrl }}
-                  style={s.image}
-                  accessible={!!block.alt}
-                  accessibilityLabel={block.alt || block.title || undefined}
-                />
-              ) : null}
-              {(block.title || block.alt) ? (
-                <View style={styles.mediaCaptionBox}>
-                  <Text style={styles.mediaCaption}>{block.title || block.alt}</Text>
-                </View>
-              ) : null}
-            </Card>
-          ))}
+          {groupedBlocks.media.map((block) => {
+            const mediaUri = getDisplayImageUrl(block.imageUrl);
+            if (!mediaUri && !block.title && !block.alt) return null;
+            return (
+              <Card key={block.id} style={styles.mediaCard} noPadding>
+                {mediaUri ? (
+                  <Image
+                    accessibilityIgnoresInvertColors
+                    source={{ uri: mediaUri }}
+                    style={s.image}
+                    accessible={!!block.alt}
+                    accessibilityLabel={block.alt || block.title || undefined}
+                  />
+                ) : null}
+                {(block.title || block.alt) ? (
+                  <View style={styles.mediaCaptionBox}>
+                    <Text style={styles.mediaCaption}>{block.title || block.alt}</Text>
+                  </View>
+                ) : null}
+              </Card>
+            );
+          })}
 
           {/* Eligibility & Expected Outcome (Apple Grouped Card) */}
           {(guide.eligibility.length > 0 || !!guide.outcome) ? (
@@ -367,7 +406,7 @@ export default function GuideScreen() {
                           variant="link"
                           iconName="ExternalLink"
                           onPress={() => {
-                            void safeOpenUrl(doc.url);
+                            handleOpenExternalUrl(doc.url);
                           }}
                         />
                       ) : null}
@@ -422,10 +461,10 @@ export default function GuideScreen() {
                             </View>
                           ))}
 
-                          {step.imageUrl ? (
+                          {getDisplayImageUrl(step.imageUrl) ? (
                             <Image
                               accessibilityIgnoresInvertColors
-                              source={{ uri: step.imageUrl }}
+                              source={{ uri: getDisplayImageUrl(step.imageUrl)! }}
                               style={s.image}
                               accessible={!!step.alt}
                               accessibilityLabel={step.alt || undefined}
@@ -440,7 +479,7 @@ export default function GuideScreen() {
                               size="sm"
                               iconName="ExternalLink"
                               onPress={() => {
-                                void safeOpenUrl(step.url);
+                                handleOpenExternalUrl(step.url);
                               }}
                             />
                           ) : null}
@@ -453,7 +492,7 @@ export default function GuideScreen() {
                               size="sm"
                               iconName="Phone"
                               onPress={() => {
-                                void callNumber(step.phone);
+                                handleCallNumber(step.phone);
                               }}
                             />
                           ) : null}
@@ -502,7 +541,7 @@ export default function GuideScreen() {
                         size="sm"
                         iconName="Phone"
                         onPress={() => {
-                          void callNumber(contact.phone);
+                          handleCallNumber(contact.phone);
                         }}
                       />
                     ) : null}
@@ -512,7 +551,7 @@ export default function GuideScreen() {
                         variant="link"
                         iconName="ExternalLink"
                         onPress={() => {
-                          void safeOpenUrl(contact.url);
+                          handleOpenExternalUrl(contact.url);
                         }}
                       />
                     ) : null}
@@ -571,7 +610,7 @@ export default function GuideScreen() {
                     iconName="ExternalLink"
                     title={src.title}
                     onPress={() => {
-                      void safeOpenUrl(src.url);
+                      handleOpenExternalUrl(src.url);
                     }}
                     showDivider={idx < guide.sources.length - 1}
                   />

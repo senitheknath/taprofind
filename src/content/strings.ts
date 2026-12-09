@@ -18,6 +18,14 @@ export const strings = {
     errorTitle: 'Something went wrong',
     errorMessage: 'An unexpected error occurred. Please try again.',
   },
+  welcome: {
+    tagline: 'Your gateway to public services.',
+    headline: 'Sri Lanka, simplified.',
+    description: 'Find information. Access services. All in one place.',
+    getStarted: 'Get started',
+    guest: 'Continue as guest',
+    languageLabel: 'Choose your language',
+  },
   languageSelect: {
     labelLine1: 'Language · භාෂාව ·',
     labelLine2: 'மொழி',

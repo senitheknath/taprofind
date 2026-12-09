@@ -8,15 +8,17 @@ import { GUEST_SCOPE } from './useBootstrap';
 export function useCatalog(filter: CatalogFilter, enabled = true) {
   const { user, setupError } = useAuth();
   const scope = user?.uid ?? GUEST_SCOPE;
+  const queryEnabled = !!user && enabled && !setupError;
   const result = useInfiniteQuery({
     queryKey: [scope, 'catalog', filter],
-    enabled: !!user && enabled && !setupError,
+    enabled: queryEnabled,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) => getCatalogPage(scope, filter, pageParam),
     getNextPageParam: (page) => page.data.nextCursor ?? undefined,
   });
   return {
     ...result,
+    isPending: queryEnabled && result.isPending,
     items: result.data?.pages.flatMap((page) => page.data.items) ?? [],
     offline: result.data?.pages.some((page) => page.offline) ?? false,
     refresh: async () => {

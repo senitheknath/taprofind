@@ -1,150 +1,190 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { RecentSearchRow } from '@/components/features/RecentSearchRow';
-import { AppHeader } from '@/components/ui/AppHeader';
-import { Chip } from '@/components/ui/Chip';
+import { queryClient } from '@/cache/queryClient';
+import { clearRecentSearches } from '@/cache/recentSearches';
 import { DataState } from '@/components/ui/DataState';
-import { FilterTableBar, type FilterChipOption } from '@/components/ui/FilterTable';
-import { SearchBar } from '@/components/ui/SearchBar';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { useSidebar } from '@/components/ui/SidebarNav';
-import { LANGUAGE_CODES } from '@/content/languages';
-import { useCitizenSearch } from '@/hooks/useCitizenSearch';
+import { Icon } from '@/components/ui/Icon';
 import { useStrings } from '@/content/useStrings';
-import type { RecentSearch, ServiceType } from '@/domain/types';
+import type { RecentSearch } from '@/domain/types';
+import { GUEST_SCOPE } from '@/hooks/useBootstrap';
+import { useCitizenSearch } from '@/hooks/useCitizenSearch';
 import { usePopularSearches, useRecentSearches } from '@/hooks/useSearch';
-import { usePreferencesStore } from '@/store/preferences';
+import { useAuth } from '@/services/auth/AuthProvider';
 import { useTheme, type Theme } from '@/theme/useTheme';
-
-type FilterChipKey = 'all' | ServiceType;
+import { haptics } from '@/utils/haptics';
+import { MAX_QUERY_LENGTH } from '@/utils/sanitizeQuery';
 
 /**
- * Uber + Apple inspired Search screen (Ref Img 4):
- * Large Search header, pill SearchBar with language pill, horizontal filter chips,
- * hairline-divided recent search clock rows, and suggested topic pills.
+ * Taprofind Search Screen matching reference design:
+ * - White rounded search input with blue magnifying glass + right blue "Cancel" button
+ * - Hairline-divided Recent searches with Clock icons and right blue "Clear" action
+ * - Suggested topic white pill chips with Taprofind blue trending-arrow icons
  */
 export default function SearchScreen() {
   const theme = useTheme();
   const strings = useStrings();
-  const sidebar = useSidebar();
-  const language = usePreferencesStore((s) => s.selectedLanguage);
-  const setLanguage = usePreferencesStore((s) => s.setSelectedLanguage);
+  const router = useRouter();
+  const { user } = useAuth();
+  const scope = user?.uid ?? GUEST_SCOPE;
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [queryText, setQueryText] = useState('');
-  const [selectedType, setSelectedType] = useState<FilterChipKey>('all');
 
   const { data: recentSearches = [] } = useRecentSearches();
   const suggestions = usePopularSearches();
   const popularSearches = suggestions.data ?? [];
 
   const { openResults } = useCitizenSearch();
-  const navigateToResults = useCallback(
-    (rawQuery: string) => openResults(rawQuery, selectedType),
-    [openResults, selectedType],
-  );
 
   const handleSubmit = useCallback(() => {
-    navigateToResults(queryText);
-  }, [navigateToResults, queryText]);
+    openResults(queryText);
+  }, [openResults, queryText]);
+
+  const handleCancel = useCallback(() => {
+    haptics.selection();
+    if (queryText) {
+      setQueryText('');
+      return;
+    }
+    router.navigate('/(tabs)');
+  }, [queryText, router]);
+
+  const handleClearRecent = useCallback(() => {
+    haptics.selection();
+    void clearRecentSearches(scope)
+      .then(() => queryClient.invalidateQueries({ queryKey: [scope, 'recent'] }))
+      .catch(() => undefined);
+  }, [scope]);
 
   const handleSelectRecent = useCallback(
     (item: RecentSearch) => {
-      navigateToResults(item.query);
+      haptics.selection();
+      openResults(item.query);
     },
-    [navigateToResults],
-  );
-
-  const handleLanguageChipPress = useCallback(() => {
-    const next = LANGUAGE_CODES.at((LANGUAGE_CODES.indexOf(language) + 1) % LANGUAGE_CODES.length);
-    if (next) setLanguage(next);
-  }, [language, setLanguage]);
-
-  const langBadge =
-    language === 'si'
-      ? strings.header.languageBadge.si
-      : language === 'ta'
-        ? strings.header.languageBadge.ta
-        : strings.header.languageBadge.en;
-
-  const filterOptions: FilterChipOption<FilterChipKey>[] = useMemo(
-    () => [
-      { key: 'all', label: strings.search.filters.all },
-      { key: 'guide', label: strings.search.filters.guide, dotTone: 'primary' },
-      { key: 'form', label: strings.search.filters.form, dotTone: 'neutral' },
-      { key: 'gazette', label: strings.search.filters.gazette, dotTone: 'primary' },
-    ],
-    [strings],
+    [openResults],
   );
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
-      <AppHeader
-        variant="large"
-        title={strings.tabs.search}
-        onMenuPress={sidebar?.openSidebar}
-      >
-        <SearchBar
-          value={queryText}
-          onChangeText={setQueryText}
-          onSubmit={handleSubmit}
-          rightChipLabel={langBadge}
-          onPressRightChip={handleLanguageChipPress}
-          rightChipAccessibilityLabel={`${strings.header.languagePillA11y}: ${langBadge}`}
-        />
-      </AppHeader>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        {/* Top White Search Input + Cancel Button */}
+        <View style={styles.topSearchRow}>
+          <View style={styles.searchBox}>
+            <Icon name="Search" size={theme.sizes.iconMd} color={theme.colors.actionPrimary} />
+            <TextInput
+              value={queryText}
+              onChangeText={setQueryText}
+              onSubmitEditing={handleSubmit}
+              placeholder={strings.header.searchPlaceholder}
+              placeholderTextColor={theme.colors.textMuted}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+              maxLength={MAX_QUERY_LENGTH}
+              accessibilityLabel={strings.tabs.search}
+              style={styles.searchInput}
+            />
+          </View>
+          <Pressable
+            onPress={handleCancel}
+            accessibilityRole="button"
+            accessibilityLabel={strings.common.closeA11y}
+            style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+          >
+            <Text maxFontSizeMultiplier={1.25} style={styles.cancelText}>
+              {strings.common.closeA11y}
+            </Text>
+          </Pressable>
+        </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <FilterTableBar
-          filters={filterOptions}
-          selectedKey={selectedType}
-          onSelect={setSelectedType}
-        />
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Recent Searches */}
+          {recentSearches.length > 0 ? (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  {strings.search.recentSearchesTitle}
+                </Text>
+                <Pressable
+                  onPress={handleClearRecent}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.data.remove}
+                  style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+                >
+                  <Text maxFontSizeMultiplier={1.2} style={styles.clearText}>
+                    {strings.data.remove}
+                  </Text>
+                </Pressable>
+              </View>
 
-        {recentSearches.length > 0 ? (
+              <View>
+                {recentSearches.map((item, idx) => (
+                  <View key={item.id}>
+                    <Pressable
+                      onPress={() => handleSelectRecent(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.query}
+                      style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+                    >
+                      <Icon name="Clock" size={theme.sizes.iconMd} color={theme.colors.textMuted} />
+                      <Text numberOfLines={1} style={styles.recentText}>
+                        {item.query}
+                      </Text>
+                    </Pressable>
+                    {idx < recentSearches.length - 1 ? <View style={styles.divider} /> : null}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Suggested Searches */}
           <View style={styles.section}>
-            <SectionHeader title={strings.search.recentSearchesTitle} />
-            <View style={styles.recentList}>
-              {recentSearches.map((item, idx) => (
-                <RecentSearchRow
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              {strings.search.popularSearchesTitle}
+            </Text>
+            <DataState
+              loading={suggestions.isPending}
+              error={suggestions.error}
+              onRetry={suggestions.refresh}
+              offline={suggestions.resource?.offline}
+              empty={suggestions.isSuccess && !popularSearches.length}
+            />
+            <View style={styles.suggestedWrap}>
+              {popularSearches.map((item) => (
+                <Pressable
                   key={item.id}
-                  item={item}
-                  onPress={handleSelectRecent}
-                  showDivider={idx < recentSearches.length - 1}
-                />
+                  onPress={() => {
+                    haptics.selection();
+                    openResults(item.query);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  style={({ pressed }) => [styles.suggestedPill, pressed && styles.pressed]}
+                >
+                  <Icon
+                    name="TrendingUp"
+                    size={theme.sizes.iconSm}
+                    color={theme.colors.actionPrimary}
+                  />
+                  <Text maxFontSizeMultiplier={1.25} style={styles.suggestedText}>
+                    {item.label}
+                  </Text>
+                </Pressable>
               ))}
             </View>
           </View>
-        ) : null}
-
-        <View style={styles.section}>
-          <SectionHeader title={strings.search.popularSearchesTitle} />
-          <DataState
-            loading={suggestions.isPending}
-            error={suggestions.error}
-            onRetry={suggestions.refresh}
-            offline={suggestions.resource?.offline}
-            empty={suggestions.isSuccess && !popularSearches.length}
-          />
-          <View style={styles.chipsWrap}>
-            {popularSearches.map((item) => (
-              <Chip
-                key={item.id}
-                label={item.label}
-                variant="popular"
-                onPress={() => navigateToResults(item.query)}
-              />
-            ))}
-          </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
     </View>
   );
 }
@@ -155,25 +195,114 @@ function createStyles(theme: Theme) {
       flex: 1,
       backgroundColor: theme.colors.bgCanvas,
     },
+    safeArea: {
+      flex: 1,
+    },
+    topSearchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.md,
+      gap: theme.spacing.md,
+    },
+    searchBox: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.bgSurface,
+      borderRadius: theme.radius.lg,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
+      paddingHorizontal: theme.spacing.lg,
+      minHeight: theme.spacing.tapMin + theme.spacing.xs,
+      gap: theme.spacing.sm,
+    },
+    searchInput: {
+      flex: 1,
+      minHeight: theme.spacing.tapMin,
+      ...theme.typography.body,
+      color: theme.colors.textPrimary,
+    },
+    cancelBtn: {
+      minHeight: theme.spacing.tapMin,
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.xs,
+    },
+    cancelText: {
+      ...theme.typography.bodyMedium,
+      color: theme.colors.textLink,
+    },
     scroll: {
       flex: 1,
     },
     scrollContent: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing['2xl'],
-      gap: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing['3xl'],
+      gap: theme.spacing.xl,
     },
     section: {
-      gap: theme.spacing.sm,
+      gap: theme.spacing.md,
     },
-    recentList: {
-      gap: theme.spacing.xxs,
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
-    chipsWrap: {
+    sectionTitle: {
+      ...theme.typography.screenTitle,
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      color: theme.colors.textPrimary,
+    },
+    clearBtn: {
+      minHeight: theme.spacing.tapMin,
+      justifyContent: 'center',
+      paddingLeft: theme.spacing.md,
+    },
+    clearText: {
+      ...theme.typography.agency,
+      color: theme.colors.textLink,
+    },
+    recentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      minHeight: theme.spacing.tapMin + theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
+    },
+    recentText: {
+      ...theme.typography.body,
+      color: theme.colors.textPrimary,
+      flex: 1,
+    },
+    divider: {
+      height: theme.border.hairline,
+      backgroundColor: theme.colors.borderSubtle,
+    },
+    suggestedWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: theme.spacing.sm,
+    },
+    suggestedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.bgSurface,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      minHeight: theme.spacing.tapMin,
+    },
+    suggestedText: {
+      ...theme.typography.agency,
+      color: theme.colors.textPrimary,
+    },
+    pressed: {
+      opacity: 0.72,
     },
   });
   return styles;

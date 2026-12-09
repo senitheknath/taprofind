@@ -8,14 +8,16 @@ export function useGuide(id: string) {
   const { user, setupError } = useAuth();
   const scope = user?.uid ?? GUEST_SCOPE;
   const key = [scope, 'guide', id];
+  const enabled = !!user && !!id && !setupError;
   const result = useQuery({
     queryKey: key,
     queryFn: () => getGuide(scope, id),
-    enabled: !!user && !!id && !setupError,
+    enabled,
     staleTime: 60 * 60_000,
   });
   return {
     ...result,
+    isPending: enabled && result.isPending,
     refresh: async () => {
       const data = await getGuide(scope, id, true);
       queryClient.setQueryData(key, data);

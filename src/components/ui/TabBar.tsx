@@ -16,15 +16,18 @@ export interface TabBarProps {
 }
 
 interface TabItemConfig {
-  key: TabKey;
+  key: Exclude<TabKey, 'search'>;
   icon: IconName;
-  route: '/(tabs)' | '/(tabs)/search' | '/(tabs)/categories' | '/(tabs)/saved' | '/(tabs)/more';
+  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/saved' | '/(tabs)/more';
 }
 
+/**
+ * 4-tab bottom bar matching the Taprofind reference screenshots (with Offices omitted):
+ * Home · Guides · Saved · Profile
+ */
 const TAB_ITEMS: TabItemConfig[] = [
   { key: 'home', icon: 'Home', route: '/(tabs)' },
-  { key: 'search', icon: 'Search', route: '/(tabs)/search' },
-  { key: 'categories', icon: 'Grid', route: '/(tabs)/categories' },
+  { key: 'categories', icon: 'BookOpen', route: '/(tabs)/categories' },
   { key: 'saved', icon: 'Bookmark', route: '/(tabs)/saved' },
   { key: 'more', icon: 'User', route: '/(tabs)/more' },
 ];
@@ -36,18 +39,16 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const getTabLabel = useCallback(
-    (key: TabKey): string => {
+    (key: TabItemConfig['key']): string => {
       switch (key) {
         case 'home':
           return strings.tabs.home;
-        case 'search':
-          return strings.tabs.search;
         case 'categories':
-          return strings.tabs.categories;
+          return strings.search.filters.guide;
         case 'saved':
           return strings.tabs.saved;
         case 'more':
-          return strings.tabs.more;
+          return strings.more.headerTitle;
       }
     },
     [strings],
@@ -71,7 +72,6 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
         {TAB_ITEMS.map((item) => {
           const isActive = item.key === activeTab;
           const label = getTabLabel(item.key);
-          const color = isActive ? theme.colors.actionPrimary : theme.colors.textMuted;
 
           return (
             <Pressable
@@ -82,12 +82,11 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
               accessibilityState={{ selected: isActive }}
               style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
             >
-              <View style={[styles.indicator, isActive && styles.activeIndicator]} />
               <Icon
                 name={item.icon}
                 size={theme.sizes.iconLg}
-                color={color}
-                strokeWidth={isActive ? 2.1 : 1.7}
+                color={isActive ? theme.colors.actionPrimary : theme.colors.tabInactive}
+                strokeWidth={isActive ? 2.1 : 1.6}
               />
               <Text
                 maxFontSizeMultiplier={1.2}
@@ -115,38 +114,27 @@ function createStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-around',
-      paddingHorizontal: theme.spacing.xs,
-      paddingTop: theme.spacing.xxs,
+      paddingHorizontal: theme.spacing.sm,
+      paddingTop: theme.spacing.sm,
       paddingBottom: theme.spacing.xs,
     },
     tabButton: {
       flex: 1,
-      minHeight: theme.spacing.tapMin,
+      minHeight: theme.spacing.tapMin + theme.spacing.xs,
       minWidth: theme.spacing.tapMin,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: theme.spacing.xxs,
-      paddingVertical: theme.spacing.xs,
-    },
-    indicator: {
-      width: theme.sizes.dotActiveWidth,
-      height: theme.border.indicator,
-      borderRadius: theme.radius.pill,
-      marginBottom: theme.spacing.xxs,
-    },
-    activeIndicator: {
-      backgroundColor: theme.colors.actionPrimary,
+      gap: theme.spacing.xs,
     },
     label: {
-      ...theme.typography.meta,
+      ...theme.typography.tabLabel,
     },
     activeLabel: {
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.actionPrimary,
     },
     inactiveLabel: {
-      fontFamily: theme.fontFamilies.bodyRegular,
-      color: theme.colors.textMuted,
+      color: theme.colors.tabInactive,
     },
     pressed: {
       opacity: 0.72,

@@ -1,7 +1,9 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { getFirestore, terminate } from 'firebase/firestore';
 import { firebaseClients } from '@/services/firebase/index.web';
 import { googleLogin } from '@/services/auth/google.web';
+import { resetContentSession } from '@/services/auth/session.web';
 jest.mock('@/config/env', () => ({ configurationError: () => null, env: {
   projectId: 'test-project', webApiKey: 'test-key', webAuthDomain: 'test-project.firebaseapp.com',
   webAppId: 'test-app', messagingSenderId: 'test-sender',
@@ -10,7 +12,7 @@ jest.mock('firebase/app', () => ({ getApps: jest.fn(), getApp: jest.fn(), initia
 jest.mock('firebase/auth', () => ({ getAuth: () => ({ name: 'browser-auth' }), signInWithPopup: jest.fn(),
   GoogleAuthProvider: jest.fn().mockImplementation(() => ({ setCustomParameters: jest.fn() })),
 }));
-jest.mock('firebase/firestore', () => ({ getFirestore: () => ({ name: 'browser-firestore' }) }));
+jest.mock('firebase/firestore', () => ({ getFirestore: jest.fn(() => ({ name: 'browser-firestore' })), terminate: jest.fn(async () => undefined) }));
 const app = { options: { projectId: 'test-project', appId: 'test-app' } };
 beforeEach(() => {
   jest.clearAllMocks();
@@ -39,4 +41,12 @@ it('allows cancelling the popup but surfaces blocked popups and domain errors', 
   await expect(googleLogin()).resolves.toBeUndefined();
   jest.mocked(signInWithPopup).mockRejectedValue({ code: 'auth/unauthorized-domain' });
   await expect(googleLogin()).rejects.toEqual({ code: 'auth/unauthorized-domain' });
+});
+it('terminates the browser Firestore client on session reset and retrieves a fresh client afterwards', async () => {
+  const firstDb = { name: 'db-1' };
+  const secondDb = { name: 'db-2' };
+  jest.mocked(getFirestore).mockReturnValueOnce(firstDb as never).mockReturnValueOnce(secondDb as never);
+  await resetContentSession();
+  expect(terminate).toHaveBeenCalledWith(firstDb);
+  expect(firebaseClients().db).toBe(secondDb);
 });

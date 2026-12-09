@@ -2,6 +2,14 @@ import { strings, type AppStrings } from './strings';
 
 export const si: AppStrings = {
   ...strings,
+  welcome: {
+    tagline: 'පොදු සේවා වෙත ඔබේ පිවිසුම.',
+    headline: 'ශ්‍රී ලංකාව, වඩාත් සරලව.',
+    description: 'තොරතුරු සොයන්න. සේවා ලබාගන්න. සියල්ල එකම තැනකින්.',
+    getStarted: 'ආරම්භ කරන්න',
+    guest: 'අමුත්තෙකු ලෙස ඉදිරියට යන්න',
+    languageLabel: 'ඔබේ භාෂාව තෝරන්න',
+  },
   common: {
     ...strings.common,
     skip: 'මඟ හරින්න',
@@ -207,6 +215,14 @@ export const si: AppStrings = {
 
 export const ta: AppStrings = {
   ...strings,
+  welcome: {
+    tagline: 'பொதுச் சேவைகளுக்கான உங்கள் நுழைவாயில்.',
+    headline: 'இலங்கை, இனி எளிதாக.',
+    description: 'தகவல்களைத் தேடுங்கள். சேவைகளை அணுகுங்கள். அனைத்தும் ஒரே இடத்தில்.',
+    getStarted: 'தொடங்குங்கள்',
+    guest: 'விருந்தினராகத் தொடரவும்',
+    languageLabel: 'உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்',
+  },
   common: {
     ...strings.common,
     skip: 'தவிர்',

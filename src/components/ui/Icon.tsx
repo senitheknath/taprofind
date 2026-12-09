@@ -3,27 +3,35 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
+  Bell,
   Bookmark,
+  BookOpen,
+  Briefcase,
+  Car,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
+  CreditCard,
   Database,
   Download,
   ExternalLink,
   FileText,
   Flag,
   Globe,
+  HelpCircle,
   Home,
   Info,
   LayoutGrid,
+  ListChecks,
   ListFilter,
   LogOut,
   Mail,
   MapPin,
   Menu,
+  Moon,
   Phone,
   Plus,
   RotateCw,
@@ -34,6 +42,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
+  TrendingUp,
   User,
   WifiOff,
   X,
@@ -49,7 +59,7 @@ export interface IconProps {
 }
 
 const DEFAULT_SIZE = 20;
-const DEFAULT_STROKE_WIDTH = 1.75;
+const DEFAULT_STROKE_WIDTH = 1.5;
 
 /**
  * Shared SVG icon wrapper mapping IconName onto lucide-react-native icons.
@@ -138,5 +148,25 @@ export const Icon = React.memo(function Icon({
       return <Info size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Sliders':
       return <SlidersHorizontal size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'BookOpen':
+      return <BookOpen size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Bell':
+      return <Bell size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'TrendingUp':
+      return <TrendingUp size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'HelpCircle':
+      return <HelpCircle size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'ListChecks':
+      return <ListChecks size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Car':
+      return <Car size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Briefcase':
+      return <Briefcase size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'CreditCard':
+      return <CreditCard size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Sun':
+      return <Sun size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Moon':
+      return <Moon size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
   }
 });

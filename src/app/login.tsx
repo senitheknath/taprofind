@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +15,7 @@ export default function LoginScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const auth = useAuth();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -28,6 +30,12 @@ export default function LoginScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const skip = () => {
+    if (busy) return;
+    auth.enterGuestMode();
+    router.replace('/(tabs)');
   };
 
   return (
@@ -55,6 +63,12 @@ export default function LoginScreen() {
               void login();
             }}
             disabled={busy || !!auth.setupError}
+          />
+          <Button
+            label={t.common.skip}
+            variant="link"
+            onPress={skip}
+            disabled={busy}
           />
 
         </View>
