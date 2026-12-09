@@ -14,28 +14,32 @@ export function useReviewQueue() {
   const operations = useRef(new Set<string>());
   const { actor, isOnline, notify, t } = useApp();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadFailed(false);
-    try {
-      const { guides } = await api.listReviewGuides();
-      setGuides(guides);
-    } catch (err) {
-      setLoadFailed(true);
-      notify({
-        tone: "error",
-        title: t("msg.loadFailed", {
-          items: t("nav.reviewQueue").toLowerCase(),
-        }),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [notify, t]);
+  const load = useCallback(
+    async (force = false) => {
+      setLoading(true);
+      setLoadFailed(false);
+      try {
+        if (force) await api.refreshCache();
+        const { guides } = await api.listReviewGuides();
+        setGuides(guides);
+      } catch (err) {
+        setLoadFailed(true);
+        notify({
+          tone: "error",
+          title: t("msg.loadFailed", {
+            items: t("nav.reviewQueue").toLowerCase(),
+          }),
+          message: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [notify, t],
+  );
 
   useEffect(() => {
-    load();
+    void load(false);
   }, [load]);
 
   const handleAction = async (g: Guide, action: "approve" | "publish") => {
@@ -53,16 +57,22 @@ export function useReviewQueue() {
           ),
         );
       } else {
-        await api.publishGuide(g.id);
+        const res = await api.publishGuide(g.id);
         setGuides((current) =>
           current.filter(({ guide }) => guide.id !== g.id),
         );
+        notify({
+          tone: "success",
+          title: t("msg.guidePublished"),
+          message: res.unpublished_locales?.length
+            ? `${g.locales["en-LK"].title} (incomplete translation kept private: ${res.unpublished_locales.join(", ")})`
+            : g.locales["en-LK"].title,
+        });
+        return;
       }
       notify({
         tone: "success",
-        title: t(
-          action === "approve" ? "msg.guideApproved" : "msg.guidePublished",
-        ),
+        title: t("msg.guideApproved"),
         message: g.locales["en-LK"].title,
       });
     } catch (err) {
@@ -86,7 +96,7 @@ export function useReviewQueue() {
     loading,
     t,
     handleAction,
-    load,
+    load: () => void load(true),
     loadFailed,
     pending,
     isOnline,

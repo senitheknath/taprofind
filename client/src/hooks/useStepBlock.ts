@@ -88,7 +88,7 @@ export function useStepBlock({
     updateStepField((s) => ({ ...s, cost: parsed }));
   };
 
-  const handleSaveImage = async (source: File | string) => {
+  const handleSaveImage = async (source: File) => {
     setUploading(true);
     try {
       const uploaded = await saveImage(source);

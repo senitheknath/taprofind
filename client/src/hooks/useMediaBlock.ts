@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { saveImage } from "@/services/mediaSource";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 import type { BlockEditorProps } from "@/components/editor/blocks/BlockSharedTypes";
 
@@ -9,13 +10,14 @@ export function useMediaBlock({
   locale,
   onChangeGuide,
 }: Pick<BlockEditorProps, "refId" | "guide" | "locale" | "onChangeGuide">) {
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
   const [uploading, setUploading] = useState(false);
   const mediaItem = (guide.media ?? []).find((m) => m.id === refId);
 
   const altVal = guide.locales[locale].media_alts?.[refId] ?? "";
 
-  const handleSaveImage = async (source: File | string) => {
+  const handleSaveImage = async (source: File) => {
     setUploading(true);
     try {
       const uploaded = await saveImage(source);
@@ -43,5 +45,5 @@ export function useMediaBlock({
     }
   };
 
-  return { t, uploading, mediaItem, altVal, handleSaveImage };
+  return { capabilities, t, uploading, mediaItem, altVal, handleSaveImage };
 }

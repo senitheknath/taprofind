@@ -11,24 +11,28 @@ export function useReports() {
   const [query, setQuery] = useState("");
   const { notify, t } = useApp();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.reports();
-      setEntries(res.uploads_activity ?? []);
-    } catch (err) {
-      notify({
-        tone: "error",
-        title: t("msg.loadFailed", { items: t("nav.reports").toLowerCase() }),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [notify, t]);
+  const load = useCallback(
+    async (force = false) => {
+      setLoading(true);
+      try {
+        if (force) await api.refreshCache();
+        const res = await api.listActivity();
+        setEntries(res.entries ?? []);
+      } catch (err) {
+        notify({
+          tone: "error",
+          title: t("msg.loadFailed", { items: t("nav.reports").toLowerCase() }),
+          message: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [notify, t],
+  );
 
   useEffect(() => {
-    load();
+    void load(false);
   }, [load]);
 
   const filtered = useMemo(() => {
@@ -54,7 +58,7 @@ export function useReports() {
     query,
     setQuery,
     t,
-    load,
+    load: () => void load(true),
     filtered,
   };
 }

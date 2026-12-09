@@ -3,6 +3,7 @@ import type {
   Contact,
   Guide,
   GuideIndexItem,
+  LocaleCode,
   RequiredDocument,
   SourceRef,
   UserRole,
@@ -61,8 +62,34 @@ export function getPublishErrors(error: unknown): string[] {
 }
 
 export interface ActorIdentity {
+  uid?: string;
+  email?: string;
   name: string;
   role: UserRole;
+}
+
+export interface StaffUserRecord {
+  uid: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  active: boolean;
+  created_at: string;
+}
+
+export interface TrashItemRecord {
+  id: string;
+  kind: "guide" | "contacts" | "agencies" | "documents" | "sources" | "media";
+  title: string;
+  timestamp: string;
+  deleted_by: string;
+}
+
+export interface SaveRecordResponse<T> {
+  item: T;
+  revision: string;
+  synced_guides?: number;
+  sync_warnings?: string[];
 }
 
 let onUnauthorizedHandler: (() => void) | null = null;
@@ -146,6 +173,7 @@ export interface GuideResponse {
   guide: Guide;
   revision: string;
   has_published: boolean;
+  unpublished_locales?: LocaleCode[];
 }
 
 export interface SearchResultsResponse {
@@ -187,7 +215,14 @@ export interface ActivityLogEntry {
     | "restored"
     | "archived"
     | "deleted";
-  entity_type: "guide" | "media" | "contact" | "agency" | "document" | "source";
+  entity_type:
+    | "guide"
+    | "media"
+    | "contact"
+    | "agency"
+    | "document"
+    | "source"
+    | "user";
   entity_id: string;
   title: string;
   detail: string;
@@ -267,7 +302,7 @@ const localApi = {
   updateGuide: (
     slug: string,
     guide: Guide,
-    options: { expectedRevision?: string; force?: boolean } = {},
+    options: { expectedRevision?: string; force?: boolean; silent?: boolean } = {},
   ) =>
     apiFetch<GuideResponse>(`/api/guides/${encodeURIComponent(slug)}`, {
       method: "PUT",
@@ -309,12 +344,12 @@ const localApi = {
   listContacts: () =>
     apiFetch<{ items: Array<WithUsage<Contact>> }>("/api/contacts"),
   createContact: (item: Partial<Contact>) =>
-    apiFetch<{ item: Contact; revision: string }>("/api/contacts", {
+    apiFetch<SaveRecordResponse<Contact>>("/api/contacts", {
       method: "POST",
       body: JSON.stringify(item),
     }),
   updateContact: (id: string, item: Contact) =>
-    apiFetch<{ item: Contact; revision: string }>(
+    apiFetch<SaveRecordResponse<Contact>>(
       `/api/contacts/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -334,12 +369,12 @@ const localApi = {
   listAgencies: () =>
     apiFetch<{ items: Array<WithUsage<Agency>> }>("/api/agencies"),
   createAgency: (item: Partial<Agency>) =>
-    apiFetch<{ item: Agency; revision: string }>("/api/agencies", {
+    apiFetch<SaveRecordResponse<Agency>>("/api/agencies", {
       method: "POST",
       body: JSON.stringify(item),
     }),
   updateAgency: (id: string, item: Agency) =>
-    apiFetch<{ item: Agency; revision: string }>(
+    apiFetch<SaveRecordResponse<Agency>>(
       `/api/agencies/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -359,12 +394,12 @@ const localApi = {
   listDocuments: () =>
     apiFetch<{ items: Array<WithUsage<RequiredDocument>> }>("/api/documents"),
   createDocument: (item: Partial<RequiredDocument>) =>
-    apiFetch<{ item: RequiredDocument; revision: string }>("/api/documents", {
+    apiFetch<SaveRecordResponse<RequiredDocument>>("/api/documents", {
       method: "POST",
       body: JSON.stringify(item),
     }),
   updateDocument: (id: string, item: RequiredDocument) =>
-    apiFetch<{ item: RequiredDocument; revision: string }>(
+    apiFetch<SaveRecordResponse<RequiredDocument>>(
       `/api/documents/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -384,12 +419,12 @@ const localApi = {
   listSources: () =>
     apiFetch<{ items: Array<WithUsage<SourceRef>> }>("/api/sources"),
   createSource: (item: Partial<SourceRef>) =>
-    apiFetch<{ item: SourceRef; revision: string }>("/api/sources", {
+    apiFetch<SaveRecordResponse<SourceRef>>("/api/sources", {
       method: "POST",
       body: JSON.stringify(item),
     }),
   updateSource: (id: string, item: SourceRef) =>
-    apiFetch<{ item: SourceRef; revision: string }>(
+    apiFetch<SaveRecordResponse<SourceRef>>(
       `/api/sources/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -438,6 +473,58 @@ const localApi = {
       signal,
     }),
   reports: () => apiFetch<ReportsResponse>("/api/reports"),
+  listActivity: async () => {
+    const res = await apiFetch<ReportsResponse>("/api/reports");
+    return { entries: res.uploads_activity ?? [] };
+  },
+  refreshCache: async () => ({ ok: true }),
+  listUsers: async (): Promise<{ items: StaffUserRecord[] }> => ({ items: [] }),
+  createUser: async (_input: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<{ user: StaffUserRecord }> => {
+    throw new ApiError(
+      501,
+      "FIREBASE_ONLY",
+      "Staff account management is available in Firebase mode.",
+    );
+  },
+  updateUser: async (
+    _uid: string,
+    _patch: { name?: string; role?: UserRole; active?: boolean },
+  ): Promise<{ ok: boolean }> => {
+    throw new ApiError(
+      501,
+      "FIREBASE_ONLY",
+      "Staff account management is available in Firebase mode.",
+    );
+  },
+  sendPasswordReset: async (_email: string): Promise<{ ok: boolean }> => {
+    throw new ApiError(
+      501,
+      "FIREBASE_ONLY",
+      "Password reset emails are available in Firebase mode.",
+    );
+  },
+  listTrash: async (): Promise<{ items: TrashItemRecord[] }> => ({ items: [] }),
+  restoreTrashItem: async (_trashId: string): Promise<{ ok: boolean }> => {
+    throw new ApiError(
+      501,
+      "FIREBASE_ONLY",
+      "Trash restore is available in Firebase mode.",
+    );
+  },
+  permanentlyDeleteTrashItem: async (
+    _trashId: string,
+  ): Promise<{ ok: boolean }> => {
+    throw new ApiError(
+      501,
+      "FIREBASE_ONLY",
+      "Trash permanent delete is available in Firebase mode.",
+    );
+  },
 };
 
 export type AdminApi = typeof localApi;

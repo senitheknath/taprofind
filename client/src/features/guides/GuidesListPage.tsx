@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Table } from "@/components/ui/table";
 import { Link } from "react-router-dom";
-import { Archive, FilePlus2, FileText, Search, Trash2 } from "lucide-react";
+import { Archive, FilePlus2, FileText, RefreshCw, Search, Trash2 } from "lucide-react";
 import { GuideCategorySchema, LifecycleStatusSchema } from "@shared/index";
 import {
   Button,
@@ -19,8 +19,10 @@ import { useGuidesList } from "@/hooks/useGuidesList";
 
 export function GuidesListPage() {
   const {
+    capabilities,
     items,
     loading,
+    refresh,
     query,
     setQuery,
     statusFilter,
@@ -43,10 +45,16 @@ export function GuidesListPage() {
         <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
           {t("nav.guides")}
         </h1>
-        <Button variant="primary" onClick={() => setNewModalOpen(true)}>
-          <FilePlus2 size={16} strokeWidth={1.75} />
-          {t("actions.createGuide")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={refresh}>
+            <RefreshCw size={16} strokeWidth={1.75} />
+            {t("actions.refresh")}
+          </Button>
+          <Button variant="primary" onClick={() => setNewModalOpen(true)}>
+            <FilePlus2 size={16} strokeWidth={1.75} />
+            {t("actions.createGuide")}
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -216,36 +224,40 @@ export function GuidesListPage() {
                       >
                         {t("actions.openEditor")}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${t("actions.archive")} ${g.title}`}
-                        onClick={() =>
-                          setPendingAction({
-                            mode: "archive",
-                            slug: g.slug,
-                            title: g.title,
-                          })
-                        }
-                      >
-                        <Archive size={16} strokeWidth={1.75} />
-                        {t("actions.archive")}
-                      </Button>
-                      <Button
-                        variant="danger-ghost"
-                        size="sm"
-                        aria-label={`${t("actions.delete")} ${g.title}`}
-                        onClick={() =>
-                          setPendingAction({
-                            mode: "delete",
-                            slug: g.slug,
-                            title: g.title,
-                          })
-                        }
-                      >
-                        <Trash2 size={16} strokeWidth={1.75} />
-                        {t("actions.delete")}
-                      </Button>
+                      {capabilities.canDelete && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`${t("actions.archive")} ${g.title}`}
+                            onClick={() =>
+                              setPendingAction({
+                                mode: "archive",
+                                slug: g.slug,
+                                title: g.title,
+                              })
+                            }
+                          >
+                            <Archive size={16} strokeWidth={1.75} />
+                            {t("actions.archive")}
+                          </Button>
+                          <Button
+                            variant="danger-ghost"
+                            size="sm"
+                            aria-label={`${t("actions.delete")} ${g.title}`}
+                            onClick={() =>
+                              setPendingAction({
+                                mode: "delete",
+                                slug: g.slug,
+                                title: g.title,
+                              })
+                            }
+                          >
+                            <Trash2 size={16} strokeWidth={1.75} />
+                            {t("actions.delete")}
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

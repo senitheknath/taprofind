@@ -65,6 +65,10 @@ const SourcesPage = lazyNamed(
   () => import("@/features/records/SourcesPage"),
   "SourcesPage",
 );
+const TrashPage = lazyNamed(
+  () => import("@/features/trash/TrashPage"),
+  "TrashPage",
+);
 
 function PageFallback() {
   return (
@@ -128,6 +132,7 @@ const router = createBrowserRouter([
       { path: "media", element: <MediaPage /> },
       { path: "review-queue", element: <ReviewQueuePage /> },
       { path: "reports", element: <ReportsPage /> },
+      { path: "trash", element: <TrashPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "*", element: <MissingPage /> },
     ],

@@ -2,35 +2,45 @@ import type React from "react";
 import { useApp } from "@/contexts/appContextStore";
 
 export type BadgeTone =
-  "neutral" | "primary" | "success" | "warning" | "danger" | "purple";
+  | "neutral"
+  | "primary"
+  | "info"
+  | "success"
+  | "warning"
+  | "danger"
+  | "purple";
 
 export function Badge({
   children,
   tone = "neutral",
+  pill = false,
   className = "",
 }: {
   children: React.ReactNode;
   tone?: BadgeTone;
+  pill?: boolean;
   className?: string;
 }) {
   const tones: Record<BadgeTone, string> = {
     neutral:
-      "bg-[var(--color-bg-surface-subtle)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)]",
+      "bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]",
     primary:
-      "bg-[var(--color-action-primary-soft)] text-[var(--color-action-text)] border border-transparent",
+      "bg-[var(--sem-info-bg)] text-[var(--sem-info-text)] border border-transparent",
+    info:
+      "bg-[var(--sem-info-bg)] text-[var(--sem-info-text)] border border-transparent",
     success:
-      "bg-[var(--color-semantic-success-soft)] text-[var(--color-semantic-success)] border border-transparent",
+      "bg-[var(--sem-success-bg)] text-[var(--sem-success-text)] border border-transparent",
     warning:
-      "bg-[var(--color-semantic-warning-soft)] text-[var(--color-semantic-warning)] border border-transparent",
+      "bg-[var(--sem-warning-bg)] text-[var(--sem-warning-text)] border border-transparent",
     danger:
-      "bg-[var(--color-semantic-danger-soft)] text-[var(--color-semantic-danger)] border border-transparent",
+      "bg-[var(--sem-danger-bg)] text-[var(--sem-danger-text)] border border-transparent",
     purple:
-      "bg-[var(--color-semantic-info-purple-soft)] text-[var(--color-semantic-info-purple)] border border-transparent",
+      "bg-[var(--sem-purple-bg)] text-[var(--sem-purple-text)] border border-transparent",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tabular-nums font-medium ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 ${pill ? "rounded-full px-2.5" : "rounded-[var(--radius-pill)] px-2.5"} py-0.5 text-xs font-medium tabular-nums ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -41,7 +51,7 @@ export function StatusBadge({ status }: { status: string }) {
   const { t } = useApp();
   const labelMap: Record<string, { tone: BadgeTone; label: string }> = {
     published: { tone: "success", label: t("status.published") },
-    approved: { tone: "primary", label: t("status.approved") },
+    approved: { tone: "info", label: t("status.approved") },
     in_review: { tone: "purple", label: t("status.in_review") },
     draft: { tone: "warning", label: t("status.draft") },
     missing: { tone: "danger", label: t("status.missing") },
@@ -53,6 +63,27 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <Badge tone={cfg.tone} className="shrink-0 whitespace-nowrap">
       {cfg.label}
+    </Badge>
+  );
+}
+
+export function PriorityBadge({
+  priority,
+  label,
+}: {
+  priority: "high" | "medium" | "low";
+  label?: string;
+}) {
+  const map: Record<"high" | "medium" | "low", { tone: BadgeTone; text: string }> =
+    {
+      high: { tone: "danger", text: label ?? "High" },
+      medium: { tone: "warning", text: label ?? "Medium" },
+      low: { tone: "success", text: label ?? "Low" },
+    };
+  const cfg = map[priority];
+  return (
+    <Badge tone={cfg.tone} className="shrink-0 whitespace-nowrap">
+      {cfg.text}
     </Badge>
   );
 }

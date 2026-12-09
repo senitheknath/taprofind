@@ -17,7 +17,6 @@ type DeviceViewport = "phone" | "desktop";
 interface CitizenPreviewPaneProps {
   guide: Guide;
   locale: LocaleCode;
-  onLocaleChange: (loc: LocaleCode) => void;
   contacts: Contact[];
   agencies: Agency[];
   documents: RequiredDocument[];
@@ -28,7 +27,6 @@ interface CitizenPreviewPaneProps {
 export function CitizenPreviewPane({
   guide,
   locale,
-  onLocaleChange,
   contacts,
   agencies,
   documents,
@@ -73,38 +71,6 @@ export function CitizenPreviewPane({
               >
                 <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
                 <span className="hidden sm:inline">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Language Switcher */}
-        <div
-          className="inline-flex rounded-[10px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-0.5"
-          role="group"
-          aria-label={t("preview.language")}
-        >
-          {(
-            [
-              { id: "en-LK", label: "EN" },
-              { id: "si-LK", label: "සිංහල" },
-              { id: "ta-LK", label: "தமிழ்" },
-            ] as const
-          ).map((lang) => {
-            const active = locale === lang.id;
-            return (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => onLocaleChange(lang.id)}
-                aria-pressed={active}
-                className={`rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--color-action-primary)] text-[var(--color-on-primary)]"
-                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                }`}
-              >
-                {lang.label}
               </button>
             );
           })}

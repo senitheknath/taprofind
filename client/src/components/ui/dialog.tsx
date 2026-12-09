@@ -39,8 +39,8 @@ export function Dialog({
       ? "justify-start"
       : "justify-end";
   const panel = centered
-    ? "max-h-[min(90dvh,52rem)] rounded-xl border"
-    : "h-dvh border-x";
+    ? "max-h-[min(90dvh,52rem)] rounded-[var(--radius-modal)] border shadow-[var(--shadow-popover)]"
+    : "h-dvh border-x shadow-[var(--shadow-popover)]";
   return (
     <BaseDialog.Root
       open={open}
@@ -49,30 +49,32 @@ export function Dialog({
       }}
     >
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-[var(--color-scrim)]" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-[var(--scrim-soft)] backdrop-blur-[2px] transition-opacity duration-150" />
         <BaseDialog.Viewport className={"fixed inset-0 z-40 flex " + alignment}>
           <BaseDialog.Popup
             initialFocus={initialFocus}
-            className={`flex w-full min-w-0 flex-col border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] outline-none ${panel} ${maxWidth}`}
+            className={`flex w-full min-w-0 flex-col border-[var(--border-subtle)] bg-[var(--bg-surface)] outline-none ${panel} ${maxWidth}`}
           >
             <div
               className={
                 hideTitle && hideClose
                   ? "sr-only"
-                  : `flex shrink-0 ${header ? "h-14 items-center px-4" : "items-start px-4 py-3 sm:px-5"} justify-between gap-3 border-b border-[var(--color-border-subtle)]`
+                  : `flex shrink-0 ${header ? "h-16 items-center px-5" : "items-start px-6 py-4"} justify-between gap-3 border-b border-[var(--border-subtle)]`
               }
             >
               <div className="min-w-0">
                 <BaseDialog.Title
                   className={
-                    hideTitle || header ? "sr-only" : "text-base font-semibold"
+                    hideTitle || header
+                      ? "sr-only"
+                      : "text-base font-semibold text-[var(--text-heading)]"
                   }
                 >
                   {title}
                 </BaseDialog.Title>
                 {header}
                 {subtitle && (
-                  <BaseDialog.Description className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
+                  <BaseDialog.Description className="mt-0.5 text-sm text-[var(--text-muted)]">
                     {subtitle}
                   </BaseDialog.Description>
                 )}
@@ -83,11 +85,12 @@ export function Dialog({
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="size-8 rounded-full p-0"
                       aria-label={t("actions.close")}
                     />
                   }
                 >
-                  <X size={16} strokeWidth={1.75} />
+                  <X size={16} strokeWidth={1.5} />
                 </BaseDialog.Close>
               )}
             </div>
@@ -95,7 +98,7 @@ export function Dialog({
               className={
                 hideTitle && hideClose
                   ? "min-h-0 overflow-y-auto"
-                  : "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5"
+                  : "min-h-0 flex-1 overflow-y-auto px-6 py-5"
               }
             >
               {children}
@@ -138,8 +141,10 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={onCancel} title={title} maxWidth="max-w-md">
       <div className="space-y-5">
-        <p className="text-sm text-[var(--color-text-secondary)]">{body}</p>
-        <div className="flex justify-end gap-2">
+        <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+          {body}
+        </p>
+        <div className="flex justify-end gap-2.5">
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             {cancelLabel ?? t("actions.cancel")}
           </Button>

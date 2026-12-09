@@ -6,6 +6,8 @@ import {
   type SourceType,
 } from "@shared/index";
 import { api, type WithUsage } from "@/services/api";
+import { usesFirebase } from "@/services/backendMode";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useSources() {
@@ -24,7 +26,8 @@ export function useSources() {
     new Date().toISOString().slice(0, 10),
   );
   const [saving, setSaving] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,9 +79,23 @@ export function useSources() {
         retrieved_at: retrievedAt,
         status: editing?.status ?? "active",
       };
-      if (editing) await api.updateSource(editing.id, payload);
-      else await api.createSource(payload);
-      notify({ tone: "success", title: t("msg.sourceSaved") });
+      const res = editing
+        ? await api.updateSource(editing.id, payload)
+        : await api.createSource(payload);
+      notify({
+        tone: "success",
+        title: t("msg.sourceSaved"),
+        message: res.synced_guides
+          ? `Automatically updated ${res.synced_guides} live guide(s).`
+          : undefined,
+      });
+      if (res.sync_warnings?.length) {
+        notify({
+          tone: "warning",
+          title: "Some linked live guides need manual review",
+          message: res.sync_warnings[0],
+        });
+      }
       setDrawerOpen(false);
       load();
     } catch (err) {
@@ -119,8 +136,11 @@ export function useSources() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await api.deleteSource(pendingDelete.id, true);
-      notify({ tone: "success", title: t("msg.sourceDeleted") });
+      await api.deleteSource(pendingDelete.id, !usesFirebase);
+      notify({
+        tone: "success",
+        title: usesFirebase ? t("msg.movedToTrash") : t("msg.sourceDeleted"),
+      });
       setPendingDelete(null);
       load();
     } catch (err) {
@@ -142,6 +162,7 @@ export function useSources() {
   }, [sources, query]);
 
   return {
+    capabilities,
     loading,
     query,
     setQuery,

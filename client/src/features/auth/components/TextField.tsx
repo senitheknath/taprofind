@@ -34,22 +34,23 @@ export function TextField({
       >
         {label}
       </label>
-      <div className="relative">
+      <div className="ui-field-shell flex h-12 items-center gap-2.5 px-3.5">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--color-text-secondary)]"
+          className="inline-flex shrink-0 items-center text-[var(--text-icon)]"
         >
           {icon}
         </span>
         <Input
           id={id}
+          data-bare-input=""
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
           autoFocus={autoFocus}
           disabled={disabled}
-          className="h-12 w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-bg-surface)] pr-3.5 pl-10 text-[14px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] transition-colors focus:border-[var(--color-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-60"
+          className="w-full min-w-0 border-0 bg-transparent text-[14px] text-[var(--text-body)] placeholder:text-[var(--text-muted)] outline-none shadow-none disabled:opacity-60"
         />
       </div>
     </div>

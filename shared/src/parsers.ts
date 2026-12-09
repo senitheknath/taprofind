@@ -292,6 +292,17 @@ export function isSafeHttpUrl(url: string): boolean {
   }
 }
 
+export function isSafeHttpsUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 2048) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Sanitizes Markdown text so no raw HTML tags or dangerous javascript:/data: links survive.
  * Preserves only safe Markdown formatting (bold, italic, lists, safe links, callout blockquotes).

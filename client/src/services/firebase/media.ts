@@ -1,20 +1,49 @@
-import { doc, runTransaction } from "firebase/firestore";
-import { createId } from "@shared/index";
-import { ApiError } from "../api";
-import { db, firebaseActor } from "../firebase";
 import {
-  activity,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
+} from "firebase/firestore";
+import { createId } from "@shared/index";
+import { compressImageFile } from "@/utils/imageCompress";
+import { ApiError } from "../api";
+import { db, firebaseActor, requireAdmin, requireSuperAdmin } from "../firebase";
+import {
+  cached,
   invalidate,
+  logActivityEntry,
   mediaIndex,
   metaRef,
   usedBy,
   usageIndex,
-  writeActivity,
+  type StoredMedia,
 } from "./metadata";
 
 export async function listMedia() {
-  const [media, usage] = await Promise.all([mediaIndex(), usageIndex()]);
-  const items = Object.values(media)
+  const [docs, usage] = await Promise.all([
+    cached("collection:media", async () => {
+      const snap = await getDocs(
+        query(
+          collection(db, "media"),
+          orderBy("updated_at", "desc"),
+          limit(100),
+        ),
+      );
+      if (!snap.empty) {
+        return snap.docs.map((row) => row.data() as StoredMedia);
+      }
+      const legacy = await mediaIndex();
+      return Object.values(legacy).filter((item) => item?.url);
+    }),
+    usageIndex(),
+  ]);
+
+  const items = docs
     .filter((item) => item?.url)
     .map((item) => {
       const guides = usedBy(usage, "media", item.asset);
@@ -24,121 +53,141 @@ export async function listMedia() {
   return { items };
 }
 
-function reviewedImageUrl(input: string): string {
-  let url: URL;
-  try {
-    url = new URL(input.trim());
-  } catch {
-    throw new ApiError(
-      400,
-      "INVALID_IMAGE_URL",
-      "Enter a valid HTTPS image URL.",
-    );
-  }
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.href.length > 2048
-  ) {
-    throw new ApiError(
-      400,
-      "INVALID_IMAGE_URL",
-      "Enter a public HTTPS image URL without credentials.",
-    );
-  }
-  return url.href;
-}
-
-export async function registerImageUrl(input: string) {
+export async function uploadMedia(file: File) {
   const actor = await firebaseActor();
-  const url = reviewedImageUrl(input);
+  requireAdmin(actor);
+  const compressed = await compressImageFile(file);
   const now = new Date().toISOString();
-  const filename = createId("media");
-  const candidate = {
+  const ext = compressed.mime === "image/webp" ? ".webp" : ".jpg";
+  const filename = `${createId("media")}${ext}`;
+  const asset = `media/${filename}`;
+
+  const fullRecord: StoredMedia = {
     filename,
-    asset: "media/" + filename,
-    url,
-    size: 0,
+    asset,
+    url: compressed.dataUrl,
+    mime: compressed.mime,
+    size: compressed.size,
     updated_at: now,
   };
-  const result = await runTransaction(db, async (tx) => {
-    const [items, entries] = await Promise.all([mediaIndex(tx), activity(tx)]);
-    const existing = Object.values(items).find((item) => item.url === url);
-    if (existing) return existing;
-    tx.set(doc(db, "media", filename), candidate);
+  // Store lightweight metadata only in meta/media_index (no base64) so it stays tiny.
+  const indexRecord = {
+    filename,
+    asset,
+    url: "",
+    mime: compressed.mime,
+    size: compressed.size,
+    updated_at: now,
+  };
+
+  await runTransaction(db, async (tx) => {
+    const items = await mediaIndex(tx);
+    tx.set(doc(db, "media", filename), fullRecord);
     tx.set(metaRef("media_index"), {
-      items: { ...items, [filename]: candidate },
+      items: { ...items, [filename]: indexRecord },
       updated_at: now,
     });
-    writeActivity(
-      tx,
-      entries,
+    await logActivityEntry(
       actor,
       {
         action: "uploaded",
         entity_type: "media",
         entity_id: filename,
-        title: filename,
-        detail: candidate.asset,
+        title: file.name || filename,
+        detail: `${asset} (${Math.max(1, Math.round(compressed.size / 1024))} KB)`,
       },
       now,
+      tx,
     );
-    return candidate;
   });
-  invalidate("meta:media_index", "meta:activity");
-  return result;
+
+  invalidate("collection:media", "meta:media_index", "media:" + filename);
+  return {
+    filename,
+    asset,
+    url: compressed.dataUrl,
+    size: compressed.size,
+    mime: compressed.mime,
+  };
 }
 
-export async function mediaUrl(asset: string) {
-  const items = await mediaIndex();
-  return Object.values(items).find((item) => item.asset === asset)?.url ?? "";
+export async function mediaUrl(asset: string): Promise<string> {
+  const filename = asset.replace(/^media\//, "");
+  if (!filename) return "";
+  return cached(
+    "media:" + filename,
+    async () => {
+      const snap = await getDoc(doc(db, "media", filename));
+      const data = snap.data() as StoredMedia | undefined;
+      if (data?.url) return data.url;
+      const legacy = await mediaIndex();
+      return (
+        Object.values(legacy).find((item) => item.asset === asset)?.url ?? ""
+      );
+    },
+    300_000,
+  );
 }
 
 export async function deleteMedia(filename: string, permanent = false) {
   const actor = await firebaseActor();
+  requireSuperAdmin(actor);
   const now = new Date().toISOString();
   const trashId = "media_" + crypto.randomUUID();
+  const asset = `media/${filename}`;
+
+  const snap = await getDoc(doc(db, "media", filename));
+  const legacyItems = snap.exists() ? null : await mediaIndex();
+  const existing = (snap.data() as StoredMedia | undefined) ?? legacyItems?.[filename];
+  if (!existing) throw new ApiError(404, "NOT_FOUND", "Image not found.");
+
+  // Automatically unlink from any referencing guides so Super Admin isn't blocked.
+  const usage = await usageIndex();
+  const linkedGuides = usedBy(usage, "media", asset);
+  if (linkedGuides.length > 0) {
+    const { unlinkAssetFromGuides } = await import("./guides");
+    await unlinkAssetFromGuides(asset, linkedGuides);
+  }
+
   await runTransaction(db, async (tx) => {
-    const [items, usage, entries] = await Promise.all([
-      mediaIndex(tx),
-      usageIndex(tx),
-      activity(tx),
-    ]);
-    const item = items[filename];
-    if (!item) throw new ApiError(404, "NOT_FOUND", "Image not found.");
-    if (usedBy(usage, "media", item.asset).length) {
-      throw new ApiError(
-        409,
-        "ITEM_IN_USE",
-        "Remove the image from its guides before deleting.",
-      );
-    }
-    delete items[filename];
-    if (!permanent)
+    const items = await mediaIndex(tx);
+    const nextItems = { ...items };
+    delete nextItems[filename];
+    if (!permanent) {
       tx.set(doc(db, "trash", trashId), {
+        id: trashId,
         kind: "media",
-        data: item,
+        title: existing.filename,
+        data: existing,
         timestamp: now,
         deleted_by: actor.name,
       });
+    }
     tx.delete(doc(db, "media", filename));
-    tx.set(metaRef("media_index"), { items, updated_at: now });
-    writeActivity(
-      tx,
-      entries,
+    tx.set(metaRef("media_index"), { items: nextItems, updated_at: now });
+    await logActivityEntry(
       actor,
       {
         action: permanent ? "deleted" : "archived",
         entity_type: "media",
         entity_id: filename,
         title: filename,
-        detail: item.asset,
+        detail: asset,
       },
       now,
+      tx,
     );
   });
-  invalidate("meta:media_index", "meta:activity");
+
+  // Also retire any publicMedia mirror if present.
+  await deleteDoc(doc(db, "publicMedia", filename)).catch(() => undefined);
+
+  invalidate(
+    "collection:media",
+    "meta:media_index",
+    "media:" + filename,
+    "trash:list",
+  );
   return permanent
     ? { ok: true, permanently_deleted: filename }
     : { ok: true, trashed_as: trashId };

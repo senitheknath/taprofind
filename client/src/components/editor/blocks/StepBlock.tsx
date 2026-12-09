@@ -8,6 +8,8 @@ import { INPUT_CLASS, LABEL_CLASS } from "@/components/common/UiPrimitives";
 import { RichTextField } from "@/components/editor/RichTextField";
 import { SearchOrCreatePicker } from "@/components/editor/SearchOrCreatePicker";
 import type { BlockEditorProps } from "@/components/editor/blocks/BlockSharedTypes";
+import { useApp } from "@/contexts/appContextStore";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useStepBlock } from "@/hooks/useStepBlock";
 import { StepOptionalFields } from "./StepOptionalFields";
 
@@ -23,6 +25,8 @@ export function StepBlock({
   guides,
   onRefreshCollections,
 }: BlockEditorProps) {
+  const { actor } = useApp();
+  const canManageRecords = roleCapabilities(actor.role).canManageRecords;
   const model = useStepBlock({ refId, guide, locale, onChangeGuide });
   if (!model) return null;
   const {
@@ -202,7 +206,9 @@ export function StepBlock({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className={LABEL_CLASS}>{t("editor.stepImages")}</span>
-          <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
+          {canManageRecords && (
+            <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
+          )}
         </div>
 
         {step.media.map((m, idx) => {

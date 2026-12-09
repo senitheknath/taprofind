@@ -134,4 +134,61 @@ describe('GuideSchema', () => {
     expect(readiness.errors.map((e) => e.code)).toContain('MISSING_STEP_MEDIA_ALT');
     expect(readiness.errors.map((e) => e.code)).toContain('MISSING_AGENCY');
   });
+
+  it('catches http:// links and oversized titles/summaries before publish', () => {
+    const parsed = GuideSchema.parse({
+      id: 'gd_01jb0000000000000000000009',
+      slug: 'long-guide',
+      type: 'apply',
+      category: 'identity',
+      service_name: 'NIC',
+      agency_ids: ['ag_01jb0000000000000000000001'],
+      documents: [],
+      steps: [
+        {
+          id: 'st_01jb0000000000000000000001',
+          order: 1,
+          action: 'submit',
+          channel: 'online',
+          media: [],
+        },
+      ],
+      costs: [],
+      related: [],
+      sources: ['src_01jb0000000000000000000005'],
+      locales: {
+        'en-LK': {
+          status: 'draft',
+          title: 'A'.repeat(210),
+          summary: 'B'.repeat(610),
+          steps: {
+            st_01jb0000000000000000000001: {
+              title: 'Step 1',
+              body: 'Instructions',
+            },
+          },
+        },
+        'si-LK': { status: 'missing' },
+        'ta-LK': { status: 'missing' },
+      },
+      lifecycle: { status: 'draft' },
+    });
+
+    const readiness = validateGuideReadiness(parsed, {
+      sources: [
+        {
+          id: 'src_01jb0000000000000000000005',
+          type: 'official_portal',
+          title: 'Insecure Gov Portal',
+          url: 'http://gov.lk/old',
+          retrieved_at: '2026-12-01',
+          status: 'active',
+        },
+      ],
+    });
+    expect(readiness.readyToPublish).toBe(false);
+    expect(readiness.errors.map((e) => e.code)).toContain('TITLE_TOO_LONG');
+    expect(readiness.errors.map((e) => e.code)).toContain('SUMMARY_TOO_LONG');
+    expect(readiness.errors.map((e) => e.code)).toContain('INVALID_SOURCE_URL');
+  });
 });

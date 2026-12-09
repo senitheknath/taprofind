@@ -1,5 +1,5 @@
 import { fuzzyMatchScore } from "@shared/index";
-import { ApiError, type AdminApi, type ReportsResponse } from "./api";
+import { type AdminApi, type ReportsResponse } from "./api";
 import { firebaseActor, firebaseLogin, firebaseLogout } from "./firebase";
 import {
   approveGuide,
@@ -11,16 +11,26 @@ import {
   publishGuide,
   updateGuide,
 } from "./firebase/guides";
-import { deleteMedia, listMedia } from "./firebase/media";
+import { deleteMedia, listMedia, uploadMedia } from "./firebase/media";
 import {
   activity,
   guideIndex,
   invalidate,
-  mediaIndex,
   usedBy,
   usageIndex,
 } from "./firebase/metadata";
 import { deleteRecord, listRecords, saveRecord } from "./firebase/records";
+import {
+  listTrash,
+  permanentlyDeleteTrashItem,
+  restoreTrashItem,
+} from "./firebase/trash";
+import {
+  createStaffUser,
+  listStaffUsers,
+  sendStaffPasswordReset,
+  updateStaffUser,
+} from "./firebase/users";
 
 export { mapFirebaseError } from "./firebase";
 
@@ -80,15 +90,13 @@ async function search(term: string, signal?: AbortSignal) {
 }
 
 async function health() {
-  const [guides, contacts, agencies, documents, sources, media] =
-    await Promise.all([
-      guideIndex(),
-      listRecords("contacts"),
-      listRecords("agencies"),
-      listRecords("documents"),
-      listRecords("sources"),
-      mediaIndex(),
-    ]);
+  const [guides, contacts, agencies, documents, sources] = await Promise.all([
+    guideIndex(),
+    listRecords("contacts"),
+    listRecords("agencies"),
+    listRecords("documents"),
+    listRecords("sources"),
+  ]);
   return {
     ok: true,
     dataRoot: "",
@@ -98,9 +106,13 @@ async function health() {
       agencies: agencies.items.length,
       documents: documents.items.length,
       sources: sources.items.length,
-      media: Object.keys(media).length,
     },
   };
+}
+
+async function listActivityEntries() {
+  const entries = await activity(100);
+  return { entries };
 }
 
 async function reports(): Promise<ReportsResponse> {
@@ -120,7 +132,7 @@ async function reports(): Promise<ReportsResponse> {
   ] = await Promise.all([
     guideIndex(),
     usageIndex(),
-    activity(),
+    activity(100),
     listRecords("contacts"),
     listRecords("agencies"),
     listRecords("documents"),
@@ -198,6 +210,10 @@ export const firebaseApi: AdminApi = {
     invalidate();
     return firebaseLogout();
   },
+  refreshCache: async () => {
+    invalidate();
+    return { ok: true };
+  },
   health,
   listGuides,
   listReviewGuides,
@@ -224,14 +240,16 @@ export const firebaseApi: AdminApi = {
   updateSource: (id, item) => saveRecord("sources", item, id),
   deleteSource: (id, permanent) => deleteRecord("sources", id, permanent),
   listMedia,
+  uploadMedia,
   deleteMedia,
   search,
   reports,
-  uploadMedia: async () => {
-    throw new ApiError(
-      400,
-      "IMAGE_URL_REQUIRED",
-      "Use a public HTTPS image link.",
-    );
-  },
+  listActivity: listActivityEntries,
+  listUsers: listStaffUsers,
+  createUser: createStaffUser,
+  updateUser: updateStaffUser,
+  sendPasswordReset: sendStaffPasswordReset,
+  listTrash,
+  restoreTrashItem,
+  permanentlyDeleteTrashItem,
 };

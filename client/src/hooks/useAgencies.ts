@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createId, fuzzyMatchScore, type Agency } from "@shared/index";
 import { api, type WithUsage } from "@/services/api";
+import { usesFirebase } from "@/services/backendMode";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useAgencies() {
@@ -20,7 +22,8 @@ export function useAgencies() {
   const [hotline, setHotline] = useState("");
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,9 +79,23 @@ export function useAgencies() {
         email: email.trim(),
         status: editing?.status ?? "active",
       };
-      if (editing) await api.updateAgency(editing.id, payload);
-      else await api.createAgency(payload);
-      notify({ tone: "success", title: t("msg.agencySaved") });
+      const res = editing
+        ? await api.updateAgency(editing.id, payload)
+        : await api.createAgency(payload);
+      notify({
+        tone: "success",
+        title: t("msg.agencySaved"),
+        message: res.synced_guides
+          ? `Automatically updated ${res.synced_guides} live guide(s).`
+          : undefined,
+      });
+      if (res.sync_warnings?.length) {
+        notify({
+          tone: "warning",
+          title: "Some linked live guides need manual review",
+          message: res.sync_warnings[0],
+        });
+      }
       setDrawerOpen(false);
       load();
     } catch (err) {
@@ -119,8 +136,11 @@ export function useAgencies() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await api.deleteAgency(pendingDelete.id, true);
-      notify({ tone: "success", title: t("msg.agencyDeleted") });
+      await api.deleteAgency(pendingDelete.id, !usesFirebase);
+      notify({
+        tone: "success",
+        title: usesFirebase ? t("msg.movedToTrash") : t("msg.agencyDeleted"),
+      });
       setPendingDelete(null);
       load();
     } catch (err) {
@@ -149,6 +169,7 @@ export function useAgencies() {
   }, [agencies, query]);
 
   return {
+    capabilities,
     loading,
     query,
     setQuery,

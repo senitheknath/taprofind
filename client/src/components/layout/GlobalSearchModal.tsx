@@ -8,7 +8,10 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { StatusBadge } from "@/components/common/UiPrimitives";
+import {
+  BARE_INPUT_CLASS,
+  StatusBadge,
+} from "@/components/common/UiPrimitives";
 import { useGlobalSearchModal } from "@/hooks/useGlobalSearchModal";
 
 export function GlobalSearchModal() {
@@ -29,6 +32,9 @@ export function GlobalSearchModal() {
 
   if (!searchOpen) return null;
 
+  const rowClass =
+    "group flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-sm text-[var(--text-body)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--brand-tint-fg)] focus-visible:bg-[var(--bg-hover)] focus-visible:text-[var(--brand-tint-fg)]";
+
   return (
     <Dialog
       open={searchOpen}
@@ -39,71 +45,83 @@ export function GlobalSearchModal() {
       hideTitle
       hideClose
     >
-      <div className="flex items-center gap-2.5 border-b border-[var(--color-border-subtle)] p-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[12px] border border-[var(--color-border-control)] bg-[var(--color-bg-surface-subtle)] px-3 py-2 transition-colors focus-within:border-[var(--color-focus)] focus-within:bg-[var(--color-bg-surface)] focus-within:outline-2 focus-within:outline-[var(--color-focus)]">
-          <Search
-            size={16}
-            className="shrink-0 text-[var(--color-text-muted)]"
-            strokeWidth={1.75}
-          />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("search.placeholder")}
-            aria-label={t("search.placeholder")}
-            className="w-full min-w-0 rounded-[8px] bg-transparent text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] outline-none focus:outline-none focus-visible:outline-none"
-          />
+      {/* Borderless 52px search row separated only by a 1px bottom divider */}
+      <div className="flex h-[52px] items-center gap-3 border-b border-[var(--border-subtle)] px-4">
+        <Search
+          size={16}
+          strokeWidth={1.5}
+          aria-hidden
+          className="shrink-0 text-[var(--text-icon)]"
+        />
+        <input
+          ref={inputRef}
+          data-bare-input=""
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("search.placeholder")}
+          aria-label={t("search.placeholder")}
+          className={BARE_INPUT_CLASS}
+        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <kbd
+            aria-hidden
+            className="hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex"
+          >
+            Esc
+          </kbd>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(false)}
+            aria-label={t("actions.close")}
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[var(--text-icon)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]"
+          >
+            <X size={16} strokeWidth={1.5} />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setSearchOpen(false)}
-          aria-label={t("actions.close")}
-          className="shrink-0 rounded-[10px] p-2 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-surface-subtle)] hover:text-[var(--color-text-primary)] cursor-pointer"
-        >
-          <X size={16} strokeWidth={1.75} />
-        </button>
       </div>
 
       <div className="max-h-[65vh] overflow-y-auto p-3">
         {loading && (
           <p
             role="status"
-            className="py-6 text-center text-sm text-[var(--color-text-muted)]"
+            className="py-8 text-center text-sm text-[var(--text-muted)]"
           >
             {t("states.searching")}
           </p>
         )}
+
         {failed && (
-          <div className="space-y-2 py-6 text-center">
-            <p
-              role="alert"
-              className="text-sm text-[var(--color-text-secondary)]"
-            >
+          <div className="space-y-2 py-8 text-center">
+            <p role="alert" className="text-sm text-[var(--text-muted)]">
               {t("search.failed")}
             </p>
             <button
               type="button"
               onClick={retry}
-              className="rounded-md px-2 py-1 text-xs font-semibold text-[var(--color-text-link)] hover:underline"
+              className="cursor-pointer rounded-[8px] px-2.5 py-1 text-xs font-semibold text-[var(--brand-600)] hover:bg-[var(--bg-hover)]"
             >
               {t("actions.retry")}
             </button>
           </div>
         )}
+
         {!loading && results && totalMatches === 0 && (
-          <div className="py-8 text-center space-y-2">
-            <p className="text-sm text-[var(--color-text-muted)]">
-              {t("states.noResultsFor", { query })}
+          <div className="space-y-2 py-10 text-center">
+            <p className="text-sm text-[var(--text-muted)]">
+              {query.trim()
+                ? t("states.noResultsFor", { query })
+                : "No results"}
             </p>
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="text-xs font-semibold text-[var(--color-text-link)] hover:underline cursor-pointer"
-            >
-              {t("actions.clearFilters")}
-            </button>
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="cursor-pointer rounded-[8px] px-2.5 py-1 text-xs font-semibold text-[var(--brand-600)] hover:bg-[var(--bg-hover)]"
+              >
+                {t("actions.clearFilters")}
+              </button>
+            )}
           </div>
         )}
 
@@ -111,26 +129,24 @@ export function GlobalSearchModal() {
           <div className="space-y-4">
             {results.guides.length > 0 && (
               <div>
-                <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <div className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                   {t("search.sectionGuides", { count: results.guides.length })}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {results.guides.slice(0, 6).map((g) => (
                     <button
                       key={g.id}
                       type="button"
                       onClick={() => goTo(`/guides/${g.slug}`)}
-                      className="flex w-full items-center justify-between rounded-[12px] px-3 py-2 text-left hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer"
+                      className={rowClass}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <FileText
                           size={16}
-                          className="shrink-0 text-[var(--color-action-text)]"
-                          strokeWidth={1.75}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-[var(--text-icon)] group-hover:text-[var(--brand-tint-fg)]"
                         />
-                        <span className="truncate text-sm font-medium text-[var(--color-text-primary)]">
-                          {g.title}
-                        </span>
+                        <span className="truncate font-medium">{g.title}</span>
                       </span>
                       <StatusBadge status={g.status} />
                     </button>
@@ -141,30 +157,30 @@ export function GlobalSearchModal() {
 
             {results.contacts.length > 0 && (
               <div>
-                <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <div className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                   {t("search.sectionContacts", {
                     count: results.contacts.length,
                   })}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {results.contacts.slice(0, 5).map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => goTo("/contacts")}
-                      className="flex w-full items-center justify-between rounded-[12px] px-3 py-2 text-left hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer"
+                      className={rowClass}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <Phone
                           size={16}
-                          className="shrink-0 text-[var(--color-action-text)]"
-                          strokeWidth={1.75}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-[var(--text-icon)] group-hover:text-[var(--brand-tint-fg)]"
                         />
-                        <span className="truncate text-sm text-[var(--color-text-primary)]">
+                        <span className="truncate font-medium">
                           {c.label.en}
                         </span>
                       </span>
-                      <span className="text-xs font-mono text-[var(--color-text-secondary)]">
+                      <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
                         {c.value}
                       </span>
                     </button>
@@ -175,26 +191,28 @@ export function GlobalSearchModal() {
 
             {results.agencies.length > 0 && (
               <div>
-                <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <div className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                   {t("search.sectionAgencies", {
                     count: results.agencies.length,
                   })}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {results.agencies.slice(0, 5).map((a) => (
                     <button
                       key={a.id}
                       type="button"
                       onClick={() => goTo("/agencies")}
-                      className="flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer"
+                      className={rowClass}
                     >
-                      <Building2
-                        size={16}
-                        className="shrink-0 text-[var(--color-action-text)]"
-                        strokeWidth={1.75}
-                      />
-                      <span className="truncate text-sm text-[var(--color-text-primary)]">
-                        {a.name.en}
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Building2
+                          size={16}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-[var(--text-icon)] group-hover:text-[var(--brand-tint-fg)]"
+                        />
+                        <span className="truncate font-medium">
+                          {a.name.en}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -204,26 +222,28 @@ export function GlobalSearchModal() {
 
             {results.documents.length > 0 && (
               <div>
-                <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <div className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                   {t("search.sectionDocuments", {
                     count: results.documents.length,
                   })}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {results.documents.slice(0, 5).map((d) => (
                     <button
                       key={d.id}
                       type="button"
                       onClick={() => goTo("/documents")}
-                      className="flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer"
+                      className={rowClass}
                     >
-                      <FileCheck2
-                        size={16}
-                        className="shrink-0 text-[var(--color-action-text)]"
-                        strokeWidth={1.75}
-                      />
-                      <span className="truncate text-sm text-[var(--color-text-primary)]">
-                        {d.name.en}
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <FileCheck2
+                          size={16}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-[var(--text-icon)] group-hover:text-[var(--brand-tint-fg)]"
+                        />
+                        <span className="truncate font-medium">
+                          {d.name.en}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -233,26 +253,26 @@ export function GlobalSearchModal() {
 
             {results.sources.length > 0 && (
               <div>
-                <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <div className="px-3 pb-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                   {t("search.sectionSources", {
                     count: results.sources.length,
                   })}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {results.sources.slice(0, 5).map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => goTo("/sources")}
-                      className="flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left hover:bg-[var(--color-bg-surface-subtle)] cursor-pointer"
+                      className={rowClass}
                     >
-                      <Link2
-                        size={16}
-                        className="shrink-0 text-[var(--color-action-text)]"
-                        strokeWidth={1.75}
-                      />
-                      <span className="truncate text-sm text-[var(--color-text-primary)]">
-                        {s.title}
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Link2
+                          size={16}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-[var(--text-icon)] group-hover:text-[var(--brand-tint-fg)]"
+                        />
+                        <span className="truncate font-medium">{s.title}</span>
                       </span>
                     </button>
                   ))}

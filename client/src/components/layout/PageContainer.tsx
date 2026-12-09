@@ -8,7 +8,7 @@ export function PageContainer({
     <div
       {...props}
       className={
-        "mx-auto w-full min-w-0 max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8 lg:py-7 " +
+        "mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7 " +
         className
       }
     />

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { type ActorIdentity } from "@/services/api";
 import { useAuth } from "@/features/auth/authContextStore";
 import {
@@ -49,7 +49,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
-  const toastTimersRef = useRef<Map<string, number>>(new Map());
 
   const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next);
@@ -98,11 +97,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      toastTimersRef.current.delete(id);
-    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
@@ -110,35 +104,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => {
       const next = [...prev, { ...toast, id }];
-      if (next.length > 4) {
-        const evicted = next.slice(0, next.length - 4);
-        for (const item of evicted) {
-          const oldTimer = toastTimersRef.current.get(item.id);
-          if (oldTimer !== undefined) {
-            window.clearTimeout(oldTimer);
-            toastTimersRef.current.delete(item.id);
-          }
-        }
-        return next.slice(-4);
-      }
-      return next;
+      // Max 3 visible toasts, newest at the bottom
+      return next.length > 3 ? next.slice(-3) : next;
     });
-    const duration = toast.actionLabel ? 7000 : 4500;
-    const timer = window.setTimeout(() => {
-      toastTimersRef.current.delete(id);
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, duration);
-    toastTimersRef.current.set(id, timer);
-  }, []);
-
-  useEffect(() => {
-    const timers = toastTimersRef.current;
-    return () => {
-      for (const timer of timers.values()) {
-        window.clearTimeout(timer);
-      }
-      timers.clear();
-    };
   }, []);
 
   // Global Ctrl+K shortcut

@@ -29,6 +29,8 @@ import {
 } from "@/components/common/UiPrimitives";
 import { useSearchOrCreatePicker } from "@/hooks/useSearchOrCreatePicker";
 import { useSharedEntityDrawer } from "@/hooks/useSharedEntityDrawer";
+import { useApp } from "@/contexts/appContextStore";
+import { roleCapabilities } from "@/services/guidePermissions";
 
 type PickerEntityKind =
   "contacts" | "agencies" | "documents" | "sources" | "guides";
@@ -71,6 +73,8 @@ export function SearchOrCreatePicker({
   onCreatedOrUpdated,
   singleSelect = false,
 }: SearchOrCreatePickerProps) {
+  const { actor } = useApp();
+  const canManageRecords = roleCapabilities(actor.role).canManageRecords;
   const {
     query,
     setQuery,
@@ -122,7 +126,7 @@ export function SearchOrCreatePicker({
                       : t("usage.badge", { count: item.usedInCount })}
                   </span>
                 )}
-                {kind !== "guides" && (
+                {kind !== "guides" && canManageRecords && (
                   <button
                     type="button"
                     onClick={() => openEditDrawer(item.id)}
@@ -154,7 +158,7 @@ export function SearchOrCreatePicker({
           onOpenChange={setOpen}
           items={[
             ...filtered.map((item) => item.id),
-            ...(kind === "guides" ? [] : ["__create"]),
+            ...(kind === "guides" || !canManageRecords ? [] : ["__create"]),
           ]}
           filter={null}
           openOnInputClick
@@ -177,28 +181,29 @@ export function SearchOrCreatePicker({
             setOpen(false);
           }}
         >
-          <div className="relative">
+          <div className="ui-field-shell flex min-h-10 items-center gap-2.5 px-3.5">
             <Search
               size={16}
-              strokeWidth={1.75}
-              className="pointer-events-none absolute left-3 top-2.5 text-[var(--color-text-muted)]"
+              strokeWidth={1.5}
+              aria-hidden
+              className="shrink-0 text-[var(--text-icon)]"
             />
             <ComboboxInput
+              data-bare-input=""
               onFocus={() => setOpen(true)}
               placeholder={resolvedPlaceholder}
               aria-label={label}
-              className={INPUT_CLASS + " pl-9 pr-8"}
+              className="w-full min-w-0 border-0 bg-transparent text-sm text-[var(--text-body)] placeholder:text-[var(--text-muted)] outline-none shadow-none"
             />
             {open && (
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
+                type="button"
                 aria-label={t("actions.close")}
-                className="absolute right-1 top-0.5 size-8 p-0"
+                className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--text-icon)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]"
                 onClick={() => setOpen(false)}
               >
-                <X size={16} strokeWidth={1.75} />
-              </Button>
+                <X size={15} strokeWidth={1.5} />
+              </button>
             )}
           </div>
           <ComboboxPopup>
@@ -230,7 +235,7 @@ export function SearchOrCreatePicker({
                   )}
                 </ComboboxItem>
               ))}
-              {kind !== "guides" && (
+              {kind !== "guides" && canManageRecords && (
                 <ComboboxItem
                   value="__create"
                   className="ui-option justify-start border-t border-[var(--color-border-subtle)] font-medium"

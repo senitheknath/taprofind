@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import {
   CheckCircle2,
   ClipboardCheck,
+  RefreshCw,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import {
   Button,
@@ -34,6 +34,10 @@ export function ReviewQueuePage() {
         <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
           {t("nav.reviewQueue")}
         </h1>
+        <Button variant="secondary" size="sm" onClick={() => void load()}>
+          <RefreshCw size={16} strokeWidth={1.75} />
+          {t("actions.refresh")}
+        </Button>
       </div>
 
       {loading ? (
@@ -126,7 +130,6 @@ export function ReviewQueuePage() {
                         }
                         onClick={() => void handleAction(g, "publish")}
                       >
-                        <Sparkles size={16} strokeWidth={1.75} />
                         {t("actions.publishGuide")}
                       </Button>
                     )}

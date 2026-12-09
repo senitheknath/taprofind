@@ -13,6 +13,7 @@ interface SelectProps<V extends string> {
   value: V;
   onChange: (value: V) => void;
   label: string;
+  className?: string;
 }
 
 export function Select<V extends string>({
@@ -20,6 +21,7 @@ export function Select<V extends string>({
   value,
   onChange,
   label,
+  className = "",
 }: SelectProps<V>) {
   return (
     <BaseSelect.Root
@@ -31,20 +33,19 @@ export function Select<V extends string>({
     >
       <BaseSelect.Trigger
         aria-label={label}
-        className={
-          INPUT_CLASS + " flex items-center justify-between gap-2 text-left"
-        }
+        data-select-trigger=""
+        className={`${INPUT_CLASS} flex cursor-pointer items-center justify-between gap-2 text-left ${className}`}
       >
         <BaseSelect.Value className="truncate" />
         <ChevronDown
           size={16}
-          strokeWidth={1.75}
-          className="shrink-0 text-[var(--color-text-muted)]"
+          strokeWidth={1.5}
+          className="shrink-0 text-[var(--text-icon)]"
         />
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Positioner
-          sideOffset={5}
+          sideOffset={6}
           alignItemWithTrigger={false}
           className="ui-positioner"
         >
@@ -57,7 +58,11 @@ export function Select<V extends string>({
               >
                 <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
                 <BaseSelect.ItemIndicator>
-                  <Check size={16} strokeWidth={1.75} />
+                  <Check
+                    size={16}
+                    strokeWidth={1.5}
+                    className="text-[var(--brand-600)]"
+                  />
                 </BaseSelect.ItemIndicator>
               </BaseSelect.Item>
             ))}

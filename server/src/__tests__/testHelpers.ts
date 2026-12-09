@@ -10,22 +10,23 @@ export interface TestFixtureAccount {
   id: string;
   password: string;
   name?: string;
-  role?: 'author' | 'reviewer' | 'publisher' | 'admin' | 'super_admin';
+  role?: 'author' | 'admin' | 'super_admin';
 }
 
 const DEFAULT_TEST_ACCOUNTS: TestFixtureAccount[] = [
   { id: 'admin_test', password: 'fixture-pass-admin', name: 'Test Admin', role: 'super_admin' },
-  { id: 'author_rev', password: 'fixture-pass-rev', name: 'Test Author', role: 'reviewer' },
+  { id: 'author_rev', password: 'fixture-pass-rev', name: 'Test Author', role: 'admin' },
   {
     id: 'author_super',
     password: 'fixture-pass-super',
     name: 'Test Author',
     role: 'super_admin',
   },
-  { id: 'reviewer_b', password: 'fixture-pass-revb', name: 'Reviewer B', role: 'reviewer' },
-  { id: 'publisher_c', password: 'fixture-pass-pub', name: 'Publisher C', role: 'publisher' },
-  { id: 'officer_media', password: 'fixture-pass-med', name: 'Officer Media', role: 'publisher' },
-  { id: 'officer_clean', password: 'fixture-pass-cln', name: 'Officer Clean', role: 'admin' },
+  { id: 'reviewer_b', password: 'fixture-pass-revb', name: 'Admin B', role: 'admin' },
+  { id: 'publisher_c', password: 'fixture-pass-pub', name: 'Admin C', role: 'admin' },
+  { id: 'officer_media', password: 'fixture-pass-med', name: 'Officer Media', role: 'admin' },
+  { id: 'officer_clean', password: 'fixture-pass-cln', name: 'Officer Clean', role: 'super_admin' },
+  { id: 'author_only', password: 'fixture-pass-auth', name: 'Junior Author', role: 'author' },
 ];
 
 export async function writeTestLoginFile(

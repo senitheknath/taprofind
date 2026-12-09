@@ -20,14 +20,18 @@ import {
 } from "@shared/index";
 import type { z } from "zod";
 import { ApiError } from "../api";
-import { db, firebaseActor } from "../firebase";
 import {
-  activity,
+  db,
+  firebaseActor,
+  requireAdmin,
+  requireSuperAdmin,
+} from "../firebase";
+import {
   cached,
   invalidate,
+  logActivityEntry,
   usedBy,
   usageIndex,
-  writeActivity,
 } from "./metadata";
 
 const records = {
@@ -98,9 +102,9 @@ async function readAll<K extends Collection>(kind: K) {
 }
 
 export async function listRecords<K extends Collection>(kind: K) {
-  const [records, usage] = await Promise.all([readAll(kind), usageIndex()]);
+  const [rows, usage] = await Promise.all([readAll(kind), usageIndex()]);
   return {
-    items: records.map(({ item, revision }) => {
+    items: rows.map(({ item, revision }) => {
       const guides = usedBy(usage, kind, item.id);
       return {
         ...item,
@@ -118,6 +122,7 @@ export async function saveRecord<K extends Collection>(
   id?: string,
 ) {
   const actor = await firebaseActor();
+  requireAdmin(actor);
   const item = parseRecord(kind, {
     ...input,
     id: id ?? input.id ?? createId(records[kind].entity_type),
@@ -126,15 +131,13 @@ export async function saveRecord<K extends Collection>(
   const revision = crypto.randomUUID();
   const now = new Date().toISOString();
   await runTransaction(db, async (tx) => {
-    const [snapshot, entries] = await Promise.all([tx.get(path), activity(tx)]);
+    const snapshot = await tx.get(path);
     if (id && !snapshot.exists())
       throw new ApiError(404, "NOT_FOUND", "Record not found.");
     if (!id && snapshot.exists())
       throw new ApiError(409, "ID_EXISTS", "That record already exists.");
     tx.set(path, { ...snapshot.data(), ...item, _revision: revision });
-    writeActivity(
-      tx,
-      entries,
+    await logActivityEntry(
       actor,
       {
         action: id ? "updated" : "created",
@@ -144,10 +147,41 @@ export async function saveRecord<K extends Collection>(
         detail: kind + "/" + item.id,
       },
       now,
+      tx,
     );
   });
-  invalidate("collection:" + kind, "meta:activity");
-  return { item, revision };
+  invalidate("collection:" + kind);
+
+  // Problem 1A Fix: Automatically republish any live published guides referencing this updated record
+  // so citizens immediately see updated phone numbers, addresses, agencies, documents, or sources.
+  let syncedGuides = 0;
+  const syncWarnings: string[] = [];
+  if (id) {
+    const usage = await usageIndex();
+    const publishedGuides = usedBy(usage, kind, item.id).filter(
+      (g) => g.status === "published",
+    );
+    if (publishedGuides.length > 0) {
+      const { publishGuide } = await import("./guides");
+      for (const guide of publishedGuides) {
+        try {
+          await publishGuide(guide.slug, { skipActivity: true });
+          syncedGuides += 1;
+        } catch (err) {
+          syncWarnings.push(
+            `${guide.title}: ${err instanceof Error ? err.message : "could not sync"}`,
+          );
+        }
+      }
+    }
+  }
+
+  return {
+    item,
+    revision,
+    synced_guides: syncedGuides,
+    ...(syncWarnings.length > 0 ? { sync_warnings: syncWarnings } : {}),
+  };
 }
 
 export async function deleteRecord(
@@ -156,48 +190,55 @@ export async function deleteRecord(
   permanent = false,
 ) {
   const actor = await firebaseActor();
+  requireSuperAdmin(actor);
   const path = doc(db, kind, id);
   const now = new Date().toISOString();
   const trashId = kind + "_" + crypto.randomUUID();
+
+  // Automatically clear agency_id on contacts when Super Admin deletes an agency.
   if (kind === "agencies") {
-    const contacts = await getDocs(
-      query(collection(db, "contacts"), where("agency_id", "==", id), limit(1)),
+    const linkedContacts = await getDocs(
+      query(collection(db, "contacts"), where("agency_id", "==", id)),
     );
-    if (!contacts.empty) {
-      throw new ApiError(
-        409,
-        "ITEM_IN_USE",
-        "Reassign the contacts for this agency before deleting it.",
-      );
+    for (const contactDoc of linkedContacts.docs) {
+      await runTransaction(db, async (tx) => {
+        const fresh = await tx.get(contactDoc.ref);
+        if (!fresh.exists()) return;
+        tx.set(contactDoc.ref, {
+          ...fresh.data(),
+          agency_id: null,
+          _revision: crypto.randomUUID(),
+        });
+      });
     }
+    if (!linkedContacts.empty) invalidate("collection:contacts");
   }
+
+  // Automatically unlink from any referencing guides so Super Admin isn't blocked.
+  const usage = await usageIndex();
+  const linkedGuides = usedBy(usage, kind, id);
+  if (linkedGuides.length > 0) {
+    const { unlinkRecordFromGuides } = await import("./guides");
+    await unlinkRecordFromGuides(kind, id, linkedGuides);
+  }
+
   await runTransaction(db, async (tx) => {
-    const [snapshot, usage, entries] = await Promise.all([
-      tx.get(path),
-      usageIndex(tx),
-      activity(tx),
-    ]);
+    const snapshot = await tx.get(path);
     if (!snapshot.exists())
       throw new ApiError(404, "NOT_FOUND", "Record not found.");
-    if (usedBy(usage, kind, id).length > 0) {
-      throw new ApiError(
-        409,
-        "ITEM_IN_USE",
-        "Remove this record from its guides or archive it before deleting.",
-      );
-    }
     const item = parseRecord(kind, snapshot.data());
-    if (!permanent)
+    if (!permanent) {
       tx.set(doc(db, "trash", trashId), {
+        id: trashId,
         kind,
+        title: titleOf(kind, item),
         data: snapshot.data(),
         timestamp: now,
         deleted_by: actor.name,
       });
+    }
     tx.delete(path);
-    writeActivity(
-      tx,
-      entries,
+    await logActivityEntry(
       actor,
       {
         action: permanent ? "deleted" : "archived",
@@ -207,9 +248,10 @@ export async function deleteRecord(
         detail: kind + "/" + item.id,
       },
       now,
+      tx,
     );
   });
-  invalidate("collection:" + kind, "meta:activity");
+  invalidate("collection:" + kind, "trash:list");
   return permanent
     ? { ok: true, permanently_deleted: id }
     : { ok: true, trashed_as: trashId };

@@ -7,6 +7,8 @@ import {
   type ContactType,
 } from "@shared/index";
 import { api, type WithUsage } from "@/services/api";
+import { usesFirebase } from "@/services/backendMode";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useContacts() {
@@ -21,7 +23,8 @@ export function useContacts() {
     null,
   );
   const [deleting, setDeleting] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
   // Form state
   const [type, setType] = useState<ContactType>("phone");
@@ -118,9 +121,23 @@ export function useContacts() {
         status: editing?.status ?? "active",
         last_verified: lastVerified || new Date().toISOString().slice(0, 10),
       };
-      if (editing) await api.updateContact(editing.id, payload);
-      else await api.createContact(payload);
-      notify({ tone: "success", title: t("msg.contactSaved") });
+      const res = editing
+        ? await api.updateContact(editing.id, payload)
+        : await api.createContact(payload);
+      notify({
+        tone: "success",
+        title: t("msg.contactSaved"),
+        message: res.synced_guides
+          ? `Automatically updated ${res.synced_guides} live guide(s).`
+          : undefined,
+      });
+      if (res.sync_warnings?.length) {
+        notify({
+          tone: "warning",
+          title: "Some linked live guides need manual review",
+          message: res.sync_warnings[0],
+        });
+      }
       setDrawerOpen(false);
       load();
     } catch (err) {
@@ -184,8 +201,13 @@ export function useContacts() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await api.deleteContact(pendingDelete.id, true);
-      notify({ tone: "success", title: t("msg.contactDeleted") });
+      await api.deleteContact(pendingDelete.id, !usesFirebase);
+      notify({
+        tone: "success",
+        title: usesFirebase
+          ? t("msg.movedToTrash")
+          : t("msg.contactDeleted"),
+      });
       setPendingDelete(null);
       load();
     } catch (err) {
@@ -216,6 +238,7 @@ export function useContacts() {
   }, [contacts, typeFilter, query]);
 
   return {
+    capabilities,
     agencies,
     loading,
     query,

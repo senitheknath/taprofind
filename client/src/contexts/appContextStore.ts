@@ -4,9 +4,11 @@ import type { TranslationKey, UiLang } from "@/i18n/translations";
 
 export type ThemeMode = "light" | "dark";
 
+export type ToastTone = "success" | "warning" | "error" | "info" | "loading";
+
 export interface ToastItem {
   id: string;
-  tone: "success" | "warning" | "error" | "info";
+  tone: ToastTone;
   title: string;
   message?: string;
   actionLabel?: string;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fuzzyMatchScore, type GuideIndexItem } from "@shared/index";
 import { api } from "@/services/api";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useGuidesList() {
@@ -16,26 +17,31 @@ export function useGuidesList() {
     title: string;
   } | null>(null);
   const [processingAction, setProcessingAction] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.listGuides();
-      setItems(res.items);
-    } catch (err) {
-      notify({
-        tone: "error",
-        title: t("msg.loadFailed", { items: t("nav.guides").toLowerCase() }),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [notify, t]);
+  const load = useCallback(
+    async (force = false) => {
+      setLoading(true);
+      try {
+        if (force) await api.refreshCache();
+        const res = await api.listGuides();
+        setItems(res.items);
+      } catch (err) {
+        notify({
+          tone: "error",
+          title: t("msg.loadFailed", { items: t("nav.guides").toLowerCase() }),
+          message: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [notify, t],
+  );
 
   useEffect(() => {
-    load();
+    void load(false);
   }, [load]);
 
   const filtered = useMemo(() => {
@@ -81,8 +87,10 @@ export function useGuidesList() {
 
 
   return {
+    capabilities,
     items,
     loading,
+    refresh: () => void load(true),
     query,
     setQuery,
     statusFilter,

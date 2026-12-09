@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSafeHttpUrl, isValidIsoDuration } from '../parsers';
+import { isSafeHttpsUrl, isValidIsoDuration } from '../parsers';
 import { DateOnlySchema } from './entities';
 
 export const GuideTypeSchema = z.enum([
@@ -85,7 +85,7 @@ export const LifecycleStatusSchema = z.enum([
 ]);
 
 
-export const UserRoleSchema = z.enum(['author', 'reviewer', 'publisher', 'admin', 'super_admin']);
+export const UserRoleSchema = z.enum(['author', 'admin', 'super_admin']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 const MoneyAmountSchema = z.object({
@@ -106,7 +106,7 @@ const StepLinkSchema = z.object({
   url: z
     .string()
     .trim()
-    .refine((v) => isSafeHttpUrl(v), 'Must be a valid http(s) URL'),
+    .refine((v) => isSafeHttpsUrl(v), 'Step link must start with https:// (required for publishing)'),
   kind: z.enum(['official', 'portal', 'app_store', 'form', 'other']).default('official'),
 });
 

@@ -1,11 +1,26 @@
 import {
-  isSafeHttpUrl,
+  isSafeHttpsUrl,
   isValidIsoDuration,
   isValidSriLankanPhone,
   isoDurationToMinutes,
 } from './parsers';
-import type { Contact, SourceRef } from './schemas/entities';
+import type { Agency, Contact, SourceRef } from './schemas/entities';
 import type { Guide, LocaleCode } from './schemas/guide';
+
+export const PUBLISH_LIMITS = {
+  titleMax: 200,
+  summaryMax: 600,
+  agencyNamesMax: 160,
+  stepTitleMax: 200,
+  stepBodyMax: 6000,
+  stepWarningsMax: 10,
+  warningTextMax: 600,
+  eligibilityMax: 30,
+  eligibilityItemMax: 600,
+  sourcesMax: 20,
+  relatedMax: 20,
+  blocksMax: 100,
+} as const;
 
 interface ValidationIssue {
   code: string;
@@ -17,6 +32,7 @@ interface ValidationIssue {
 }
 
 interface GuideValidationContext {
+  agencies?: Agency[];
   contacts?: Contact[];
   sources?: SourceRef[];
 }
@@ -34,12 +50,13 @@ export function validateGuideReadiness(
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
 
+  const agencyById = new Map((ctx.agencies ?? []).map((a) => [a.id, a]));
   const contactById = new Map((ctx.contacts ?? []).map((c) => [c.id, c]));
   const sourceById = new Map((ctx.sources ?? []).map((s) => [s.id, s]));
 
   const en = guide.locales['en-LK'];
 
-  // 1. Required Basics
+  // 1. Required Basics & Length Limits
   if (!en.title.trim()) {
     errors.push({
       code: 'MISSING_EN_TITLE',
@@ -47,6 +64,14 @@ export function validateGuideReadiness(
       field: 'locales.en-LK.title',
       locale: 'en-LK',
       message: 'English title is required before publishing.',
+    });
+  } else if (en.title.trim().length > PUBLISH_LIMITS.titleMax) {
+    errors.push({
+      code: 'TITLE_TOO_LONG',
+      severity: 'error',
+      field: 'locales.en-LK.title',
+      locale: 'en-LK',
+      message: `English title must be ${PUBLISH_LIMITS.titleMax} characters or fewer (currently ${en.title.trim().length}).`,
     });
   }
 
@@ -57,6 +82,14 @@ export function validateGuideReadiness(
       field: 'locales.en-LK.summary',
       locale: 'en-LK',
       message: 'English summary is required before publishing.',
+    });
+  } else if (en.summary.trim().length > PUBLISH_LIMITS.summaryMax) {
+    errors.push({
+      code: 'SUMMARY_TOO_LONG',
+      severity: 'error',
+      field: 'locales.en-LK.summary',
+      locale: 'en-LK',
+      message: `English summary must be ${PUBLISH_LIMITS.summaryMax} characters or fewer (currently ${en.summary.trim().length}).`,
     });
   }
 
@@ -85,6 +118,19 @@ export function validateGuideReadiness(
       field: 'agency_ids',
       message: 'Select at least one responsible government agency.',
     });
+  } else if (agencyById.size > 0) {
+    const combinedAgencyNames = guide.agency_ids
+      .map((id) => agencyById.get(id)?.name.en.trim() ?? '')
+      .filter(Boolean)
+      .join(' · ');
+    if (combinedAgencyNames.length > PUBLISH_LIMITS.agencyNamesMax) {
+      errors.push({
+        code: 'AGENCY_NAMES_TOO_LONG',
+        severity: 'error',
+        field: 'agency_ids',
+        message: `Combined agency names must be ${PUBLISH_LIMITS.agencyNamesMax} characters or fewer.`,
+      });
+    }
   }
 
   // 2. Official source requirement for publishing
@@ -96,17 +142,70 @@ export function validateGuideReadiness(
       message: 'At least one official source reference is required to publish.',
     });
   } else {
+    if (guide.sources.length > PUBLISH_LIMITS.sourcesMax) {
+      errors.push({
+        code: 'TOO_MANY_SOURCES',
+        severity: 'error',
+        field: 'sources',
+        message: `A guide can have at most ${PUBLISH_LIMITS.sourcesMax} sources.`,
+      });
+    }
     for (const srcId of guide.sources) {
       const src = sourceById.get(srcId);
-      if (src && !isSafeHttpUrl(src.url)) {
+      if (src && !isSafeHttpsUrl(src.url)) {
         errors.push({
           code: 'INVALID_SOURCE_URL',
           severity: 'error',
           field: 'sources',
-          message: `Source "${src.title}" has an invalid URL.`,
+          message: `Source "${src.title}" must use an https:// link (http:// is blocked on publish).`,
         });
       }
     }
+  }
+
+  if (guide.related.length > PUBLISH_LIMITS.relatedMax) {
+    errors.push({
+      code: 'TOO_MANY_RELATED',
+      severity: 'error',
+      field: 'related',
+      message: `A guide can link at most ${PUBLISH_LIMITS.relatedMax} related guides.`,
+    });
+  }
+
+  if (en.eligibility.length > PUBLISH_LIMITS.eligibilityMax) {
+    errors.push({
+      code: 'TOO_MANY_ELIGIBILITY',
+      severity: 'error',
+      field: 'locales.en-LK.eligibility',
+      locale: 'en-LK',
+      message: `Eligibility can have at most ${PUBLISH_LIMITS.eligibilityMax} lines.`,
+    });
+  } else if (en.eligibility.some((item) => item.trim().length > PUBLISH_LIMITS.eligibilityItemMax)) {
+    errors.push({
+      code: 'ELIGIBILITY_TOO_LONG',
+      severity: 'error',
+      field: 'locales.en-LK.eligibility',
+      locale: 'en-LK',
+      message: `Each eligibility point must be ${PUBLISH_LIMITS.eligibilityItemMax} characters or fewer.`,
+    });
+  }
+
+  const totalBlocks =
+    guide.steps.length +
+    guide.documents.length +
+    guide.costs.length +
+    (guide.callouts ?? []).length +
+    (guide.contact_ids ?? []).length +
+    (guide.media ?? []).length +
+    en.faqs.length +
+    en.common_mistakes.length;
+  if (totalBlocks > PUBLISH_LIMITS.blocksMax) {
+    errors.push({
+      code: 'TOO_MANY_BLOCKS',
+      severity: 'error',
+      field: 'blocks',
+      message: `Guide has ${totalBlocks} blocks, exceeding the publish limit of ${PUBLISH_LIMITS.blocksMax}.`,
+    });
   }
 
   // 3. At least one step + per-step validation
@@ -130,6 +229,15 @@ export function validateGuideReadiness(
         locale: 'en-LK',
         message: `Step ${step.order} is missing an English title.`,
       });
+    } else if (locStep.title.trim().length > PUBLISH_LIMITS.stepTitleMax) {
+      errors.push({
+        code: 'STEP_TITLE_TOO_LONG',
+        severity: 'error',
+        field: `locales.en-LK.steps.${step.id}.title`,
+        blockId: step.id,
+        locale: 'en-LK',
+        message: `Step ${step.order} title must be ${PUBLISH_LIMITS.stepTitleMax} characters or fewer.`,
+      });
     }
     if (!locStep || !locStep.body.trim()) {
       errors.push({
@@ -140,14 +248,33 @@ export function validateGuideReadiness(
         locale: 'en-LK',
         message: `Step ${step.order} is missing step instructions.`,
       });
+    } else if (locStep.body.trim().length > PUBLISH_LIMITS.stepBodyMax) {
+      errors.push({
+        code: 'STEP_BODY_TOO_LONG',
+        severity: 'error',
+        field: `locales.en-LK.steps.${step.id}.body`,
+        blockId: step.id,
+        locale: 'en-LK',
+        message: `Step ${step.order} instructions must be ${PUBLISH_LIMITS.stepBodyMax} characters or fewer.`,
+      });
     }
-    if (step.link && !isSafeHttpUrl(step.link.url)) {
+    if (locStep && locStep.warnings.length > PUBLISH_LIMITS.stepWarningsMax) {
+      errors.push({
+        code: 'STEP_TOO_MANY_WARNINGS',
+        severity: 'error',
+        field: `locales.en-LK.steps.${step.id}.warnings`,
+        blockId: step.id,
+        locale: 'en-LK',
+        message: `Step ${step.order} can have at most ${PUBLISH_LIMITS.stepWarningsMax} warnings.`,
+      });
+    }
+    if (step.link && !isSafeHttpsUrl(step.link.url)) {
       errors.push({
         code: 'INVALID_STEP_URL',
         severity: 'error',
         field: `steps.${step.id}.link.url`,
         blockId: step.id,
-        message: `Step ${step.order} has an invalid URL.`,
+        message: `Step ${step.order} link must start with https:// (http:// is blocked on publish).`,
       });
     }
     if (step.duration) {
@@ -271,7 +398,7 @@ export function validateGuideReadiness(
     }
   }
 
-  // 5. Guide-level attached contacts phone validation
+  // 5. Guide-level attached contacts phone & https website validation
   for (const ctId of guide.contact_ids ?? []) {
     const ct = contactById.get(ctId);
     if (
@@ -285,6 +412,15 @@ export function validateGuideReadiness(
         field: `contact_ids.${ctId}`,
         blockId: ctId,
         message: `Contact "${ct.label.en}" has an invalid Sri Lankan phone number (${ct.value}).`,
+      });
+    }
+    if (ct && ct.type === 'website' && !isSafeHttpsUrl(ct.value)) {
+      errors.push({
+        code: 'INVALID_CONTACT_URL',
+        severity: 'error',
+        field: `contact_ids.${ctId}`,
+        blockId: ctId,
+        message: `Contact "${ct.label.en}" website must start with https://.`,
       });
     }
   }
@@ -313,19 +449,38 @@ export function validateGuideReadiness(
         severity: 'warning',
         field: `locales.${loc}`,
         locale: loc,
-        message: `${langName} (${loc}) translation is missing; preview falls back to English.`,
+        message: `${langName} (${loc}) translation is missing; it will stay hidden on the citizen app until translated.`,
       });
     } else {
+      if (content.title.trim().length > PUBLISH_LIMITS.titleMax) {
+        errors.push({
+          code: `TITLE_TOO_LONG_${loc}`,
+          severity: 'error',
+          field: `locales.${loc}.title`,
+          locale: loc,
+          message: `${langName} title must be ${PUBLISH_LIMITS.titleMax} characters or fewer.`,
+        });
+      }
+      if (content.summary.trim().length > PUBLISH_LIMITS.summaryMax) {
+        errors.push({
+          code: `SUMMARY_TOO_LONG_${loc}`,
+          severity: 'error',
+          field: `locales.${loc}.summary`,
+          locale: loc,
+          message: `${langName} summary must be ${PUBLISH_LIMITS.summaryMax} characters or fewer.`,
+        });
+      }
+      const missingSummary = !content.summary.trim();
       const missingStepCount = guide.steps.filter(
         (s) => !content.steps[s.id]?.title?.trim() || !content.steps[s.id]?.body?.trim(),
       ).length;
-      if (missingStepCount > 0) {
+      if (missingSummary || missingStepCount > 0) {
         warnings.push({
           code: `INCOMPLETE_STEPS_${loc}`,
           severity: 'warning',
           field: `locales.${loc}.steps`,
           locale: loc,
-          message: `${langName} is missing translations for ${missingStepCount} step(s).`,
+          message: `${langName} is incomplete (${missingSummary ? 'missing summary' : ''}${missingSummary && missingStepCount > 0 ? ', ' : ''}${missingStepCount > 0 ? `${missingStepCount} step(s)` : ''}) — it will stay private on publish until completed.`,
         });
       }
     }

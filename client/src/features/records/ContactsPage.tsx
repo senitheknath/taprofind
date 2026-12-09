@@ -29,6 +29,7 @@ import { useContacts } from "@/hooks/useContacts";
 
 export function ContactsPage() {
   const {
+    capabilities,
     agencies,
     loading,
     query,
@@ -81,10 +82,12 @@ export function ContactsPage() {
         <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
           {t("nav.contacts")}
         </h1>
-        <Button variant="primary" onClick={openCreate}>
-          <Plus size={16} strokeWidth={1.75} />
-          {t("actions.addContact")}
-        </Button>
+        {capabilities.canManageRecords && (
+          <Button variant="primary" onClick={openCreate}>
+            <Plus size={16} strokeWidth={1.75} />
+            {t("actions.addContact")}
+          </Button>
+        )}
       </div>
 
       <Card className="p-4">
@@ -145,11 +148,11 @@ export function ContactsPage() {
               >
                 {t("actions.clearFilters")}
               </Button>
-            ) : (
+            ) : capabilities.canManageRecords ? (
               <Button variant="primary" onClick={openCreate}>
                 {t("actions.addContact")}
               </Button>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -203,45 +206,51 @@ export function ContactsPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleVerifyToday(c)}
-                    >
-                      <CheckCircle2
-                        size={16}
-                        strokeWidth={1.75}
-                        className="text-[var(--color-semantic-success)]"
-                      />
-                      {t("actions.verifyToday")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openEdit(c)}
-                    >
-                      <Edit3 size={16} strokeWidth={1.75} />
-                      {t("actions.edit")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void toggleArchive(c)}
-                    >
-                      <Archive size={16} strokeWidth={1.75} />
-                      {c.status === "archived"
-                        ? t("actions.restore")
-                        : t("actions.archive")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger-ghost"
-                      aria-label={`${t("actions.delete")} ${c.label.en}`}
-                      onClick={() => setPendingDelete(c)}
-                    >
-                      <Trash2 size={16} strokeWidth={1.75} />
-                      {t("actions.delete")}
-                    </Button>
+                    {capabilities.canManageRecords && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleVerifyToday(c)}
+                        >
+                          <CheckCircle2
+                            size={16}
+                            strokeWidth={1.75}
+                            className="text-[var(--color-semantic-success)]"
+                          />
+                          {t("actions.verifyToday")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => openEdit(c)}
+                        >
+                          <Edit3 size={16} strokeWidth={1.75} />
+                          {t("actions.edit")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void toggleArchive(c)}
+                        >
+                          <Archive size={16} strokeWidth={1.75} />
+                          {c.status === "archived"
+                            ? t("actions.restore")
+                            : t("actions.archive")}
+                        </Button>
+                      </>
+                    )}
+                    {capabilities.canDelete && (
+                      <Button
+                        size="sm"
+                        variant="danger-ghost"
+                        aria-label={`${t("actions.delete")} ${c.label.en}`}
+                        onClick={() => setPendingDelete(c)}
+                      >
+                        <Trash2 size={16} strokeWidth={1.75} />
+                        {t("actions.delete")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Card>
@@ -427,12 +436,12 @@ export function ContactsPage() {
         })}
         body={
           pendingDelete && pendingDelete.used_in_count > 0
-            ? usesFirebase
-              ? t("confirm.linkedRecord")
-              : t("confirm.deleteInUseBody", {
-                  count: pendingDelete.used_in_count,
-                })
-            : t("confirm.deleteBody")
+            ? t("confirm.deleteInUseBody", {
+                count: pendingDelete.used_in_count,
+              })
+            : usesFirebase
+              ? t("confirm.moveToTrashBody")
+              : t("confirm.deleteBody")
         }
         confirmLabel={t("actions.delete")}
         busy={deleting}

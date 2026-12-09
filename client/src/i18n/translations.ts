@@ -384,7 +384,7 @@ const en = {
   'auth.organization': 'Government Information Center',
   'auth.signingIn': 'Signing in',
   'auth.signOut': 'Sign out',
-  'auth.username': 'Username',
+  'auth.username': 'Email or username',
   'auth.password': 'Password',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
@@ -393,6 +393,45 @@ const en = {
   'auth.rateLimited': 'Too many attempts. Try again in {count} minutes',
   'auth.rateLimitedOne': 'Too many attempts. Try again in 1 minute',
   'auth.sessionExpired': 'Session expired',
+  'nav.trash': 'Trash',
+  'editor.readinessIssues': '{count} item(s) to fix before publishing',
+  'confirm.moveToTrashBody': 'This item will be moved to Trash where a Super Admin can restore it.',
+  'msg.movedToTrash': 'Moved to Trash',
+  'settings.staffTitle': 'Staff & Roles',
+  'settings.staffSubtitle': 'Add editors, change roles, or disable accounts.',
+  'settings.staffShort': 'Staff',
+  'settings.addUser': 'Add staff',
+  'settings.addUserTitle': 'Add staff member',
+  'settings.createUser': 'Create account',
+  'settings.loadingUsers': 'Loading staff accounts…',
+  'settings.noUsers': 'No staff accounts found.',
+  'settings.usersLoadFailed': 'Could not load staff accounts',
+  'settings.userCreated': 'Staff account created',
+  'settings.userCreateFailed': 'Could not create staff account',
+  'settings.userUpdated': 'Staff account updated',
+  'settings.userUpdateFailed': 'Could not update staff account',
+  'settings.disabled': 'Disabled',
+  'settings.disableUser': 'Disable',
+  'settings.enableUser': 'Enable',
+  'settings.sendReset': 'Reset password',
+  'settings.resetSent': 'Password reset email sent',
+  'settings.resetFailed': 'Could not send reset email',
+  'settings.roleHelp': 'Author: add guides only · Admin: approve & publish (no delete) · Super Admin: full access including delete & staff',
+  'trash.subtitle': 'Archived items can be restored or permanently removed by a Super Admin.',
+  'trash.loading': 'Loading trash…',
+  'trash.empty': 'Trash is empty',
+  'trash.restored': 'Item restored',
+  'trash.restoreFailed': 'Could not restore item',
+  'trash.permanentlyDeleted': 'Permanently deleted',
+  'trash.deleteForever': 'Delete forever',
+  'trash.deleteForeverBody': 'This permanently deletes the item and cannot be undone.',
+  'trash.superAdminOnly': 'Only a Super Admin can access Trash.',
+  'editor.aiTranslate': 'AI Translate',
+  'editor.aiTranslating': 'Translating…',
+  'editor.aiTranslateEmpty': 'Add content in this language tab before translating.',
+  'editor.aiTranslateComplete': 'Translation complete',
+  'editor.aiTranslateDone': 'Translated into {first} & {second}. Saved as Draft.',
+  'editor.aiTranslateFailed': 'AI translation failed',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -776,6 +815,45 @@ const si: Record<TranslationKey, string> = {
   'auth.rateLimited': 'උත්සාහයන් වැඩිය. මිනිත්තු {count}කින් නැවත උත්සාහ කරන්න', // needs review
   'auth.rateLimitedOne': 'උත්සාහයන් වැඩිය. මිනිත්තු 1කින් නැවත උත්සාහ කරන්න', // needs review
   'auth.sessionExpired': 'සැසිය කල් ඉකුත් විය', // needs review
+  'nav.trash': 'ඉවතලූ අයිතම', // needs review
+  'editor.readinessIssues': 'ප්‍රකාශනයට පෙර නිවැරදි කළ යුතු කරුණු {count}', // needs review
+  'confirm.moveToTrashBody': 'මෙම අයිතමය ඉවතලූ අයිතම වෙත ගෙන යනු ලැබේ.', // needs review
+  'msg.movedToTrash': 'ඉවතලූ අයිතම වෙත ගෙන යන ලදී', // needs review
+  'settings.staffTitle': 'කාර්ය මණ්ඩලය සහ භූමිකා', // needs review
+  'settings.staffSubtitle': 'සංස්කාරකවරුන් එක් කරන්න හෝ භූමිකා වෙනස් කරන්න.', // needs review
+  'settings.staffShort': 'කාර්ය මණ්ඩලය', // needs review
+  'settings.addUser': 'පරිශීලකයෙකු එක් කරන්න', // needs review
+  'settings.addUserTitle': 'නව කාර්ය මණ්ඩල සාමාජිකයෙකු එක් කරන්න', // needs review
+  'settings.createUser': 'ගිණුම සාදන්න', // needs review
+  'settings.loadingUsers': 'පරිශීලකයින් පූරණය වෙමින්…', // needs review
+  'settings.noUsers': 'පරිශීලකයින් හමු නොවීය.', // needs review
+  'settings.usersLoadFailed': 'පරිශීලකයින් පූරණය කළ නොහැකි විය', // needs review
+  'settings.userCreated': 'පරිශීලක ගිණුම සාදන ලදී', // needs review
+  'settings.userCreateFailed': 'ගිණුම සෑදීමට නොහැකි විය', // needs review
+  'settings.userUpdated': 'පරිශීලක ගිණුම යාවත්කාලීන කරන ලදී', // needs review
+  'settings.userUpdateFailed': 'ගිණුම යාවත්කාලීන කළ නොහැකි විය', // needs review
+  'settings.disabled': 'අක්‍රීයයි', // needs review
+  'settings.disableUser': 'අක්‍රීය කරන්න', // needs review
+  'settings.enableUser': 'සක්‍රීය කරන්න', // needs review
+  'settings.sendReset': 'මුරපදය යළි සකසන්න', // needs review
+  'settings.resetSent': 'මුරපදය යළි සැකසීමේ විද්‍යුත් තැපෑල යවන ලදී', // needs review
+  'settings.resetFailed': 'විද්‍යුත් තැපෑල යැවීමට නොහැකි විය', // needs review
+  'settings.roleHelp': 'Author: මාර්ගෝපදේශ එක් කිරීම · Admin: අනුමත කිරීම සහ ප්‍රකාශනය · Super Admin: සම්පූර්ණ ප්‍රවේශය', // needs review
+  'trash.subtitle': 'ඉවතලූ අයිතම නැවත ප්‍රතිස්ථාපනය හෝ ස්ථිරවම මැකීම කළ හැක.', // needs review
+  'trash.loading': 'ඉවතලූ අයිතම පූරණය වෙමින්…', // needs review
+  'trash.empty': 'ඉවතලූ අයිතම කිසිවක් නැත', // needs review
+  'trash.restored': 'අයිතමය ප්‍රතිස්ථාපනය කරන ලදී', // needs review
+  'trash.restoreFailed': 'ප්‍රතිස්ථාපනය කළ නොහැකි විය', // needs review
+  'trash.permanentlyDeleted': 'ස්ථිරවම මකා දමන ලදී', // needs review
+  'trash.deleteForever': 'ස්ථිරවම මකන්න', // needs review
+  'trash.deleteForeverBody': 'මෙම අයිතමය ස්ථිරවම මකා දමනු ලබන අතර ආපසු හැරවිය නොහැක.', // needs review
+  'trash.superAdminOnly': 'Super Admin හට පමණක් ප්‍රවේශ විය හැක.', // needs review
+  'editor.aiTranslate': 'AI පරිවර්තනය', // needs review
+  'editor.aiTranslating': 'පරිවර්තනය වෙමින්…', // needs review
+  'editor.aiTranslateEmpty': 'පරිවර්තනය කිරීමට පෙර මෙම භාෂාවේ විස්තර එක් කරන්න.', // needs review
+  'editor.aiTranslateComplete': 'පරිවර්තනය සම්පූර්ණයි', // needs review
+  'editor.aiTranslateDone': '{first} සහ {second} වෙත පරිවර්තනය කරන ලදී. කෙටුම්පතක් ලෙස සුරකින ලදී.', // needs review
+  'editor.aiTranslateFailed': 'AI පරිවර්තනය අසාර්ථක විය', // needs review
 };
 
 const ta: Record<TranslationKey, string> = {
@@ -1158,6 +1236,45 @@ const ta: Record<TranslationKey, string> = {
   'auth.rateLimited': 'அதிக முயற்சிகள். {count} நிமிடங்களில் மீண்டும் முயலவும்', // needs review
   'auth.rateLimitedOne': 'அதிக முயற்சிகள். 1 நிமிடத்தில் மீண்டும் முயலவும்', // needs review
   'auth.sessionExpired': 'அமர்வு காலாவதியானது', // needs review
+  'nav.trash': 'குப்பை', // needs review
+  'editor.readinessIssues': 'வெளியிடுவதற்கு முன் சரிசெய்ய வேண்டியவை: {count}', // needs review
+  'confirm.moveToTrashBody': 'இந்த உருப்படி குப்பைக்கு நகர்த்தப்படும்.', // needs review
+  'msg.movedToTrash': 'குப்பைக்கு நகர்த்தப்பட்டது', // needs review
+  'settings.staffTitle': 'பணியாளர்கள் & பங்குகள்', // needs review
+  'settings.staffSubtitle': 'பணியாளர்களைச் சேர்க்கவும் அல்லது பங்குகளை மாற்றவும்.', // needs review
+  'settings.staffShort': 'பணியாளர்கள்', // needs review
+  'settings.addUser': 'பயனரைச் சேர்', // needs review
+  'settings.addUserTitle': 'புதிய பணியாளரைச் சேர்', // needs review
+  'settings.createUser': 'கணக்கை உருவாக்கு', // needs review
+  'settings.loadingUsers': 'பயனர்கள் ஏற்றப்படுகின்றன…', // needs review
+  'settings.noUsers': 'பயனர்கள் இல்லை.', // needs review
+  'settings.usersLoadFailed': 'பயனர்களை ஏற்ற முடியவில்லை', // needs review
+  'settings.userCreated': 'பயனர் கணக்கு உருவாக்கப்பட்டது', // needs review
+  'settings.userCreateFailed': 'கணக்கை உருவாக்க முடியவில்லை', // needs review
+  'settings.userUpdated': 'பயனர் கணக்கு புதுப்பிக்கப்பட்டது', // needs review
+  'settings.userUpdateFailed': 'கணக்கை புதுப்பிக்க முடியவில்லை', // needs review
+  'settings.disabled': 'முடக்கப்பட்டது', // needs review
+  'settings.disableUser': 'முடக்கு', // needs review
+  'settings.enableUser': 'செயல்படுத்து', // needs review
+  'settings.sendReset': 'கடவுச்சொல் மீட்டமை', // needs review
+  'settings.resetSent': 'மீட்டமைப்பு மின்னஞ்சல் அனுப்பப்பட்டது', // needs review
+  'settings.resetFailed': 'மின்னஞ்சல் அனுப்ப முடியவில்லை', // needs review
+  'settings.roleHelp': 'Author: வழிகாட்டிகள் சேர்க்க · Admin: ஒப்புதல் & வெளியீடு · Super Admin: முழு அணுகல்', // needs review
+  'trash.subtitle': 'நீக்கப்பட்ட உருப்படிகளை மீட்டமைக்கலாம் அல்லது நிரந்தரமாக நீக்கலாம்.', // needs review
+  'trash.loading': 'குப்பை ஏற்றப்படுகிறது…', // needs review
+  'trash.empty': 'குப்பை காலியாக உள்ளது', // needs review
+  'trash.restored': 'உருப்படி மீட்டமைக்கப்பட்டது', // needs review
+  'trash.restoreFailed': 'மீட்டமைக்க முடியவில்லை', // needs review
+  'trash.permanentlyDeleted': 'நிரந்தரமாக நீக்கப்பட்டது', // needs review
+  'trash.deleteForever': 'நிரந்தரமாக நீக்கு', // needs review
+  'trash.deleteForeverBody': 'இது நிரந்தரமாக நீக்கப்படும், மீட்டமைக்க முடியாது.', // needs review
+  'trash.superAdminOnly': 'Super Admin மட்டுமே அணுக முடியும்.', // needs review
+  'editor.aiTranslate': 'AI மொழிபெயர்ப்பு', // needs review
+  'editor.aiTranslating': 'மொழிபெயர்க்கிறது…', // needs review
+  'editor.aiTranslateEmpty': 'மொழிபெயர்ப்பதற்கு முன் இந்த மொழியில் உள்ளடக்கத்தைச் சேர்க்கவும்.', // needs review
+  'editor.aiTranslateComplete': 'மொழிபெயர்ப்பு முடிந்தது', // needs review
+  'editor.aiTranslateDone': '{first} & {second} மொழிகளுக்கு மொழிபெயர்க்கப்பட்டது. வரைவாக சேமிக்கப்பட்டது.', // needs review
+  'editor.aiTranslateFailed': 'AI மொழிபெயர்ப்பு தோல்வியடைந்தது', // needs review
 };
 
 export const UI_TRANSLATIONS: Record<UiLang, Record<TranslationKey, string>> = {

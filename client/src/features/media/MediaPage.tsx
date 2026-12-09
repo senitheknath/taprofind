@@ -12,6 +12,7 @@ import { useMedia } from "@/hooks/useMedia";
 
 export function MediaPage() {
   const {
+    capabilities,
     assets,
     loading,
     uploading,
@@ -30,11 +31,13 @@ export function MediaPage() {
           {t("nav.media")}
         </h1>
 
-        <ImageSourceControl
-          busy={uploading}
-          onSave={handleSaveImage}
-          prominent
-        />
+        {capabilities.canManageRecords && (
+          <ImageSourceControl
+            busy={uploading}
+            onSave={handleSaveImage}
+            prominent
+          />
+        )}
       </div>
 
       {loading ? (
@@ -75,14 +78,16 @@ export function MediaPage() {
                     usedInGuides={item.used_in_guides}
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPendingDelete(item)}
-                  aria-label={`${t("actions.delete")} ${item.filename}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-semantic-danger)] hover:underline cursor-pointer"
-                >
-                  <Trash2 size={16} strokeWidth={1.75} /> {t("actions.delete")}
-                </button>
+                {capabilities.canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(item)}
+                    aria-label={`${t("actions.delete")} ${item.filename}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-semantic-danger)] hover:underline cursor-pointer"
+                  >
+                    <Trash2 size={16} strokeWidth={1.75} /> {t("actions.delete")}
+                  </button>
+                )}
               </div>
             </Card>
           ))}
@@ -96,12 +101,12 @@ export function MediaPage() {
         })}
         body={
           pendingDelete && pendingDelete.used_in_count > 0
-            ? usesFirebase
-              ? t("confirm.linkedRecord")
-              : t("confirm.deleteInUseBody", {
-                  count: pendingDelete.used_in_count,
-                })
-            : t("confirm.deleteBody")
+            ? t("confirm.deleteInUseBody", {
+                count: pendingDelete.used_in_count,
+              })
+            : usesFirebase
+              ? t("confirm.moveToTrashBody")
+              : t("confirm.deleteBody")
         }
         confirmLabel={t("actions.delete")}
         busy={deleting}

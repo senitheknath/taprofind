@@ -222,7 +222,7 @@ describe('API & Storage integration', () => {
       entity_type: 'media',
       title: 'Sample Photo!!.png',
       uploaded_by: 'Officer Media',
-      role: 'publisher',
+      role: 'admin',
     });
   });
 

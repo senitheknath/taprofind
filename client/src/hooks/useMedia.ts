@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type MediaAssetItem } from "@/services/api";
+import { usesFirebase } from "@/services/backendMode";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { saveImage } from "@/services/mediaSource";
 import { useApp } from "@/contexts/appContextStore";
 
@@ -11,7 +13,8 @@ export function useMedia() {
     null,
   );
   const [deleting, setDeleting] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -33,7 +36,7 @@ export function useMedia() {
     load();
   }, [load]);
 
-  const handleSaveImage = async (source: File | string) => {
+  const handleSaveImage = async (source: File) => {
     setUploading(true);
     try {
       const uploaded = await saveImage(source);
@@ -60,8 +63,11 @@ export function useMedia() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await api.deleteMedia(pendingDelete.filename, true);
-      notify({ tone: "success", title: t("msg.imageDeleted") });
+      await api.deleteMedia(pendingDelete.filename, !usesFirebase);
+      notify({
+        tone: "success",
+        title: usesFirebase ? t("msg.movedToTrash") : t("msg.imageDeleted"),
+      });
       setPendingDelete(null);
       load();
     } catch (err) {
@@ -76,6 +82,7 @@ export function useMedia() {
   };
 
   return {
+    capabilities,
     assets,
     loading,
     uploading,

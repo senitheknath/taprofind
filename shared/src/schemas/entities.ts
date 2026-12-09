@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSafeHttpUrl, isValidSriLankanPhone } from '../parsers';
+import { isSafeHttpsUrl, isValidSriLankanPhone } from '../parsers';
 
 const LocalizedTextSchema = z.object({
   en: z.string().default(''),
@@ -71,11 +71,11 @@ export const ContactSchema = z
         message: 'Must be a valid email address',
       });
     }
-    if (data.type === 'website' && !isSafeHttpUrl(data.value)) {
+    if (data.type === 'website' && !isSafeHttpsUrl(data.value)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['value'],
-        message: 'Must be a valid http(s) URL',
+        message: 'Website must start with https:// (without embedded password)',
       });
     }
   });
@@ -99,11 +99,11 @@ export const AgencySchema = z
         message: 'English agency name is required',
       });
     }
-    if (data.website && !isSafeHttpUrl(data.website)) {
+    if (data.website && !isSafeHttpsUrl(data.website)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['website'],
-        message: 'Website must be a valid http(s) URL',
+        message: 'Website must start with https:// (without embedded password)',
       });
     }
     if (data.hotline && !isValidSriLankanPhone(data.hotline)) {
@@ -167,7 +167,10 @@ export const SourceSchema = z.object({
   url: z
     .string()
     .trim()
-    .refine((v) => isSafeHttpUrl(v), 'Source URL must be a valid http(s) URL'),
+    .refine(
+      (v) => isSafeHttpsUrl(v),
+      'Source URL must start with https:// (required for publishing)',
+    ),
   retrieved_at: DateOnlySchema,
   status: EntityStatusSchema.default('active'),
 });

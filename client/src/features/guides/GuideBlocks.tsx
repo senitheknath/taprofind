@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -33,6 +34,8 @@ export function GuideBlocks({
   handleDragEnd,
   handleAddBlock,
   handleDeleteBlock,
+  readiness,
+  showValidationErrors,
 }: Pick<
   GuideEditorModel,
   | "t"
@@ -56,7 +59,28 @@ export function GuideBlocks({
   | "handleDragEnd"
   | "handleAddBlock"
   | "handleDeleteBlock"
+  | "readiness"
+  | "showValidationErrors"
 >) {
+  const addMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
+        setAddMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [addMenuOpen, setAddMenuOpen]);
   const renderBlockCard = (
     entry: (typeof blockOrder)[number],
     draggable: boolean,
@@ -67,6 +91,9 @@ export function GuideBlocks({
       entry.kind === "step"
         ? guide.steps.find((s) => s.id === entry.ref_id)
         : undefined;
+    const blockErrors = showValidationErrors
+      ? (readiness?.errors.filter((e) => e.blockId === entry.ref_id) ?? [])
+      : [];
     return (
       <SortableBlockWrapper
         key={sortableId}
@@ -91,6 +118,18 @@ export function GuideBlocks({
           guides={allGuides}
           onRefreshCollections={loadCollections}
         />
+        {blockErrors.length > 0 && (
+          <div className="mt-2 space-y-0.5 border-t border-[var(--color-border-subtle)] pt-2">
+            {blockErrors.map((err, idx) => (
+              <p
+                key={`${err.code}-${idx}`}
+                className="text-xs font-medium text-[var(--sem-danger-text)]"
+              >
+                {err.message}
+              </p>
+            ))}
+          </div>
+        )}
       </SortableBlockWrapper>
     );
   };
@@ -102,7 +141,7 @@ export function GuideBlocks({
           {t("editor.contentBlocks", { count: blockOrder.length })}
         </h2>
 
-        <div className="relative">
+        <div ref={addMenuRef} className="relative">
           <Button
             size="sm"
             variant="primary"

@@ -18,6 +18,7 @@ import { useDocuments } from "@/hooks/useDocuments";
 
 export function DocumentsPage() {
   const {
+    capabilities,
     guides,
     loading,
     query,
@@ -60,10 +61,12 @@ export function DocumentsPage() {
         <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
           {t("nav.documents")}
         </h1>
-        <Button variant="primary" onClick={openCreate}>
-          <Plus size={16} strokeWidth={1.75} />
-          {t("actions.addDocument")}
-        </Button>
+        {capabilities.canManageRecords && (
+          <Button variant="primary" onClick={openCreate}>
+            <Plus size={16} strokeWidth={1.75} />
+            {t("actions.addDocument")}
+          </Button>
+        )}
       </div>
 
       <Card className="p-4">
@@ -101,11 +104,11 @@ export function DocumentsPage() {
               <Button variant="secondary" onClick={() => setQuery("")}>
                 {t("actions.clearFilters")}
               </Button>
-            ) : (
+            ) : capabilities.canManageRecords ? (
               <Button variant="primary" onClick={openCreate}>
                 {t("actions.addDocument")}
               </Button>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -135,33 +138,39 @@ export function DocumentsPage() {
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => openEdit(d)}
-                  >
-                    <Edit3 size={16} strokeWidth={1.75} />
-                    {t("actions.edit")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void toggleArchive(d)}
-                  >
-                    <Archive size={16} strokeWidth={1.75} />
-                    {d.status === "archived"
-                      ? t("actions.restore")
-                      : t("actions.archive")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger-ghost"
-                    aria-label={`${t("actions.delete")} ${d.name.en}`}
-                    onClick={() => setPendingDelete(d)}
-                  >
-                    <Trash2 size={16} strokeWidth={1.75} />
-                    {t("actions.delete")}
-                  </Button>
+                  {capabilities.canManageRecords && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openEdit(d)}
+                      >
+                        <Edit3 size={16} strokeWidth={1.75} />
+                        {t("actions.edit")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void toggleArchive(d)}
+                      >
+                        <Archive size={16} strokeWidth={1.75} />
+                        {d.status === "archived"
+                          ? t("actions.restore")
+                          : t("actions.archive")}
+                      </Button>
+                    </>
+                  )}
+                  {capabilities.canDelete && (
+                    <Button
+                      size="sm"
+                      variant="danger-ghost"
+                      aria-label={`${t("actions.delete")} ${d.name.en}`}
+                      onClick={() => setPendingDelete(d)}
+                    >
+                      <Trash2 size={16} strokeWidth={1.75} />
+                      {t("actions.delete")}
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>
@@ -284,12 +293,12 @@ export function DocumentsPage() {
         title={t("confirm.deleteTitle", { item: pendingDelete?.name.en ?? "" })}
         body={
           pendingDelete && pendingDelete.used_in_count > 0
-            ? usesFirebase
-              ? t("confirm.linkedRecord")
-              : t("confirm.deleteInUseBody", {
-                  count: pendingDelete.used_in_count,
-                })
-            : t("confirm.deleteBody")
+            ? t("confirm.deleteInUseBody", {
+                count: pendingDelete.used_in_count,
+              })
+            : usesFirebase
+              ? t("confirm.moveToTrashBody")
+              : t("confirm.deleteBody")
         }
         confirmLabel={t("actions.delete")}
         busy={deleting}

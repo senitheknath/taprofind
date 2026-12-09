@@ -143,7 +143,7 @@ export function RichTextField({
     }`;
 
   return (
-    <div className="tiptap-editor overflow-hidden rounded-[12px] border border-[var(--color-border-control)] focus-within:border-[var(--color-focus)] bg-[var(--color-bg-surface)]">
+    <div className="tiptap-editor ui-field-shell overflow-hidden bg-[var(--bg-surface)]">
       <div
         className="flex flex-wrap items-center gap-1 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2 py-1.5"
         role="toolbar"

@@ -1,5 +1,10 @@
 import { FirebaseError, initializeApp } from "firebase/app";
 import {
+  initializeAppCheck,
+  ReCaptchaV3Provider,
+  type AppCheck,
+} from "firebase/app-check";
+import {
   connectAuthEmulator,
   getAuth,
   onAuthStateChanged,
@@ -12,34 +17,73 @@ import {
   doc,
   getDoc,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
 } from "firebase/firestore";
-import { UserRoleSchema } from "@shared/index";
+import { UserRoleSchema, type UserRole } from "@shared/index";
 import { ApiError, type ActorIdentity } from "./api";
 import { usesFirebaseEmulator } from "./backendMode";
 
-const app = initializeApp(
-  usesFirebaseEmulator
-    ? {
-        apiKey: "demo-taprofind",
-        projectId: "demo-taprofind",
-      }
-    : {
-        apiKey:
-          import.meta.env.VITE_FIREBASE_API_KEY ||
-          "AIzaSyC-XbkFzis6Src3IxG-MhMw8tS-jd32sTY",
-        authDomain:
-          import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
-          "taprofind-web.firebaseapp.com",
-        projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "taprofind-web",
-        appId:
-          import.meta.env.VITE_FIREBASE_APP_ID ||
-          "1:952217747658:web:11ae5e108b43421cb67433",
-      },
-  "taprofind-admin",
-);
+export const firebaseConfig = usesFirebaseEmulator
+  ? {
+      apiKey: "demo-taprofind",
+      projectId: "demo-taprofind",
+    }
+  : {
+      apiKey:
+        import.meta.env.VITE_FIREBASE_API_KEY ||
+        "AIzaSyC-XbkFzis6Src3IxG-MhMw8tS-jd32sTY",
+      authDomain:
+        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+        "taprofind-web.firebaseapp.com",
+      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "taprofind-web",
+      appId:
+        import.meta.env.VITE_FIREBASE_APP_ID ||
+        "1:952217747658:web:11ae5e108b43421cb67433",
+    };
+
+export const app = initializeApp(firebaseConfig, "taprofind-admin");
+
+const appCheckSiteKey =
+  import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY ||
+  "6LfQJUMuAAAAAE9c1Men1Mpy1sUMol-I-1FcRXWa";
+
+function createAppCheck(): AppCheck | null {
+  if (usesFirebaseEmulator || typeof window === "undefined" || !appCheckSiteKey) {
+    return null;
+  }
+  try {
+    return initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+export const appCheck = createAppCheck();
 
 export const auth = getAuth(app);
-export const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+
+function createFirestore(): Firestore {
+  if (!usesFirebaseEmulator && typeof window !== "undefined") {
+    try {
+      return initializeFirestore(app, {
+        ignoreUndefinedProperties: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      });
+    } catch {
+      // Fall back to default memory cache in private browsing or restricted contexts.
+    }
+  }
+  return initializeFirestore(app, { ignoreUndefinedProperties: true });
+}
+
+export const db = createFirestore();
 
 if (usesFirebaseEmulator) {
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
@@ -65,6 +109,13 @@ export async function firebaseUser(): Promise<User> {
   return auth.currentUser;
 }
 
+function normalizeRole(raw: unknown): UserRole | null {
+  const parsed = UserRoleSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  if (raw === "reviewer" || raw === "publisher") return "admin";
+  return null;
+}
+
 export async function firebaseActor(): Promise<ActorIdentity> {
   const user = await firebaseUser();
   if (profile?.uid === user.uid && profile.expires > Date.now())
@@ -76,7 +127,7 @@ export async function firebaseActor(): Promise<ActorIdentity> {
   }
   const snapshot = await getDoc(doc(db, "users", user.uid));
   const data = snapshot.data();
-  const role = UserRoleSchema.safeParse(data?.role);
+  const role = normalizeRole(data?.role);
   const name: unknown = data?.name;
   if (auth.currentUser?.uid !== user.uid) {
     throw new ApiError(401, "UNAUTHORIZED", "Sign in to continue.");
@@ -84,7 +135,7 @@ export async function firebaseActor(): Promise<ActorIdentity> {
   if (
     !data ||
     data.active !== true ||
-    !role.success ||
+    !role ||
     typeof name !== "string" ||
     !name.trim()
   ) {
@@ -94,9 +145,34 @@ export async function firebaseActor(): Promise<ActorIdentity> {
       "An active staff account is required.",
     );
   }
-  const actor = { name, role: role.data };
-  profile = { uid: user.uid, actor, expires: Date.now() + 30_000 };
+  const actor: ActorIdentity = {
+    uid: user.uid,
+    email: user.email ?? undefined,
+    name,
+    role,
+  };
+  profile = { uid: user.uid, actor, expires: Date.now() + 60_000 };
   return actor;
+}
+
+export function requireAdmin(actor: ActorIdentity) {
+  if (actor.role !== "admin" && actor.role !== "super_admin") {
+    throw new ApiError(
+      403,
+      "ROLE_FORBIDDEN",
+      "Only an Admin or Super Admin can perform this action.",
+    );
+  }
+}
+
+export function requireSuperAdmin(actor: ActorIdentity) {
+  if (actor.role !== "super_admin") {
+    throw new ApiError(
+      403,
+      "ROLE_FORBIDDEN",
+      "Only a Super Admin can perform this action.",
+    );
+  }
 }
 
 export async function firebaseLogin(
@@ -129,6 +205,18 @@ export function mapFirebaseError(error: unknown): unknown {
         429,
         "RATE_LIMITED",
         "Too many attempts. Try again later.",
+      );
+    case "auth/email-already-in-use":
+      return new ApiError(
+        409,
+        "EMAIL_EXISTS",
+        "A staff account with that email already exists.",
+      );
+    case "auth/weak-password":
+      return new ApiError(
+        400,
+        "WEAK_PASSWORD",
+        "Password must be at least 6 characters.",
       );
     case "auth/network-request-failed":
     case "unavailable":

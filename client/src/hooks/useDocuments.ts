@@ -6,6 +6,8 @@ import {
   type RequiredDocument,
 } from "@shared/index";
 import { api, type WithUsage } from "@/services/api";
+import { usesFirebase } from "@/services/backendMode";
+import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useDocuments() {
@@ -29,7 +31,8 @@ export function useDocuments() {
   const [whereTa, setWhereTa] = useState("");
   const [getItGuideId, setGetItGuideId] = useState("");
   const [saving, setSaving] = useState(false);
-  const { notify, t } = useApp();
+  const { actor, notify, t } = useApp();
+  const capabilities = roleCapabilities(actor.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,9 +104,23 @@ export function useDocuments() {
         get_it_guide_id: getItGuideId || null,
         status: editing?.status ?? "active",
       };
-      if (editing) await api.updateDocument(editing.id, payload);
-      else await api.createDocument(payload);
-      notify({ tone: "success", title: t("msg.documentSaved") });
+      const res = editing
+        ? await api.updateDocument(editing.id, payload)
+        : await api.createDocument(payload);
+      notify({
+        tone: "success",
+        title: t("msg.documentSaved"),
+        message: res.synced_guides
+          ? `Automatically updated ${res.synced_guides} live guide(s).`
+          : undefined,
+      });
+      if (res.sync_warnings?.length) {
+        notify({
+          tone: "warning",
+          title: "Some linked live guides need manual review",
+          message: res.sync_warnings[0],
+        });
+      }
       setDrawerOpen(false);
       load();
     } catch (err) {
@@ -148,8 +165,13 @@ export function useDocuments() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await api.deleteDocument(pendingDelete.id, true);
-      notify({ tone: "success", title: t("msg.documentDeleted") });
+      await api.deleteDocument(pendingDelete.id, !usesFirebase);
+      notify({
+        tone: "success",
+        title: usesFirebase
+          ? t("msg.movedToTrash")
+          : t("msg.documentDeleted"),
+      });
       setPendingDelete(null);
       load();
     } catch (err) {
@@ -178,6 +200,7 @@ export function useDocuments() {
   }, [docs, query]);
 
   return {
+    capabilities,
     guides,
     loading,
     query,

@@ -12,7 +12,10 @@ import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import {
   deriveBlockOrder,
   formatDurationRange,
+  getLocaleTranslationReadiness,
+  LOCALE_NAMES,
   resequenceGuideSteps,
+  validateGuideReadiness,
   type Agency,
   type BlockKind,
   type Contact,
@@ -34,6 +37,7 @@ import {
   addBlockToGuide,
   deleteBlockFromGuide,
 } from "@/services/guideBlocks";
+import { translateGuideWithFirebaseAI } from "@/services/aiTranslate";
 
 export function useGuideEditor() {
   const { slug } = useParams<{ slug: string }>();
@@ -49,6 +53,8 @@ export function useGuideEditor() {
   const [autoSavePaused, setAutoSavePaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [workflowPending, setWorkflowPending] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [publishErrors, setPublishErrors] = useState<string[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -161,6 +167,7 @@ export function useGuideEditor() {
     if (!slug) return;
     let active = true;
     setLoading(true);
+    setShowValidationErrors(false);
     Promise.all([api.getGuide(slug), loadCollections()])
       .then(([res]) => {
         if (!active) return;
@@ -262,6 +269,7 @@ export function useGuideEditor() {
         const res = await api.updateGuide(savedSlug, target, {
           expectedRevision: revision || undefined,
           force: options.force,
+          silent: options.silent,
         });
         setConflictData(null);
         if (edits.current !== editAtStart) {
@@ -341,7 +349,7 @@ export function useGuideEditor() {
     ],
   );
 
-  // Autosave drafts every 3 seconds when dirty (for non-published guides)
+  // Autosave drafts every 15 seconds when dirty (for non-published guides) to conserve Firestore Spark writes
   useEffect(() => {
     if (
       !dirty ||
@@ -349,6 +357,7 @@ export function useGuideEditor() {
       !isOnline ||
       saving ||
       workflowPending ||
+      translating ||
       conflictData ||
       autoSavePaused
     )
@@ -356,7 +365,7 @@ export function useGuideEditor() {
     if (guide.lifecycle.status === "published") return;
     const timer = window.setTimeout(() => {
       void performSave({ silent: true });
-    }, 2800);
+    }, 15000);
     return () => window.clearTimeout(timer);
   }, [
     dirty,
@@ -364,6 +373,7 @@ export function useGuideEditor() {
     isOnline,
     saving,
     workflowPending,
+    translating,
     conflictData,
     autoSavePaused,
     performSave,
@@ -430,6 +440,106 @@ export function useGuideEditor() {
     }
   }, []);
 
+  const readiness = useMemo(
+    () =>
+      guide
+        ? validateGuideReadiness(guide, { agencies, contacts, sources })
+        : null,
+    [guide, agencies, contacts, sources],
+  );
+
+  const translationReadiness = useMemo(
+    () =>
+      guide
+        ? getLocaleTranslationReadiness(guide, locale)
+        : { canTranslate: false, reason: null, filledOtherLocales: [] as LocaleCode[] },
+    [guide, locale],
+  );
+
+  const handleRequestAiTranslate = useCallback(async () => {
+    if (!guide || translating || !isOnline) return;
+    if (!translationReadiness.canTranslate) return;
+    setTranslating(true);
+    const previousSnapshot = guide;
+    try {
+      const result = await translateGuideWithFirebaseAI(guide, locale);
+      setGuide(result.guide);
+      const cur = result.guide.locales[localeRef.current];
+      setEligibilityDraft(cur.eligibility.join("\n"));
+      setSearchTermsDraft(cur.search_terms.join(", "));
+      setMistakesDraft(cur.common_mistakes.join("\n"));
+      markDirty();
+      const [t1, t2] = result.targets;
+      notify({
+        tone: "success",
+        title: t("editor.aiTranslateComplete"),
+        message: t("editor.aiTranslateDone", {
+          first: LOCALE_NAMES[t1],
+          second: LOCALE_NAMES[t2],
+        }),
+        actionLabel: t("actions.undo"),
+        onAction: () => {
+          setGuide(previousSnapshot);
+          const cur = previousSnapshot.locales[localeRef.current];
+          setEligibilityDraft(cur.eligibility.join("\n"));
+          setSearchTermsDraft(cur.search_terms.join(", "));
+          setMistakesDraft(cur.common_mistakes.join("\n"));
+          markDirty();
+        },
+      });
+    } catch (err) {
+      notify({
+        tone: "error",
+        title: t("editor.aiTranslateFailed"),
+        message: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setTranslating(false);
+    }
+  }, [guide, translating, isOnline, translationReadiness.canTranslate, locale, markDirty, notify, t]);
+
+  const scrollToIssue = useCallback(
+    (issue: { field: string; blockId?: string; locale?: LocaleCode }) => {
+      if (issue.locale && issue.locale !== localeRef.current) {
+        handleSelectLocale(issue.locale);
+      }
+      if (issue.blockId) {
+        window.setTimeout(() => scrollToEditorBlock(issue.blockId), 30);
+        return;
+      }
+      const moreFields: Record<string, string> = {
+        slug: "guide-slug",
+        processing_time: "guide-proc-time",
+        "locales.en-LK.eligibility": "guide-eligibility",
+        related: "guide-related",
+      };
+      const topFields: Record<string, string> = {
+        "locales.en-LK.title": "guide-title",
+        "locales.si-LK.title": "guide-title",
+        "locales.ta-LK.title": "guide-title",
+        "locales.en-LK.summary": "guide-summary",
+        "locales.si-LK.summary": "guide-summary",
+        "locales.ta-LK.summary": "guide-summary",
+        service_name: "guide-service",
+        agency_ids: "guide-agencies",
+        sources: "guide-sources",
+      };
+      const targetId = topFields[issue.field] ?? moreFields[issue.field];
+      if (!targetId) return;
+      if (moreFields[issue.field]) setMoreOpen(true);
+      window.setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+            el.focus();
+          }
+        }
+      }, moreFields[issue.field] ? 60 : 30);
+    },
+    [handleSelectLocale, scrollToEditorBlock],
+  );
+
   const langAttr =
     locale === "si-LK" ? "si-LK" : locale === "ta-LK" ? "ta-LK" : "en-LK";
 
@@ -491,6 +601,21 @@ export function useGuideEditor() {
   ) => {
     if (!guide || saveInFlight.current || workflowInFlight.current) return;
 
+    if (
+      (action === "submit" || action === "publish") &&
+      readiness &&
+      readiness.errors.length > 0
+    ) {
+      setShowValidationErrors(true);
+      scrollToIssue(readiness.errors[0]);
+      notify({
+        tone: "warning",
+        title: t("editor.readinessIssues", { count: readiness.errors.length }),
+        message: readiness.errors[0].message,
+      });
+      return;
+    }
+
     workflowInFlight.current = true;
     setWorkflowPending(true);
     try {
@@ -516,6 +641,9 @@ export function useGuideEditor() {
         notify({
           tone: "success",
           title: t("msg.guidePublished"),
+          message: res.unpublished_locales?.length
+            ? `Incomplete translation(s) kept private: ${res.unpublished_locales.join(", ")}`
+            : undefined,
         });
       }
     } catch (err) {
@@ -607,5 +735,10 @@ export function useGuideEditor() {
     handleDeleteBlock,
     handleWorkflowTransition,
     permissions,
+    readiness,
+    showValidationErrors,
+    translating,
+    translationReadiness,
+    handleRequestAiTranslate,
   };
 }

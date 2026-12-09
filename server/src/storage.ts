@@ -508,7 +508,7 @@ export class FileStorage {
       throw new HttpError(
         403,
         'ROLE_FORBIDDEN',
-        'Authors cannot approve guides. Switch to a Reviewer, Publisher, Admin, or Super Admin role in Settings.',
+        'Authors cannot approve guides. An Admin or Super Admin must approve.',
       );
     }
     const creator = (guide.lifecycle.created_by || '').trim().toLowerCase();
@@ -531,16 +531,16 @@ export class FileStorage {
       throw new HttpError(404, 'NOT_FOUND', `Guide "${idOrSlug}" not found`);
     }
 
-    const role = options.actorRole ?? 'publisher';
-    if (role !== 'publisher' && role !== 'admin' && role !== 'super_admin') {
+    const role = options.actorRole ?? 'admin';
+    if (role !== 'admin' && role !== 'super_admin') {
       throw new HttpError(
         403,
         'ROLE_FORBIDDEN',
-        'Only a Publisher, Admin, or Super Admin can publish guides.',
+        'Only an Admin or Super Admin can publish guides.',
       );
     }
 
-    const actor = options.actorName || 'Publisher';
+    const actor = options.actorName || 'Admin';
     if (
       found.guide.lifecycle.status !== 'approved' &&
       found.guide.lifecycle.status !== 'published'

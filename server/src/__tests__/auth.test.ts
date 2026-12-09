@@ -176,7 +176,7 @@ describe('Server authentication & login.json protection', () => {
   it('takes actor identity solely from session and ignores x-actor-* headers', async () => {
     const { app } = await createAuthenticatedTestApp(tempDirs);
 
-    const agent = await loginAs(app, 'author_rev', 'fixture-pass-rev');
+    const agent = await loginAs(app, 'author_only', 'fixture-pass-auth');
     const validPng = Buffer.from(
       '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082',
       'hex',
@@ -190,17 +190,17 @@ describe('Server authentication & login.json protection', () => {
 
     const reports = await agent.get('/api/reports');
     expect(reports.body.uploads_activity[0]).toMatchObject({
-      uploaded_by: 'Test Author',
-      role: 'reviewer',
+      uploaded_by: 'Junior Author',
+      role: 'author',
     });
 
-    // Reviewer cannot publish even with spoofed x-actor-role header
+    // Author cannot publish even with spoofed x-actor-role header
     const adminAgent = await loginAs(app, 'admin_test', 'fixture-pass-admin');
     await createTestGuideFixture(adminAgent, 'Test Admin');
 
     const pubRes = await agent
       .post('/api/guides/replace-lost-national-id/publish')
-      .set('x-actor-name', 'Spoofed Publisher')
+      .set('x-actor-name', 'Spoofed Admin')
       .set('x-actor-role', 'super_admin');
     expect(pubRes.status).toBe(403);
   });

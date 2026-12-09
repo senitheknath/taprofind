@@ -2,33 +2,42 @@ import { Button as BaseButton } from "@base-ui/react/button";
 import type { ComponentProps } from "react";
 
 export type ButtonVariant =
-  "primary" | "secondary" | "ghost" | "danger" | "danger-ghost" | "success";
+  | "primary"
+  | "solid"
+  | "secondary"
+  | "ghost"
+  | "danger"
+  | "danger-ghost"
+  | "success";
 
 type ButtonProps = ComponentProps<typeof BaseButton> & {
   variant?: ButtonVariant;
   size?: "sm" | "md" | "lg";
 };
 
-const brandFill =
-  "border-[var(--color-border-primary)] bg-[var(--color-action-primary)] text-[var(--color-on-primary)] hover:bg-[var(--color-action-primary-hover)]";
-
 const variants: Record<ButtonVariant, string> = {
-  primary: brandFill,
+  // Soft Taprofind brand-200 primary button (replaces reference soft amber CTA)
+  primary:
+    "border-transparent bg-[var(--action-soft-bg)] text-[var(--action-soft-text)] font-semibold hover:bg-[var(--action-soft-hover)]",
+  // Solid #00629B reserved for the single most important action in a modal or form
+  solid:
+    "border-transparent bg-[var(--action-solid-bg)] text-[var(--action-solid-text)] font-semibold shadow-[var(--shadow-control)] hover:bg-[var(--action-solid-hover)]",
   secondary:
-    "border-[var(--color-border-control)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-subtle)]",
+    "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-body)] shadow-[var(--shadow-control)] hover:border-[var(--brand-tint-border)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]",
   ghost:
-    "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-active-nav)] hover:text-[var(--color-text-primary)]",
+    "border-transparent bg-transparent text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-heading)]",
   danger:
-    "border-[var(--color-border-control)] bg-[var(--color-inverse-surface)] text-[var(--color-on-inverse)] hover:bg-[var(--color-action-primary-hover)] hover:text-[var(--color-on-primary)]",
+    "border-[var(--sem-danger-text)]/20 bg-[var(--sem-danger-bg)] text-[var(--sem-danger-text)] font-semibold hover:bg-[var(--sem-danger-text)] hover:text-[var(--action-solid-text)]",
   "danger-ghost":
-    "border-transparent text-[var(--color-semantic-danger)] hover:bg-[var(--color-semantic-danger-soft)]",
-  success: brandFill,
+    "border-transparent bg-transparent text-[var(--sem-danger-text)] hover:bg-[var(--sem-danger-bg)]",
+  success:
+    "border-transparent bg-[var(--sem-success-bg)] text-[var(--sem-success-text)] font-semibold hover:brightness-95",
 };
 
 const sizes = {
-  sm: "min-h-8 px-2.5 py-1.5 text-sm",
-  md: "min-h-9 px-3 py-1.5 text-sm",
-  lg: "min-h-11 px-4 py-2 text-sm",
+  sm: "min-h-8 px-3 py-1.5 text-xs",
+  md: "min-h-10 px-4 py-2 text-sm",
+  lg: "min-h-11 px-5 py-2.5 text-sm",
 };
 
 export function Button({
@@ -38,7 +47,7 @@ export function Button({
   className,
   ...props
 }: ButtonProps) {
-  const base = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 ${sizes[size]} ${variants[variant]}`;
+  const base = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-button)] border font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 ${sizes[size]} ${variants[variant]}`;
   return (
     <BaseButton
       {...props}

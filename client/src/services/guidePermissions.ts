@@ -5,13 +5,29 @@ export function guidePermissions(actor: ActorIdentity, guide: Guide | null) {
   const isOwner =
     (guide?.lifecycle.created_by || "").trim().toLowerCase() ===
     actor.name.trim().toLowerCase();
-  const canOverrideApproval = actor.role === "super_admin";
+  const isSuperAdmin = actor.role === "super_admin";
+  const isAdmin = actor.role === "admin" || isSuperAdmin;
   return {
-    showSelfApprovalNote: !canOverrideApproval && isOwner,
-    canApprove: canOverrideApproval || (actor.role !== "author" && !isOwner),
-    canPublish:
-      actor.role === "publisher" ||
-      actor.role === "admin" ||
-      actor.role === "super_admin",
+    showSelfApprovalNote: !isSuperAdmin && isOwner,
+    canApprove: isSuperAdmin || (actor.role === "admin" && !isOwner),
+    canPublish: isAdmin,
+    canManageRecords: isAdmin,
+    canDelete: isSuperAdmin,
+    canManageUsers: isSuperAdmin,
+  };
+}
+
+export function roleCapabilities(role: ActorIdentity["role"]) {
+  const isSuperAdmin = role === "super_admin";
+  const isAdmin = role === "admin" || isSuperAdmin;
+  return {
+    isAuthor: role === "author",
+    isAdmin,
+    isSuperAdmin,
+    canApprove: isAdmin,
+    canPublish: isAdmin,
+    canManageRecords: isAdmin,
+    canDelete: isSuperAdmin,
+    canManageUsers: isSuperAdmin,
   };
 }

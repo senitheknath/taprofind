@@ -4,6 +4,7 @@ import { ChevronDown, Lock, Trash2 } from "lucide-react";
 import {
   GuideCategorySchema,
   GuideTypeSchema,
+  PUBLISH_LIMITS,
   RelatedRelationSchema,
   formatDurationRange,
   parseDurationRange,
@@ -48,6 +49,8 @@ export function GuideDetails({
   loadCollections,
   updateGuide,
   langAttr,
+  readiness,
+  showValidationErrors,
 }: Pick<
   GuideEditorModel,
   | "notify"
@@ -75,9 +78,15 @@ export function GuideDetails({
   | "loadCollections"
   | "updateGuide"
   | "langAttr"
+  | "readiness"
+  | "showValidationErrors"
 >) {
   const curLoc = guide.locales[locale];
   const enLoc = guide.locales["en-LK"];
+  const fieldError = (field: string) =>
+    showValidationErrors
+      ? readiness?.errors.find((e) => e.field === field)?.message
+      : undefined;
 
   return (
     <Card className="p-4 space-y-4">
@@ -86,17 +95,29 @@ export function GuideDetails({
       </h2>
 
       <div>
-        <label htmlFor="guide-title" className={LABEL_CLASS}>
-          {t("fields.title")} *
-          {locale !== "en-LK" && enLoc.title && !curLoc.title && (
-            <span className="ml-2 font-normal text-[var(--color-text-muted)]">
-              {t("editor.enFallbackLabel")}: {enLoc.title}
-            </span>
-          )}
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="guide-title" className={LABEL_CLASS}>
+            {t("fields.title")} *
+            {locale !== "en-LK" && enLoc.title && !curLoc.title && (
+              <span className="ml-2 font-normal text-[var(--color-text-muted)]">
+                {t("editor.enFallbackLabel")}: {enLoc.title}
+              </span>
+            )}
+          </label>
+          <span
+            className={`text-[11px] tabular-nums ${
+              curLoc.title.trim().length > PUBLISH_LIMITS.titleMax
+                ? "font-semibold text-[var(--color-semantic-danger)]"
+                : "text-[var(--color-text-muted)]"
+            }`}
+          >
+            {curLoc.title.trim().length}/{PUBLISH_LIMITS.titleMax}
+          </span>
+        </div>
         <Input
           id="guide-title"
           type="text"
+          maxLength={PUBLISH_LIMITS.titleMax + 20}
           lang={langAttr}
           value={curLoc.title}
           onChange={(e) => {
@@ -130,12 +151,28 @@ export function GuideDetails({
             locale === "si-LK" ? "lang-si" : locale === "ta-LK" ? "lang-ta" : ""
           }`}
         />
+        {fieldError(`locales.${locale}.title`) && (
+          <p className="mt-1 text-xs font-medium text-[var(--sem-danger-text)]">
+            {fieldError(`locales.${locale}.title`)}
+          </p>
+        )}
       </div>
 
       <div>
-        <label htmlFor="guide-summary" className={LABEL_CLASS}>
-          {t("fields.summary")} *
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="guide-summary" className={LABEL_CLASS}>
+            {t("fields.summary")} *
+          </label>
+          <span
+            className={`text-[11px] tabular-nums ${
+              curLoc.summary.trim().length > PUBLISH_LIMITS.summaryMax
+                ? "font-semibold text-[var(--color-semantic-danger)]"
+                : "text-[var(--color-text-muted)]"
+            }`}
+          >
+            {curLoc.summary.trim().length}/{PUBLISH_LIMITS.summaryMax}
+          </span>
+        </div>
         <textarea
           id="guide-summary"
           rows={3}
@@ -162,6 +199,11 @@ export function GuideDetails({
             locale === "si-LK" ? "lang-si" : locale === "ta-LK" ? "lang-ta" : ""
           }`}
         />
+        {fieldError(`locales.${locale}.summary`) && (
+          <p className="mt-1 text-xs font-medium text-[var(--sem-danger-text)]">
+            {fieldError(`locales.${locale}.summary`)}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -224,62 +266,81 @@ export function GuideDetails({
             }
             className={INPUT_CLASS}
           />
+          {fieldError("service_name") && (
+            <p className="mt-1 text-xs font-medium text-[var(--sem-danger-text)]">
+              {fieldError("service_name")}
+            </p>
+          )}
         </div>
       </div>
 
       {/* Agencies & Official Sources */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SearchOrCreatePicker
-          kind="agencies"
-          label={`${t("fields.agencies")} *`}
-          selectedIds={guide.agency_ids}
-          onAdd={(id) =>
-            updateGuide((prev) => ({
-              ...prev,
-              agency_ids: prev.agency_ids.includes(id)
-                ? prev.agency_ids
-                : [...prev.agency_ids, id],
-            }))
-          }
-          onRemove={(id) =>
-            updateGuide((prev) => ({
-              ...prev,
-              agency_ids: prev.agency_ids.filter((x) => x !== id),
-            }))
-          }
-          contacts={contacts}
-          agencies={agencies}
-          documents={documents}
-          sources={sources}
-          guides={allGuides}
-          onCreatedOrUpdated={loadCollections}
-        />
+        <div id="guide-agencies">
+          <SearchOrCreatePicker
+            kind="agencies"
+            label={`${t("fields.agencies")} *`}
+            selectedIds={guide.agency_ids}
+            onAdd={(id) =>
+              updateGuide((prev) => ({
+                ...prev,
+                agency_ids: prev.agency_ids.includes(id)
+                  ? prev.agency_ids
+                  : [...prev.agency_ids, id],
+              }))
+            }
+            onRemove={(id) =>
+              updateGuide((prev) => ({
+                ...prev,
+                agency_ids: prev.agency_ids.filter((x) => x !== id),
+              }))
+            }
+            contacts={contacts}
+            agencies={agencies}
+            documents={documents}
+            sources={sources}
+            guides={allGuides}
+            onCreatedOrUpdated={loadCollections}
+          />
+          {fieldError("agency_ids") && (
+            <p className="mt-1 text-xs font-medium text-[var(--sem-danger-text)]">
+              {fieldError("agency_ids")}
+            </p>
+          )}
+        </div>
 
-        <SearchOrCreatePicker
-          kind="sources"
-          label={t("fields.officialSources")}
-          selectedIds={guide.sources}
-          onAdd={(id) =>
-            updateGuide((prev) => ({
-              ...prev,
-              sources: prev.sources.includes(id)
-                ? prev.sources
-                : [...prev.sources, id],
-            }))
-          }
-          onRemove={(id) =>
-            updateGuide((prev) => ({
-              ...prev,
-              sources: prev.sources.filter((x) => x !== id),
-            }))
-          }
-          contacts={contacts}
-          agencies={agencies}
-          documents={documents}
-          sources={sources}
-          guides={allGuides}
-          onCreatedOrUpdated={loadCollections}
-        />
+        <div id="guide-sources">
+          <SearchOrCreatePicker
+            kind="sources"
+            label={t("fields.officialSources")}
+            selectedIds={guide.sources}
+            onAdd={(id) =>
+              updateGuide((prev) => ({
+                ...prev,
+                sources: prev.sources.includes(id)
+                  ? prev.sources
+                  : [...prev.sources, id],
+              }))
+            }
+            onRemove={(id) =>
+              updateGuide((prev) => ({
+                ...prev,
+                sources: prev.sources.filter((x) => x !== id),
+              }))
+            }
+            contacts={contacts}
+            agencies={agencies}
+            documents={documents}
+            sources={sources}
+            guides={allGuides}
+            onCreatedOrUpdated={loadCollections}
+          />
+          {fieldError("sources") && (
+            <p className="mt-1 text-xs font-medium text-[var(--sem-danger-text)]">
+              {fieldError("sources")}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="border-t border-[var(--color-border-subtle)] pt-3">
@@ -481,7 +542,10 @@ export function GuideDetails({
           </div>
 
           {/* Related guides */}
-          <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
+          <div
+            id="guide-related"
+            className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3"
+          >
             <SearchOrCreatePicker
               kind="guides"
               label={t("citizen.relatedTitle")}

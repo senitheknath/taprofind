@@ -11,7 +11,8 @@ export function MediaBlock({
   locale,
   onChangeGuide,
 }: BlockEditorProps) {
-  const { t, uploading, mediaItem, altVal, handleSaveImage } = useMediaBlock({
+  const { capabilities, t, uploading, mediaItem, altVal, handleSaveImage } =
+    useMediaBlock({
     refId,
     guide,
     locale,
@@ -35,7 +36,9 @@ export function MediaBlock({
           </div>
         )}
 
-        <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
+        {capabilities.canManageRecords && (
+          <ImageSourceControl busy={uploading} onSave={handleSaveImage} />
+        )}
       </div>
 
       <div>

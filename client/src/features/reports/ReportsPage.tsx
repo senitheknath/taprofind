@@ -44,6 +44,8 @@ function getEntryLink(entry: ActivityLogEntry): string | null {
       return "/documents";
     case "source":
       return "/sources";
+    case "user":
+      return "/settings";
   }
 }
 
@@ -109,6 +111,7 @@ export function ReportsPage() {
               { id: "agency", label: t("nav.agencies") },
               { id: "document", label: t("nav.documents") },
               { id: "source", label: t("nav.sources") },
+              { id: "user", label: t("settings.staffShort") },
             ]}
             value={typeFilter}
             onChange={setTypeFilter}
