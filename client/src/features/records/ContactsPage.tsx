@@ -6,7 +6,10 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
+  Clock,
   Edit3,
+  ExternalLink,
+  MapPin,
   Phone,
   Plus,
   Search,
@@ -36,6 +39,8 @@ export function ContactsPage() {
     setQuery,
     typeFilter,
     setTypeFilter,
+    agencyFilter,
+    setAgencyFilter,
     drawerOpen,
     setDrawerOpen,
     editing,
@@ -63,6 +68,12 @@ export function ContactsPage() {
     setAddrSi,
     addrTa,
     setAddrTa,
+    latText,
+    setLatText,
+    lngText,
+    setLngText,
+    mapsUrl,
+    setMapsUrl,
     lastVerified,
     setLastVerified,
     saving,
@@ -83,7 +94,7 @@ export function ContactsPage() {
           {t("nav.contacts")}
         </h1>
         {capabilities.canManageRecords && (
-          <Button variant="primary" onClick={openCreate}>
+          <Button variant="primary" onClick={() => openCreate()}>
             <Plus size={16} strokeWidth={1.75} />
             {t("actions.addContact")}
           </Button>
@@ -91,7 +102,7 @@ export function ContactsPage() {
       </div>
 
       <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="relative md:col-span-2">
             <Search
               size={16}
@@ -107,6 +118,19 @@ export function ContactsPage() {
               className={`${INPUT_CLASS} pl-9`}
             />
           </div>
+          <NativeSelect
+            value={agencyFilter}
+            onChange={(e) => setAgencyFilter(e.target.value)}
+            aria-label={t("contacts.allAgencies")}
+            className={INPUT_CLASS}
+          >
+            <option value="all">{t("contacts.allAgencies")}</option>
+            {agencies.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name.en}
+              </option>
+            ))}
+          </NativeSelect>
           <NativeSelect
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -138,18 +162,19 @@ export function ContactsPage() {
                 : t("empty.noContacts")
           }
           action={
-            query.trim() || typeFilter !== "all" ? (
+            query.trim() || typeFilter !== "all" || agencyFilter !== "all" ? (
               <Button
                 variant="secondary"
                 onClick={() => {
                   setQuery("");
                   setTypeFilter("all");
+                  setAgencyFilter("all");
                 }}
               >
                 {t("actions.clearFilters")}
               </Button>
             ) : capabilities.canManageRecords ? (
-              <Button variant="primary" onClick={openCreate}>
+              <Button variant="primary" onClick={() => openCreate()}>
                 {t("actions.addContact")}
               </Button>
             ) : undefined
@@ -194,6 +219,42 @@ export function ContactsPage() {
                         </>
                       )}
                     </div>
+                    {(c.address.en || c.hours || c.geo || c.maps_url) && (
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-text-secondary)]">
+                        {c.address.en && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin size={13} strokeWidth={1.75} />
+                            {c.address.en}
+                          </span>
+                        )}
+                        {c.hours && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={13} strokeWidth={1.75} />
+                            {c.hours}
+                          </span>
+                        )}
+                        {(c.maps_url || c.geo || c.address.en) && (
+                          <a
+                            href={
+                              c.maps_url ||
+                              `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                c.geo
+                                  ? `${c.geo.lat},${c.geo.lng}`
+                                  : /sri lanka|united kingdom/i.test(c.address.en)
+                                    ? c.address.en
+                                    : `${c.address.en}, Sri Lanka`,
+                              )}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[var(--color-action-text)] hover:underline"
+                          >
+                            <ExternalLink size={12} strokeWidth={1.75} />
+                            {t("contacts.openInMaps")}
+                          </a>
+                        )}
+                      </div>
+                    )}
                     {(c.label.si || c.label.ta) && (
                       <div className="flex flex-wrap gap-3 text-xs text-[var(--color-text-muted)]">
                         {c.label.si && (
@@ -417,6 +478,52 @@ export function ContactsPage() {
               </label>
             </div>
           </div>
+
+          <div>
+            <label className="block">
+              <span className={LABEL_CLASS}>{t("fields.mapsUrl")}</span>
+              <Input
+                type="url"
+                value={mapsUrl}
+                onChange={(e) => setMapsUrl(e.target.value)}
+                placeholder="https://maps.app.goo.gl/..."
+                className={INPUT_CLASS}
+              />
+            </label>
+            <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+              {t("contacts.mapsUrlHint")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.latitude")}</span>
+                <Input
+                  inputMode="decimal"
+                  value={latText}
+                  onChange={(e) => setLatText(e.target.value)}
+                  placeholder="6.9001"
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.longitude")}</span>
+                <Input
+                  inputMode="decimal"
+                  value={lngText}
+                  onChange={(e) => setLngText(e.target.value)}
+                  placeholder="79.9182"
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+          </div>
+          <p className="text-[11px] text-[var(--color-text-muted)]">
+            {t("contacts.coordinatesHint")}
+          </p>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>

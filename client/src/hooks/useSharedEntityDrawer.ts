@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createId,
   fuzzyMatchScore,
+  isSafeGoogleMapsUrl,
   type Agency,
   type Contact,
   type ContactType,
@@ -55,6 +56,13 @@ export function useSharedEntityDrawer({
   const [ctValue, setCtValue] = useState(existingContact?.value ?? "");
   const [ctHours, setCtHours] = useState(existingContact?.hours ?? "");
   const [ctAddrEn, setCtAddrEn] = useState(existingContact?.address.en ?? "");
+  const [ctLatText, setCtLatText] = useState(
+    existingContact?.geo ? String(existingContact.geo.lat) : "",
+  );
+  const [ctLngText, setCtLngText] = useState(
+    existingContact?.geo ? String(existingContact.geo.lng) : "",
+  );
+  const [ctMapsUrl, setCtMapsUrl] = useState(existingContact?.maps_url ?? "");
   const [ctAgencyId, setCtAgencyId] = useState<string>(
     existingContact?.agency_id ?? "",
   );
@@ -71,6 +79,15 @@ export function useSharedEntityDrawer({
   const [agWeb, setAgWeb] = useState(existingAgency?.website ?? "");
   const [agHotline, setAgHotline] = useState(existingAgency?.hotline ?? "");
   const [agEmail, setAgEmail] = useState(existingAgency?.email ?? "");
+  const [agHours, setAgHours] = useState(existingAgency?.hours ?? "");
+  const [agAddrEn, setAgAddrEn] = useState(existingAgency?.address?.en ?? "");
+  const [agLatText, setAgLatText] = useState(
+    existingAgency?.geo ? String(existingAgency.geo.lat) : "",
+  );
+  const [agLngText, setAgLngText] = useState(
+    existingAgency?.geo ? String(existingAgency.geo.lng) : "",
+  );
+  const [agMapsUrl, setAgMapsUrl] = useState(existingAgency?.maps_url ?? "");
 
   // Document form fields
   const existingDoc = editingId
@@ -122,6 +139,9 @@ export function useSharedEntityDrawer({
       setCtValue(c?.value ?? "");
       setCtHours(c?.hours ?? "");
       setCtAddrEn(c?.address.en ?? "");
+      setCtLatText(c?.geo ? String(c.geo.lat) : "");
+      setCtLngText(c?.geo ? String(c.geo.lng) : "");
+      setCtMapsUrl(c?.maps_url ?? "");
       setCtAgencyId(c?.agency_id ?? "");
     } else if (kind === "agencies") {
       const a = editingId
@@ -133,6 +153,11 @@ export function useSharedEntityDrawer({
       setAgWeb(a?.website ?? "");
       setAgHotline(a?.hotline ?? "");
       setAgEmail(a?.email ?? "");
+      setAgHours(a?.hours ?? "");
+      setAgAddrEn(a?.address?.en ?? "");
+      setAgLatText(a?.geo ? String(a.geo.lat) : "");
+      setAgLngText(a?.geo ? String(a.geo.lng) : "");
+      setAgMapsUrl(a?.maps_url ?? "");
     } else if (kind === "documents") {
       const d = editingId
         ? documents.find((x) => x.id === editingId)
@@ -203,11 +228,68 @@ export function useSharedEntityDrawer({
     sources,
   ]);
 
+  const parseGeo = (latRaw: string, lngRaw: string) => {
+    const rawLat = latRaw.trim();
+    const rawLng = lngRaw.trim();
+    if (!rawLat && !rawLng) return { ok: true as const, value: null };
+    const lat = Number(rawLat);
+    const lng = Number(rawLng);
+    const valid =
+      rawLat.length > 0 &&
+      rawLng.length > 0 &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180;
+    if (!valid) return { ok: false as const, value: null };
+    return { ok: true as const, value: { lat, lng } };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (kind === "contacts") {
+      const parsedGeo = parseGeo(ctLatText, ctLngText);
+      if (!parsedGeo.ok) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", { item: "contact" }),
+          message: t("contacts.invalidCoordinates"),
+        });
+        return;
+      }
+      if (ctMapsUrl.trim() && !isSafeGoogleMapsUrl(ctMapsUrl.trim())) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", { item: "contact" }),
+          message: t("contacts.invalidMapsUrl"),
+        });
+        return;
+      }
+    } else if (kind === "agencies") {
+      const parsedGeo = parseGeo(agLatText, agLngText);
+      if (!parsedGeo.ok) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", { item: "agency" }),
+          message: t("contacts.invalidCoordinates"),
+        });
+        return;
+      }
+      if (agMapsUrl.trim() && !isSafeGoogleMapsUrl(agMapsUrl.trim())) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", { item: "agency" }),
+          message: t("contacts.invalidMapsUrl"),
+        });
+        return;
+      }
+    }
     setSaving(true);
     try {
       if (kind === "contacts") {
+        const parsedGeo = parseGeo(ctLatText, ctLngText);
         const payload: Contact = {
           id: editingId || createId("contact"),
           type: ctType,
@@ -224,7 +306,8 @@ export function useSharedEntityDrawer({
             si: existingContact?.address.si ?? "",
             ta: existingContact?.address.ta ?? "",
           },
-          geo: existingContact?.geo ?? null,
+          geo: parsedGeo.value,
+          maps_url: ctMapsUrl.trim(),
           status: existingContact?.status ?? "active",
           last_verified: new Date().toISOString().slice(0, 10),
         };
@@ -232,6 +315,7 @@ export function useSharedEntityDrawer({
         else await api.createContact(payload);
         onSaved(payload.id);
       } else if (kind === "agencies") {
+        const parsedGeo = parseGeo(agLatText, agLngText);
         const payload: Agency = {
           id: editingId || createId("agency"),
           name: {
@@ -242,6 +326,14 @@ export function useSharedEntityDrawer({
           website: agWeb.trim(),
           hotline: agHotline.trim(),
           email: agEmail.trim(),
+          hours: agHours.trim(),
+          address: {
+            en: agAddrEn.trim(),
+            si: existingAgency?.address?.si ?? "",
+            ta: existingAgency?.address?.ta ?? "",
+          },
+          geo: parsedGeo.value,
+          maps_url: agMapsUrl.trim(),
           status: existingAgency?.status ?? "active",
         };
         if (editingId) await api.updateAgency(editingId, payload);
@@ -311,6 +403,12 @@ export function useSharedEntityDrawer({
     setCtHours,
     ctAddrEn,
     setCtAddrEn,
+    ctLatText,
+    setCtLatText,
+    ctLngText,
+    setCtLngText,
+    ctMapsUrl,
+    setCtMapsUrl,
     ctAgencyId,
     setCtAgencyId,
     agNameEn,
@@ -325,6 +423,16 @@ export function useSharedEntityDrawer({
     setAgHotline,
     agEmail,
     setAgEmail,
+    agHours,
+    setAgHours,
+    agAddrEn,
+    setAgAddrEn,
+    agLatText,
+    setAgLatText,
+    agLngText,
+    setAgLngText,
+    agMapsUrl,
+    setAgMapsUrl,
     docNameEn,
     setDocNameEn,
     docNameSi,

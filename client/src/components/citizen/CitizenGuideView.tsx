@@ -2,22 +2,22 @@ import { GuideMediaImage } from "@/components/common/GuideMediaImage";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Building2,
+  Bookmark,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  Copy,
   ExternalLink,
-  FileCheck2,
-  Globe,
-  HelpCircle,
+  FileText,
+  Flag,
   Info,
-  Landmark,
   Mail,
   MapPin,
   Phone,
-  Smartphone,
-  Wallet,
+  RotateCw,
+  Share2,
+  Shield,
 } from "lucide-react";
 import {
   formatCurrency,
@@ -30,7 +30,6 @@ import {
   type LocaleCode,
   type RequiredDocument,
   type SourceRef,
-  type StepChannel,
 } from "@shared/index";
 import { MarkdownView } from "@/utils/MarkdownView";
 import {
@@ -39,7 +38,6 @@ import {
   translate,
   type TranslationKey,
 } from "@/i18n/translations";
-import { BrandLogo } from "@/components/common/BrandLogo";
 
 interface CitizenGuideViewProps {
   guide: Guide;
@@ -49,26 +47,7 @@ interface CitizenGuideViewProps {
   documents: RequiredDocument[];
   sources: SourceRef[];
   relatedGuides?: GuideIndexItem[];
-}
-
-function ChannelIcon({ channel }: { channel: StepChannel }) {
-  const cls = "h-3.5 w-3.5 shrink-0";
-  switch (channel) {
-    case "online":
-      return <Globe size={14} className={cls} strokeWidth={1.85} />;
-    case "in_person":
-      return <MapPin size={14} className={cls} strokeWidth={1.85} />;
-    case "app":
-      return <Smartphone size={14} className={cls} strokeWidth={1.85} />;
-    case "phone":
-      return <Phone size={14} className={cls} strokeWidth={1.85} />;
-    case "bank":
-      return <Landmark size={14} className={cls} strokeWidth={1.85} />;
-    case "post":
-      return <Mail size={14} className={cls} strokeWidth={1.85} />;
-    default:
-      return <ExternalLink size={14} className={cls} strokeWidth={1.85} />;
-  }
+  viewport?: "phone" | "desktop";
 }
 
 function shortLang(locale: LocaleCode): "en" | "si" | "ta" {
@@ -92,10 +71,26 @@ function pickLocalized(
 function FallbackBadge({ show, label }: { show: boolean; label: string }) {
   if (!show) return null;
   return (
-    <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--color-semantic-warning-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-semantic-warning)]">
+    <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--cz-warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cz-warning)]">
       {label}
     </span>
   );
+}
+
+function resolveContactMapsHref(ct: Contact, addressText: string): string | null {
+  if (ct.maps_url) return ct.maps_url;
+  if (ct.geo) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      `${ct.geo.lat},${ct.geo.lng}`,
+    )}`;
+  }
+  if (addressText) {
+    const query = /sri lanka|united kingdom/i.test(addressText)
+      ? addressText
+      : `${addressText}, Sri Lanka`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  }
+  return null;
 }
 
 export function CitizenGuideView({
@@ -106,14 +101,13 @@ export function CitizenGuideView({
   documents,
   sources,
   relatedGuides = [],
+  viewport = "phone",
 }: CitizenGuideViewProps) {
-  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>(
+  const [savedPreview, setSavedPreview] = useState(false);
+  const [collapsedSteps, setCollapsedSteps] = useState<Record<string, boolean>>(
     {},
   );
-  const [openFaqs, setOpenFaqs] = useState<Record<number, boolean>>({
-    0: true,
-  });
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [openFaqs, setOpenFaqs] = useState<Record<number, boolean>>({});
 
   const uiLang = localeCodeToUiLang(locale);
   const tCitizen = (
@@ -122,24 +116,31 @@ export function CitizenGuideView({
   ) => translate(uiLang, key, vars);
 
   const ui = {
+    guideLabel: tCitizen("citizen.guideLabel"),
+    saveGuide: tCitizen("citizen.saveGuide"),
+    saved: tCitizen("citizen.saved"),
+    share: tCitizen("citizen.share"),
+    openOfficial: tCitizen("citizen.openOfficialSite"),
+    officialConfirmed: tCitizen("citizen.officialConfirmed"),
+    needsReview: tCitizen("citizen.needsReview"),
+    unverifiedSource: tCitizen("citizen.unverifiedSource"),
+    confirmOfficialNotice: tCitizen("citizen.confirmOfficialNotice"),
     infoOnlyNotice: tCitizen("citizen.infoOnlyNotice"),
-    estCost: tCitizen("citizen.estCost"),
     estTime: tCitizen("citizen.estTime"),
+    verified: tCitizen("citizen.verified"),
     whoCanApply: tCitizen("citizen.whoCanApply"),
+    expectedOutcome: tCitizen("citizen.expectedOutcome"),
     requiredDocs: tCitizen("citizen.requiredDocs"),
-    whereToGo: tCitizen("citizen.whereToGo"),
     stepsTitle: tCitizen("citizen.stepsTitle"),
-    openOfficial: tCitizen("citizen.officialLink"),
     feesTitle: tCitizen("citizen.feesTitle"),
     contactsTitle: tCitizen("citizen.contactsTitle"),
     faqTitle: tCitizen("citizen.faqTitle"),
     relatedTitle: tCitizen("citizen.relatedTitle"),
     sourcesTitle: tCitizen("citizen.sourcesTitle"),
-    callNow: tCitizen("citizen.callNow"),
-    copy: tCitizen("actions.copy"),
-    copied: tCitizen("actions.copied"),
-    free: tCitizen("citizen.free"),
     enFallback: tCitizen("citizen.enFallback"),
+    reportIssue: tCitizen("citizen.reportIssue"),
+    refresh: tCitizen("citizen.refresh"),
+    openInMaps: tCitizen("contacts.openInMaps"),
   };
 
   const enLoc = guide.locales["en-LK"];
@@ -188,27 +189,6 @@ export function CitizenGuideView({
     [guide.steps],
   );
 
-  const totalCostSummary = useMemo(() => {
-    if (guide.costs.length > 0) {
-      const nums = guide.costs
-        .map((c) => Number(c.amount))
-        .filter(Number.isFinite);
-      const min = Math.min(...nums);
-      const max = Math.max(...nums);
-      if (max === 0) return ui.free;
-      if (min === max) return formatCurrency(max, "LKR", locale);
-      return `${formatCurrency(min, "LKR", locale)} – ${formatCurrency(max, "LKR", locale)}`;
-    }
-    const stepCosts = guide.steps
-      .map((s) => (s.cost ? Number(s.cost.amount) : null))
-      .filter((v): v is number => v !== null && Number.isFinite(v));
-    if (stepCosts.length > 0) {
-      const sum = stepCosts.reduce((a, b) => a + b, 0);
-      return sum === 0 ? ui.free : formatCurrency(sum, "LKR", locale);
-    }
-    return ui.free;
-  }, [guide.costs, guide.steps, locale, ui.free]);
-
   const primaryOfficialLink = useMemo(() => {
     const firstStepLink = sortedSteps.find(
       (s) => s.link && isSafeHttpUrl(s.link.url),
@@ -220,19 +200,6 @@ export function CitizenGuideView({
     }
     return null;
   }, [guide.sources, sortedSteps, sourceById]);
-
-  const copyValue = async (id: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedId(id);
-      window.setTimeout(
-        () => setCopiedId((prev) => (prev === id ? null : prev)),
-        2000,
-      );
-    } catch {
-      // ignore clipboard denial
-    }
-  };
 
   const guideContacts = (guide.contact_ids ?? [])
     .map((id) => contactById.get(id))
@@ -259,116 +226,206 @@ export function CitizenGuideView({
     : undefined;
   const primaryAgencyName = pickLocalized(primaryAgency?.name, locale);
 
+  const lifecycleMeta = guide.lifecycle as Guide["lifecycle"] & {
+    confidence?: "official_confirmed" | "secondary_source" | "unverified";
+    last_verified?: string;
+  };
+  const confidence = lifecycleMeta.confidence ?? "unverified";
+  const isConfirmed = confidence === "official_confirmed";
+  const confidenceLabel =
+    confidence === "official_confirmed"
+      ? ui.officialConfirmed
+      : confidence === "secondary_source"
+        ? ui.needsReview
+        : ui.unverifiedSource;
+
+  const processingText = guide.processing_time
+    ? formatDurationRange(guide.processing_time, locale)
+    : "";
+  const verifiedDate = lifecycleMeta.last_verified
+    ? formatStandardDate(lifecycleMeta.last_verified)
+    : "";
+
+  const isDesktop = viewport === "desktop";
+
   return (
     <div
-      className={`min-h-full bg-[var(--color-bg-canvas)] pb-8 ${langClass}`}
+      className={`min-h-full bg-[var(--cz-bg-canvas)] text-[var(--cz-text-body)] ${langClass}`}
       lang={locale}
     >
-      {/* Compact Apple Navigation Bar */}
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo size={20} variant="main" surface="auto" />
-          <span className="truncate text-[13px] font-semibold text-[var(--color-text-primary)]">
-            {primaryAgencyName.text || tCitizen("app.name")}
+      {/* Exact Citizen App Top Navigation Header (AppHeader + Share + Save guide pill) */}
+      <header className="sticky top-0 z-10 border-b border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
+        <div
+          className={`flex items-center gap-2.5 px-4 py-2.5 ${
+            isDesktop ? "mx-auto max-w-[760px] px-6" : ""
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--cz-bg-field)] text-[var(--cz-text-primary)]"
+          >
+            <ChevronLeft size={20} strokeWidth={2} />
           </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="line-clamp-2 text-[15px] font-semibold leading-tight text-[var(--cz-text-primary)]">
+              {primaryAgencyName.text || tCitizen("app.name")}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              aria-label={ui.share}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--cz-bg-field)] text-[var(--cz-text-primary)]"
+            >
+              <Share2 size={17} strokeWidth={1.9} />
+            </span>
+            <button
+              type="button"
+              onClick={() => setSavedPreview((prev) => !prev)}
+              aria-pressed={savedPreview}
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                savedPreview
+                  ? "bg-[var(--cz-bg-field)] text-[var(--cz-text-primary)]"
+                  : "bg-[var(--cz-action-primary)] text-[var(--cz-on-primary)] hover:bg-[var(--cz-action-primary-hover)]"
+              }`}
+            >
+              {savedPreview ? (
+                <Check size={15} strokeWidth={2.2} />
+              ) : (
+                <Bookmark size={15} strokeWidth={2} />
+              )}
+              <span>{savedPreview ? ui.saved : ui.saveGuide}</span>
+            </button>
+          </div>
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--color-action-primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[var(--color-action-text)]">
-          {guide.category.replace("-", " ")}
-        </span>
       </header>
 
-      <div className="space-y-4 px-4 pt-4">
-        {/* Citizen Hero Card (Matches mobile GuideScreen hero card) */}
-        <section className="rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5">
+      {/* Main Scroll Body — identical layout across Phone & Desktop */}
+      <div
+        className={`space-y-3.5 pb-10 ${
+          isDesktop ? "mx-auto max-w-[760px] px-6 pt-5" : "px-4 pt-4"
+        }`}
+      >
+        {/* Citizen Hero Card */}
+        <section className="space-y-3.5 rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)] p-5">
+          {/* Top Badge Row: GUIDE + Verification Confidence Pill */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-[6px] border border-[var(--color-border-primary)]/30 bg-[var(--color-action-primary-soft)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-action-text)]">
-              {tCitizen("citizen.guideLabel")}
+            <span className="inline-flex items-center rounded-[6px] border border-[var(--cz-border-accent)] bg-[var(--cz-tint-9)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--cz-text-link)]">
+              {ui.guideLabel}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                isConfirmed
+                  ? "bg-[var(--cz-tint-9)] text-[var(--cz-text-link)]"
+                  : "bg-[var(--cz-danger-bg)] text-[var(--cz-danger)]"
+              }`}
+            >
+              {isConfirmed ? (
+                <Shield size={13} strokeWidth={2} />
+              ) : (
+                <AlertTriangle size={13} strokeWidth={2} />
+              )}
+              <span>{confidenceLabel}</span>
             </span>
           </div>
 
-          <h1 className="mt-3 text-[21px] font-bold leading-snug tracking-tight text-[var(--color-text-primary)]">
+          {/* Guide Title */}
+          <h1 className="text-[22px] font-bold leading-[1.25] tracking-tight text-[var(--cz-text-primary)]">
             {titleRes.text || tCitizen("editor.untitled")}
             <FallbackBadge show={titleRes.isFallback} label={ui.enFallback} />
           </h1>
 
-          {guide.agency_ids.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {guide.agency_ids.map((agId) => {
-                const ag = agencyById.get(agId);
-                if (!ag) return null;
-                const nm = pickLocalized(ag.name, locale);
-                return (
-                  <span
-                    key={agId}
-                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--color-text-link)]"
-                  >
-                    <Building2 size={14} strokeWidth={1.85} />
-                    {nm.text}
-                  </span>
-                );
-              })}
+          {/* Agency Row with MapPin (Matches Mobile & Web Citizen App) */}
+          {primaryAgencyName.text && (
+            <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--cz-text-link)]">
+              <MapPin size={14} strokeWidth={2} className="shrink-0" />
+              <span>{primaryAgencyName.text}</span>
             </div>
           )}
 
-          <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
+          {/* Summary */}
+          <p className="text-[14.5px] leading-[1.55] text-[var(--cz-text-body)]">
             {summaryRes.text || tCitizen("citizen.summaryPlaceholder")}
             <FallbackBadge show={summaryRes.isFallback} label={ui.enFallback} />
           </p>
 
-          {/* Hairline Metadata Strip (Fees / Processing / Verified) */}
-          <div className="mt-4 grid grid-cols-2 divide-x divide-[var(--color-border-subtle)] rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] py-2.5 ">
-            <div className="px-3">
-              <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-muted)]">
-                <Wallet
-                  size={12}
-                  className="text-[var(--color-action-text)]"
-                  strokeWidth={1.85}
-                />
-                <span>{ui.estCost}</span>
-              </div>
-              <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-[var(--color-text-primary)]">
-                {totalCostSummary}
-              </div>
-            </div>
+          {/* Optional Metadata Strip (Processing Time + Verified Date — matches guide/[id].tsx) */}
+          {(processingText || verifiedDate) && (
+            <div className="flex items-stretch gap-3 rounded-[14px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-inset)] px-3.5 py-3">
+              {processingText && (
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--cz-text-muted)]">
+                    <Clock
+                      size={12}
+                      strokeWidth={2}
+                      className="text-[var(--cz-text-link)]"
+                    />
+                    <span>{ui.estTime}</span>
+                  </div>
+                  <div className="text-[13.5px] font-semibold text-[var(--cz-text-primary)]">
+                    {processingText}
+                  </div>
+                </div>
+              )}
 
-            <div className="px-3">
-              <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-muted)]">
-                <Clock
-                  size={12}
-                  className="text-[var(--color-action-text)]"
-                  strokeWidth={1.85}
-                />
-                <span>{ui.estTime}</span>
-              </div>
-              <div className="mt-0.5 text-[13px] font-semibold text-[var(--color-text-primary)]">
-                {guide.processing_time
-                  ? formatDurationRange(guide.processing_time, locale)
-                  : tCitizen("citizen.varies")}
-              </div>
-            </div>
-          </div>
+              {processingText && verifiedDate && (
+                <div className="w-px bg-[var(--cz-border-subtle)]" />
+              )}
 
-          {/* Primary Official Portal Action */}
+              {verifiedDate && (
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--cz-text-muted)]">
+                    <Check
+                      size={12}
+                      strokeWidth={2.2}
+                      className="text-[var(--cz-text-link)]"
+                    />
+                    <span>{ui.verified}</span>
+                  </div>
+                  <div className="text-[13.5px] font-semibold tabular-nums text-[var(--cz-text-primary)]">
+                    {verifiedDate}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Primary Full-Width Pill Button: Open official site */}
           {primaryOfficialLink && (
-            <div className="mt-4">
-              <a
-                href={primaryOfficialLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--color-action-primary)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-action-primary-hover)]"
-              >
-                <ExternalLink size={15} strokeWidth={1.9} />
-                {ui.openOfficial}
-              </a>
-            </div>
+            <a
+              href={primaryOfficialLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[var(--cz-action-primary)] px-5 py-2.5 text-[14.5px] font-semibold text-[var(--cz-on-primary)] transition-colors hover:bg-[var(--cz-action-primary-hover)]"
+            >
+              <ExternalLink size={16} strokeWidth={2} />
+              <span>{ui.openOfficial}</span>
+            </a>
           )}
         </section>
 
-        <p className="px-1 text-[11px] text-[var(--color-text-muted)]">
+        {/* Independent Citizen Guide Disclaimer */}
+        <p className="px-1 text-[12px] leading-relaxed text-[var(--cz-text-muted)]">
           {ui.infoOnlyNotice}
         </p>
 
-        {/* Standalone Warning / Tip Callouts */}
+        {/* Unverified / Needs Review Info Notice Banner */}
+        {!isConfirmed && (
+          <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--cz-border-accent)] bg-[var(--cz-tint-6)] px-3.5 py-3">
+            <Info
+              size={18}
+              strokeWidth={1.9}
+              className="mt-0.5 shrink-0 text-[var(--cz-text-link)]"
+            />
+            <p className="text-[13px] leading-snug text-[var(--cz-text-primary)]">
+              {ui.confirmOfficialNotice}
+            </p>
+          </div>
+        )}
+
+        {/* Standalone Callouts & Warnings */}
         {(guide.callouts ?? []).map((cal) => {
           const curCal = curLoc.callouts?.[cal.id];
           const enCal = enLoc.callouts?.[cal.id];
@@ -376,48 +433,42 @@ export function CitizenGuideView({
           const cBody = pickField(curCal?.body, enCal?.body);
           const isWarn = cal.kind === "warning";
           return (
-            <div
+            <section
               key={cal.id}
-              className={`rounded-[16px] border p-4 ${
-                isWarn
-                  ? "border-[var(--color-semantic-warning)] bg-[var(--color-semantic-warning-soft)]"
-                  : "border-[var(--color-border-primary)]/30 bg-[var(--color-action-primary-soft)]"
-              }`}
+              className="space-y-2 rounded-[24px] border border-[var(--cz-border-accent)] bg-[var(--cz-tint-6)] p-4"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-center gap-2">
                 {isWarn ? (
                   <AlertTriangle
-                    size={16}
-                    className="mt-0.5 shrink-0 text-[var(--color-semantic-warning)]"
-                    strokeWidth={1.85}
+                    size={17}
+                    strokeWidth={2}
+                    className="shrink-0 text-[var(--cz-danger)]"
                   />
                 ) : (
                   <Info
-                    size={16}
-                    className="mt-0.5 shrink-0 text-[var(--color-action-text)]"
-                    strokeWidth={1.85}
+                    size={17}
+                    strokeWidth={2}
+                    className="shrink-0 text-[var(--cz-text-link)]"
                   />
                 )}
-                <div className="min-w-0 flex-1 text-[13px]">
-                  {cTitle.text && (
-                    <div className="font-semibold text-[var(--color-text-primary)]">
-                      {cTitle.text}
-                      <FallbackBadge
-                        show={cTitle.isFallback}
-                        label={ui.enFallback}
-                      />
-                    </div>
-                  )}
-                  <div className="mt-0.5 text-[var(--color-text-primary)]">
-                    <MarkdownView markdown={cBody.text} />
-                  </div>
-                </div>
+                <h2 className="text-[15.5px] font-semibold text-[var(--cz-text-primary)]">
+                  {cTitle.text || tCitizen("editor.infoCallout")}
+                  <FallbackBadge
+                    show={cTitle.isFallback}
+                    label={ui.enFallback}
+                  />
+                </h2>
               </div>
-            </div>
+              {cBody.text && (
+                <div className="text-[14px] leading-relaxed text-[var(--cz-text-body)]">
+                  <MarkdownView markdown={cBody.text} />
+                </div>
+              )}
+            </section>
           );
         })}
 
-        {/* Standalone Media Gallery */}
+        {/* Standalone Media Blocks */}
         {(guide.media ?? []).length > 0 && (
           <div className="space-y-3">
             {(guide.media ?? []).map((m) => {
@@ -430,7 +481,7 @@ export function CitizenGuideView({
               return (
                 <figure
                   key={m.id}
-                  className="overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]"
+                  className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]"
                 >
                   <GuideMediaImage
                     asset={m.asset}
@@ -439,10 +490,10 @@ export function CitizenGuideView({
                     alt={
                       m.decorative ? "" : altText || "Guide visual reference"
                     }
-                    className="max-h-64 w-full bg-[var(--color-bg-canvas)] object-contain"
+                    className="max-h-64 w-full bg-[var(--cz-bg-inset)] object-contain"
                   />
                   {!m.decorative && altText && (
-                    <figcaption className="border-t border-[var(--color-border-subtle)] px-4 py-2.5 text-xs text-[var(--color-text-secondary)]">
+                    <figcaption className="border-t border-[var(--cz-border-subtle)] px-4 py-3 text-[13px] text-[var(--cz-text-body)]">
                       {altText}
                     </figcaption>
                   )}
@@ -452,306 +503,249 @@ export function CitizenGuideView({
           </div>
         )}
 
-        {/* Who Can Apply (Apple Grouped Card) */}
+        {/* Who Can Apply (Grouped Card) */}
         {eligibilityList.items.length > 0 && (
-          <section className="rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
-            <h2 className="text-[15px] font-semibold text-[var(--color-text-primary)]">
+          <section className="space-y-3 rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)] p-5">
+            <h2 className="text-[16px] font-semibold text-[var(--cz-text-primary)]">
               {ui.whoCanApply}
               <FallbackBadge
                 show={eligibilityList.isFallback}
                 label={ui.enFallback}
               />
             </h2>
-            <ul className="mt-2.5 space-y-2 text-[14px] text-[var(--color-text-primary)]">
+            <ul className="space-y-2.5 text-[14.5px] leading-relaxed text-[var(--cz-text-primary)]">
               {eligibilityList.items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-primary-soft)] text-[var(--color-action-text)]">
-                    <Check size={12} strokeWidth={2.2} />
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--cz-tint-9)] text-[var(--cz-text-link)]">
+                    <Check size={12} strokeWidth={2.4} />
                   </span>
-                  <span>{item}</span>
+                  <span className="flex-1">{item}</span>
                 </li>
               ))}
             </ul>
           </section>
         )}
 
-        {/* Required Documents (Apple Grouped Inset List) */}
+        {/* Required Documents (Section Header + Grouped Inset Card matching Images 1 & 2) */}
         {guide.documents.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
               {ui.requiredDocs}
             </h2>
-            <ul className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-              {guide.documents.map((docRef) => {
+            <div className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
+              {guide.documents.map((docRef, idx) => {
                 const doc = docById.get(docRef.document_id);
                 const docName = pickLocalized(doc?.name, locale);
                 const docDesc = pickLocalized(doc?.description, locale);
                 const where = pickLocalized(doc?.where_to_get, locale);
+                const isLast = idx === guide.documents.length - 1;
 
                 return (
-                  <li key={docRef.document_id} className="p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-action-primary-soft)] text-[var(--color-action-text)]">
-                        <FileCheck2 size={15} strokeWidth={1.85} />
+                  <div key={docRef.document_id} className="p-4">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--cz-tint-9)] text-[var(--cz-text-link)]">
+                        <FileText size={16} strokeWidth={1.9} />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[14px] font-semibold text-[var(--color-text-primary)]">
-                            {docName.text || docRef.document_id}
-                          </span>
-                          <FallbackBadge
-                            show={docName.isFallback}
-                            label={ui.enFallback}
-                          />
-                          <span className="rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--color-text-secondary)]">
-                            {docRef.requirement}
-                          </span>
-                        </div>
-                        {docDesc.text && (
-                          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--color-text-secondary)]">
-                            {docDesc.text}
-                          </p>
-                        )}
-                        {where.text && (
-                          <p className="mt-1 text-[11.5px] font-medium text-[var(--color-text-link)]">
-                            {ui.whereToGo}: {where.text}
-                          </p>
-                        )}
+                      <div className="min-w-0 flex-1 text-[15px] font-semibold text-[var(--cz-text-primary)]">
+                        {docName.text || docRef.document_id}
+                        <FallbackBadge
+                          show={docName.isFallback}
+                          label={ui.enFallback}
+                        />
                       </div>
                     </div>
-                  </li>
+
+                    <div className="mt-2 space-y-1 text-[13.5px] leading-relaxed text-[var(--cz-text-body)]">
+                      <div className="lowercase text-[var(--cz-text-muted)]">
+                        {docRef.requirement}
+                      </div>
+                      {where.text && (
+                        <div className="text-[var(--cz-text-body)]">
+                          {where.text}
+                        </div>
+                      )}
+                      {docDesc.text && (
+                        <div className="text-[var(--cz-text-muted)]">
+                          {docDesc.text}
+                        </div>
+                      )}
+                    </div>
+
+                    {!isLast && (
+                      <div className="mt-4 h-px bg-[var(--cz-border-subtle)]" />
+                    )}
+                  </div>
                 );
               })}
-            </ul>
+            </div>
           </section>
         )}
 
-        {/* Step-by-step List (Apple + Uber Numbered Expandable Cards) */}
-        <section className="space-y-2.5">
-          <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
-            {ui.stepsTitle}
-          </h2>
-          {sortedSteps.map((step) => {
-            const curStep = curLoc.steps[step.id];
-            const enStep = enLoc.steps[step.id];
-            const sTitle = pickField(curStep?.title, enStep?.title);
-            const sBody = pickField(curStep?.body, enStep?.body);
-            const sWarnings =
-              curStep?.warnings && curStep.warnings.length > 0
-                ? curStep.warnings
-                : (enStep?.warnings ?? []);
-            const isExpanded = expandedSteps[step.id] ?? true;
+        {/* Step-by-Step Instructions (Numbered Expandable Cards matching guide/[id].tsx) */}
+        {sortedSteps.length > 0 && (
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
+              {ui.stepsTitle}
+            </h2>
+            <div className="space-y-3">
+              {sortedSteps.map((step, idx) => {
+                const curStep = curLoc.steps[step.id];
+                const enStep = enLoc.steps[step.id];
+                const sTitle = pickField(curStep?.title, enStep?.title);
+                const sBody = pickField(curStep?.body, enStep?.body);
+                const sWarnings =
+                  curStep?.warnings && curStep.warnings.length > 0
+                    ? curStep.warnings
+                    : (enStep?.warnings ?? []);
+                const expanded = !collapsedSteps[step.id];
 
-            return (
-              <article
-                key={step.id}
-                className="rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 transition-all"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-primary)] text-xs font-bold tabular-nums text-[var(--color-on-primary)]">
-                      {step.order}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-action-text)]">
-                        <ChannelIcon channel={step.channel} />
-                        <span>{tCitizen(`stepMethod.${step.channel}`)}</span>
-                        <span>·</span>
-                        <span>{step.action}</span>
-                      </div>
-                      <h3 className="mt-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
+                return (
+                  <article
+                    key={step.id}
+                    className="rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)] p-4"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setCollapsedSteps((prev) => ({
+                          ...prev,
+                          [step.id]: expanded,
+                        }))
+                      }
+                      className="flex min-h-[40px] w-full cursor-pointer items-center gap-3 text-left"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--cz-action-primary)] text-[12px] font-bold tabular-nums text-[var(--cz-on-primary)]">
+                        {idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 text-[15.5px] font-semibold leading-snug text-[var(--cz-text-primary)]">
                         {sTitle.text ||
-                          `${tCitizen("citizen.stepLabel")} ${step.order}`}
+                          `${tCitizen("citizen.stepLabel")} ${idx + 1}`}
                         <FallbackBadge
                           show={sTitle.isFallback}
                           label={ui.enFallback}
                         />
-                      </h3>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={
-                      isExpanded
-                        ? "Collapse step details"
-                        : "Expand step details"
-                    }
-                    aria-expanded={isExpanded}
-                    onClick={() => {
-                      setExpandedSteps((prev) => ({
-                        ...prev,
-                        [step.id]: !isExpanded,
-                      }));
-                    }}
-                    className="cursor-pointer rounded-full p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-canvas)]"
-                  >
-                    <ChevronDown
-                      size={16}
-                      className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-                      strokeWidth={1.85}
-                    />
-                  </button>
-                </div>
+                      </span>
+                      {expanded ? (
+                        <ChevronDown
+                          size={18}
+                          strokeWidth={1.9}
+                          className="shrink-0 text-[var(--cz-text-muted)]"
+                        />
+                      ) : (
+                        <ChevronRight
+                          size={18}
+                          strokeWidth={1.9}
+                          className="shrink-0 text-[var(--cz-text-muted)]"
+                        />
+                      )}
+                    </button>
 
-                {isExpanded && (
-                  <div className="mt-3 space-y-3 pl-10">
-                    {(step.cost || step.duration) && (
-                      <div className="flex flex-wrap gap-2 text-xs">
-                        {step.cost && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2.5 py-1 font-medium text-[var(--color-text-primary)]">
-                            <Wallet
-                              size={13}
-                              strokeWidth={1.85}
-                              className="text-[var(--color-action-text)]"
-                            />
-                            {formatCurrency(
-                              step.cost.amount,
-                              step.cost.currency,
-                              locale,
+                    {expanded && (
+                      <div className="mt-3 space-y-3 pl-10">
+                        {sBody.text && (
+                          <div className="text-[14px] leading-relaxed text-[var(--cz-text-body)]">
+                            <MarkdownView markdown={sBody.text} />
+                            {sBody.isFallback && (
+                              <span className="mt-1 inline-block">
+                                <FallbackBadge
+                                  show={true}
+                                  label={ui.enFallback}
+                                />
+                              </span>
                             )}
-                          </span>
+                          </div>
                         )}
-                        {step.duration && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2.5 py-1 font-medium text-[var(--color-text-primary)]">
-                            <Clock
-                              size={13}
-                              strokeWidth={1.85}
-                              className="text-[var(--color-action-text)]"
+
+                        {sWarnings.map((w, wIdx) => (
+                          <div
+                            key={wIdx}
+                            className="flex items-start gap-2 rounded-[10px] border border-[var(--cz-danger-border)] bg-[var(--cz-danger-bg)] p-2.5 text-[12.5px] text-[var(--cz-danger)]"
+                          >
+                            <AlertTriangle
+                              size={15}
+                              strokeWidth={2}
+                              className="mt-0.5 shrink-0"
                             />
-                            {formatDurationRange(step.duration, locale)}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                            <span>{w}</span>
+                          </div>
+                        ))}
 
-                    {sBody.text && (
-                      <div>
-                        <MarkdownView markdown={sBody.text} />
-                        {sBody.isFallback && (
-                          <span className="mt-1 inline-block">
-                            <FallbackBadge show={true} label={ui.enFallback} />
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {sWarnings.map((w, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2 rounded-[10px] bg-[var(--color-semantic-warning-soft)] p-2.5 text-xs text-[var(--color-semantic-warning)]"
-                      >
-                        <AlertTriangle
-                          size={15}
-                          className="mt-0.5 shrink-0"
-                          strokeWidth={1.85}
-                        />
-                        <span>{w}</span>
-                      </div>
-                    ))}
-
-                    {step.media.map((m, idx) => {
-                      const alt =
-                        m.alt?.[locale] ||
-                        m.alt?.["en-LK"] ||
-                        curLoc.media_alts?.[m.asset] ||
-                        enLoc.media_alts?.[m.asset] ||
-                        "";
-                      return (
-                        <GuideMediaImage
-                          key={idx}
-                          asset={m.asset}
-                          loading="lazy"
-                          decoding="async"
-                          alt={
-                            m.decorative
-                              ? ""
-                              : alt || `Step ${step.order} illustration`
-                          }
-                          className="max-h-48 w-full rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] object-contain"
-                        />
-                      );
-                    })}
-
-                    {step.link && isSafeHttpUrl(step.link.url) && (
-                      <div>
-                        <a
-                          href={step.link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[var(--color-action-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-action-primary-hover)]"
-                        >
-                          <ExternalLink size={14} strokeWidth={1.85} />
-                          {ui.openOfficial}
-                        </a>
-                      </div>
-                    )}
-
-                    {step.contact_ids.length > 0 && (
-                      <div className="space-y-2">
-                        {step.contact_ids.map((ctId) => {
-                          const ct = contactById.get(ctId);
-                          if (!ct) return null;
-                          const lbl = pickLocalized(ct.label, locale);
-                          const addr = pickLocalized(ct.address, locale);
-                          const isTel =
-                            ct.type === "phone" ||
-                            ct.type === "hotline" ||
-                            ct.type === "whatsapp";
+                        {step.media.map((m, mIdx) => {
+                          const alt =
+                            m.alt?.[locale] ||
+                            m.alt?.["en-LK"] ||
+                            curLoc.media_alts?.[m.asset] ||
+                            enLoc.media_alts?.[m.asset] ||
+                            "";
                           return (
-                            <div
-                              key={ctId}
-                              className="rounded-[12px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-3 text-xs"
-                            >
-                              <div className="font-semibold text-[var(--color-text-primary)]">
-                                {lbl.text}
-                              </div>
-                              {addr.text && (
-                                <div className="mt-0.5 flex items-center gap-1 text-[var(--color-text-secondary)]">
-                                  <MapPin
-                                    size={14}
-                                    strokeWidth={1.8}
-                                    className="shrink-0"
-                                  />
-                                  <span>{addr.text}</span>
-                                </div>
-                              )}
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                {isTel ? (
-                                  <a
-                                    href={`tel:${ct.value.replace(/\s+/g, "")}`}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-action-primary-soft)] px-3 py-1 font-semibold text-[var(--color-action-text)]"
-                                  >
-                                    <Phone size={13} strokeWidth={1.85} />{" "}
-                                    {ui.callNow}: {ct.value}
-                                  </a>
-                                ) : (
-                                  <span className="font-mono text-[var(--color-text-secondary)]">
-                                    {ct.value}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                            <GuideMediaImage
+                              key={mIdx}
+                              asset={m.asset}
+                              loading="lazy"
+                              decoding="async"
+                              alt={
+                                m.decorative
+                                  ? ""
+                                  : alt || `Step ${idx + 1} illustration`
+                              }
+                              className="max-h-48 w-full rounded-[12px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-inset)] object-contain"
+                            />
                           );
                         })}
+
+                        <div className="flex flex-wrap gap-2">
+                          {step.link && isSafeHttpUrl(step.link.url) && (
+                            <a
+                              href={step.link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-action-primary)] px-4 py-1.5 text-[13px] font-semibold text-[var(--cz-on-primary)] hover:bg-[var(--cz-action-primary-hover)]"
+                            >
+                              <ExternalLink size={14} strokeWidth={2} />
+                              <span>{ui.openOfficial}</span>
+                            </a>
+                          )}
+
+                          {step.contact_ids.map((ctId) => {
+                            const ct = contactById.get(ctId);
+                            if (!ct) return null;
+                            const isTel =
+                              ct.type === "phone" ||
+                              ct.type === "hotline" ||
+                              ct.type === "whatsapp";
+                            if (!isTel) return null;
+                            return (
+                              <a
+                                key={ctId}
+                                href={`tel:${ct.value.replace(/\s+/g, "")}`}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-bg-field)] px-4 py-1.5 text-[13px] font-semibold tabular-nums text-[var(--cz-text-link)]"
+                              >
+                                <Phone size={14} strokeWidth={2} />
+                                <span>{ct.value}</span>
+                              </a>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </section>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Common Mistakes */}
         {commonMistakesList.items.length > 0 && (
-          <section className="rounded-[16px] border border-[var(--color-semantic-warning)]/40 bg-[var(--color-bg-surface)] p-4">
+          <section className="space-y-2.5 rounded-[24px] border border-[var(--cz-danger-border)] bg-[var(--cz-bg-surface)] p-4">
             <div className="flex items-center gap-2">
               <AlertTriangle
                 size={16}
-                className="text-[var(--color-semantic-warning)]"
-                strokeWidth={1.85}
+                strokeWidth={2}
+                className="text-[var(--cz-danger)]"
               />
-              <h2 className="text-[15px] font-semibold text-[var(--color-text-primary)]">
+              <h2 className="text-[15.5px] font-semibold text-[var(--cz-text-primary)]">
                 {tCitizen("fields.commonMistakes")}
                 <FallbackBadge
                   show={commonMistakesList.isFallback}
@@ -759,13 +753,13 @@ export function CitizenGuideView({
                 />
               </h2>
             </div>
-            <ul className="mt-2.5 space-y-2 text-[13px] text-[var(--color-text-secondary)]">
+            <ul className="space-y-2 text-[13.5px] text-[var(--cz-text-body)]">
               {commonMistakesList.items.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
                   <AlertTriangle
-                    size={15}
-                    className="mt-0.5 shrink-0 text-[var(--color-semantic-warning)]"
-                    strokeWidth={1.8}
+                    size={14}
+                    strokeWidth={2}
+                    className="mt-0.5 shrink-0 text-[var(--cz-danger)]"
                   />
                   <span>{item}</span>
                 </li>
@@ -776,32 +770,33 @@ export function CitizenGuideView({
 
         {/* Official Fees */}
         {guide.costs.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
               {ui.feesTitle}
             </h2>
-            <div className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-              {guide.costs.map((c) => {
+            <div className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
+              {guide.costs.map((c, idx) => {
                 const note =
                   curLoc.cost_notes?.[c.id] || enLoc.cost_notes?.[c.id];
+                const isLast = idx === guide.costs.length - 1;
                 return (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-[13px]"
-                  >
-                    <div>
-                      <span className="font-semibold capitalize text-[var(--color-text-primary)]">
+                  <div key={c.id} className="p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[15px] font-semibold capitalize text-[var(--cz-text-primary)]">
                         {c.type}
                       </span>
-                      {note && (
-                        <p className="text-xs text-[var(--color-text-secondary)]">
-                          {note}
-                        </p>
-                      )}
+                      <span className="shrink-0 text-[14px] font-bold tabular-nums text-[var(--cz-text-link)]">
+                        {formatCurrency(c.amount, c.currency, locale)}
+                      </span>
                     </div>
-                    <span className="shrink-0 font-bold tabular-nums text-[var(--color-action-text)]">
-                      {formatCurrency(c.amount, c.currency, locale)}
-                    </span>
+                    {note && (
+                      <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--cz-text-body)]">
+                        {note}
+                      </p>
+                    )}
+                    {!isLast && (
+                      <div className="mt-4 h-px bg-[var(--cz-border-subtle)]" />
+                    )}
                   </div>
                 );
               })}
@@ -809,137 +804,146 @@ export function CitizenGuideView({
           </section>
         )}
 
-        {/* Guide-level Contact Cards */}
+        {/* Contact Information */}
         {guideContacts.length > 0 && (
-          <section className="space-y-2.5">
-            <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
               {ui.contactsTitle}
             </h2>
-            {guideContacts.map((ct) => {
-              const lbl = pickLocalized(ct.label, locale);
-              const addr = pickLocalized(ct.address, locale);
-              const isPhone =
-                ct.type === "phone" ||
-                ct.type === "hotline" ||
-                ct.type === "whatsapp";
-              const isEmail = ct.type === "email";
-              return (
-                <div
-                  key={ct.id}
-                  className="rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                        {ct.type}
-                      </div>
-                      <div className="text-[14px] font-semibold text-[var(--color-text-primary)]">
-                        {lbl.text}
-                        <FallbackBadge
-                          show={lbl.isFallback}
-                          label={ui.enFallback}
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        copyValue(ct.id, ct.value);
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-border-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-canvas)]"
-                    >
-                      <Copy size={13} strokeWidth={1.85} />
-                      {copiedId === ct.id ? ui.copied : ui.copy}
-                    </button>
-                  </div>
-
-                  {ct.hours && (
-                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                      {ct.hours}
-                    </p>
-                  )}
-                  {addr.text && (
-                    <p className="mt-1 flex items-center gap-1 text-xs text-[var(--color-text-secondary)]">
-                      <MapPin
-                        size={14}
-                        strokeWidth={1.85}
-                        className="shrink-0 text-[var(--color-action-text)]"
+            <div className="space-y-3">
+              {guideContacts.map((ct) => {
+                const lbl = pickLocalized(ct.label, locale);
+                const addr = pickLocalized(ct.address, locale);
+                const mapsHref = resolveContactMapsHref(ct, addr.text);
+                const isPhone =
+                  ct.type === "phone" ||
+                  ct.type === "hotline" ||
+                  ct.type === "whatsapp";
+                const isEmail = ct.type === "email";
+                const isWeb =
+                  ct.type === "website" && isSafeHttpUrl(ct.value);
+                return (
+                  <div
+                    key={ct.id}
+                    className="space-y-2 rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)] p-4"
+                  >
+                    <div className="text-[15px] font-semibold text-[var(--cz-text-primary)]">
+                      {lbl.text}
+                      <FallbackBadge
+                        show={lbl.isFallback}
+                        label={ui.enFallback}
                       />
-                      <span>{addr.text}</span>
-                    </p>
-                  )}
-
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {isPhone && (
-                      <a
-                        href={`tel:${ct.value.replace(/\s+/g, "")}`}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-action-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-on-primary)]"
-                      >
-                        <Phone size={13} strokeWidth={1.85} />
-                        {ct.value}
-                      </a>
+                    </div>
+                    {ct.hours && (
+                      <div className="text-[13.5px] text-[var(--cz-text-body)]">
+                        {ct.hours}
+                      </div>
                     )}
-                    {isEmail && (
-                      <a
-                        href={`mailto:${ct.value}`}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-action-primary-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-action-text)]"
-                      >
-                        <Mail size={13} strokeWidth={1.85} />
-                        {ct.value}
-                      </a>
+                    {addr.text && (
+                      <div className="flex items-start gap-1.5 text-[13.5px] text-[var(--cz-text-body)]">
+                        <MapPin
+                          size={14}
+                          strokeWidth={1.9}
+                          className="mt-0.5 shrink-0 text-[var(--cz-text-muted)]"
+                        />
+                        <span>{addr.text}</span>
+                      </div>
                     )}
-                    {!isPhone && !isEmail && (
-                      <span className="font-mono text-xs text-[var(--color-text-primary)]">
-                        {ct.value}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {isPhone && (
+                        <a
+                          href={`tel:${ct.value.replace(/\s+/g, "")}`}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-bg-field)] px-4 py-1.5 text-[13px] font-semibold tabular-nums text-[var(--cz-text-link)]"
+                        >
+                          <Phone size={14} strokeWidth={2} />
+                          <span>{ct.value}</span>
+                        </a>
+                      )}
+                      {isEmail && (
+                        <a
+                          href={`mailto:${ct.value}`}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-bg-field)] px-4 py-1.5 text-[13px] font-semibold text-[var(--cz-text-link)]"
+                        >
+                          <Mail size={14} strokeWidth={2} />
+                          <span>{ct.value}</span>
+                        </a>
+                      )}
+                      {isWeb && (
+                        <a
+                          href={ct.value}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-bg-field)] px-4 py-1.5 text-[13px] font-semibold text-[var(--cz-text-link)]"
+                        >
+                          <ExternalLink size={14} strokeWidth={2} />
+                          <span>{ui.openOfficial}</span>
+                        </a>
+                      )}
+                      {mapsHref && (
+                        <a
+                          href={mapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--cz-bg-field)] px-4 py-1.5 text-[13px] font-semibold text-[var(--cz-text-link)]"
+                        >
+                          <MapPin size={14} strokeWidth={2} />
+                          <span>{ui.openInMaps}</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </section>
         )}
 
-        {/* FAQ Accordion (Apple Grouped List) */}
+        {/* FAQs */}
         {faqs.items.length > 0 && (
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 px-0.5">
-              <HelpCircle
-                size={15}
-                className="text-[var(--color-action-text)]"
-                strokeWidth={1.85}
-              />
-              <h2 className="text-[15px] font-semibold text-[var(--color-text-primary)]">
-                {ui.faqTitle}
-                <FallbackBadge show={faqs.isFallback} label={ui.enFallback} />
-              </h2>
-            </div>
-
-            <div className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
+              {ui.faqTitle}
+              <FallbackBadge show={faqs.isFallback} label={ui.enFallback} />
+            </h2>
+            <div className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
               {faqs.items.map((faq, idx) => {
                 const faqBlockId = faq.id || `faq_${idx}`;
                 const open = Boolean(openFaqs[idx]);
+                const isLast = idx === faqs.items.length - 1;
                 return (
-                  <div key={faqBlockId} className="px-4 py-3">
+                  <div key={faqBlockId}>
                     <button
                       type="button"
                       aria-expanded={open}
-                      onClick={() => {
-                        setOpenFaqs((prev) => ({ ...prev, [idx]: !prev[idx] }));
-                      }}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-[14px] font-semibold text-[var(--color-text-primary)]"
+                      onClick={() =>
+                        setOpenFaqs((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                      }
+                      className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-[15px] font-semibold text-[var(--cz-text-primary)] hover:bg-[var(--cz-bg-hover)]"
                     >
-                      <span>{faq.q || tCitizen("editor.question")}</span>
-                      <ChevronDown
-                        size={16}
-                        strokeWidth={1.85}
-                        className={`h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform ${open ? "rotate-180" : ""}`}
-                      />
+                      <span className="flex-1">
+                        {faq.q || tCitizen("editor.question")}
+                      </span>
+                      {open ? (
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={1.9}
+                          className="shrink-0 text-[var(--cz-text-muted)]"
+                        />
+                      ) : (
+                        <ChevronRight
+                          size={16}
+                          strokeWidth={1.9}
+                          className="shrink-0 text-[var(--cz-text-muted)]"
+                        />
+                      )}
                     </button>
                     {open && (
-                      <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
+                      <div className="px-4 pb-3.5 text-[14px] leading-relaxed text-[var(--cz-text-body)]">
                         {faq.a || tCitizen("editor.answer")}
-                      </p>
+                      </div>
+                    )}
+                    {!isLast && (
+                      <div className="ml-4 h-px bg-[var(--cz-border-subtle)]" />
                     )}
                   </div>
                 );
@@ -948,70 +952,95 @@ export function CitizenGuideView({
           </section>
         )}
 
-        {/* Official Sources (Apple Grouped Rows) */}
+        {/* Official Sources */}
         {guide.sources.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
               {ui.sourcesTitle}
             </h2>
-            <div className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-              {guide.sources.map((srcId) => {
+            <div className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
+              {guide.sources.map((srcId, idx) => {
                 const src = sourceById.get(srcId);
                 if (!src) return null;
+                const isLast = idx === guide.sources.length - 1;
                 return (
-                  <a
-                    key={srcId}
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-[13px] hover:bg-[var(--color-bg-canvas)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-action-primary-soft)] text-[var(--color-action-text)]">
-                        <ExternalLink size={14} strokeWidth={1.85} />
+                  <div key={srcId}>
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 px-4 py-3.5 hover:bg-[var(--cz-bg-hover)]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--cz-tint-9)] text-[var(--cz-text-link)]">
+                        <ExternalLink size={15} strokeWidth={1.9} />
                       </span>
-                      <span className="truncate font-semibold text-[var(--color-text-primary)]">
+                      <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[var(--cz-text-primary)]">
                         {src.title}
                       </span>
-                    </span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">
-                      {formatStandardDate(src.retrieved_at)}
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Related Guides (Apple Grouped Rows) */}
-        {guide.related.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="px-0.5 text-[15px] font-semibold text-[var(--color-text-primary)]">
-              {ui.relatedTitle}
-            </h2>
-            <div className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[16px] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-              {guide.related.map((rel) => {
-                const matched = relatedGuides.find(
-                  (g) => g.id === rel.guide_id,
-                );
-                return (
-                  <div
-                    key={rel.guide_id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-[13px]"
-                  >
-                    <span className="font-semibold text-[var(--color-text-primary)]">
-                      {matched?.title || rel.guide_id}
-                    </span>
-                    <span className="rounded-full bg-[var(--color-action-primary-soft)] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[var(--color-action-text)]">
-                      {rel.relation.replace("_", " ")}
-                    </span>
+                      <ChevronRight
+                        size={16}
+                        strokeWidth={1.9}
+                        className="shrink-0 text-[var(--cz-text-muted)]"
+                      />
+                    </a>
+                    {!isLast && (
+                      <div className="ml-16 h-px bg-[var(--cz-border-subtle)]" />
+                    )}
                   </div>
                 );
               })}
             </div>
           </section>
         )}
+
+        {/* Related Guides */}
+        {guide.related.length > 0 && (
+          <section className="space-y-2.5 pt-1">
+            <h2 className="px-0.5 text-[16px] font-semibold text-[var(--cz-text-primary)]">
+              {ui.relatedTitle}
+            </h2>
+            <div className="overflow-hidden rounded-[24px] border border-[var(--cz-border-subtle)] bg-[var(--cz-bg-surface)]">
+              {guide.related.map((rel, idx) => {
+                const matched = relatedGuides.find(
+                  (g) => g.id === rel.guide_id,
+                );
+                const isLast = idx === guide.related.length - 1;
+                return (
+                  <div key={rel.guide_id}>
+                    <div className="flex items-center gap-3 px-4 py-3.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--cz-tint-9)] text-[var(--cz-text-link)]">
+                        <FileText size={15} strokeWidth={1.9} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[var(--cz-text-primary)]">
+                        {matched?.title || rel.guide_id}
+                      </span>
+                      <ChevronRight
+                        size={16}
+                        strokeWidth={1.9}
+                        className="shrink-0 text-[var(--cz-text-muted)]"
+                      />
+                    </div>
+                    {!isLast && (
+                      <div className="ml-16 h-px bg-[var(--cz-border-subtle)]" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Footer Actions (Report outdated info + Refresh — exact match to guide/[id].tsx) */}
+        <div className="flex items-center justify-between pt-2 text-[13px] font-semibold text-[var(--cz-text-link)]">
+          <span className="inline-flex items-center gap-1.5">
+            <Flag size={14} strokeWidth={1.9} />
+            <span>{ui.reportIssue}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <RotateCw size={14} strokeWidth={1.9} />
+            <span>{ui.refresh}</span>
+          </span>
+        </div>
       </div>
     </div>
   );

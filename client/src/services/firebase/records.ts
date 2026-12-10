@@ -73,6 +73,32 @@ function titleOf<K extends Collection>(kind: K, item: RecordItem<K>): string {
   return (records[kind].title as (item: RecordItem<K>) => string)(item);
 }
 
+const bootstrapRef = () => doc(db, "publicConfig", "bootstrap");
+
+function isCitizenDirectoryCollection(kind: Collection): boolean {
+  return kind === "agencies" || kind === "contacts";
+}
+
+function buildDirectoryBootstrapBump(
+  raw: Record<string, unknown> | undefined,
+  contentVersion: string,
+  updatedAt: string,
+) {
+  if (!raw || raw.schemaVersion !== 1 || !Array.isArray(raw.categories)) {
+    return null;
+  }
+  if (raw.contentVersion === contentVersion) return null;
+  return {
+    schemaVersion: 1,
+    contentVersion,
+    updatedAt,
+    categories: raw.categories,
+    lifeEvents: raw.lifeEvents,
+    emergencyNumbers: raw.emergencyNumbers,
+    suggestedSearches: raw.suggestedSearches,
+  };
+}
+
 async function readAll<K extends Collection>(kind: K) {
   return cached("collection:" + kind, async () => {
     const reference = collection(db, kind);
@@ -131,12 +157,23 @@ export async function saveRecord<K extends Collection>(
   const revision = crypto.randomUUID();
   const now = new Date().toISOString();
   await runTransaction(db, async (tx) => {
-    const snapshot = await tx.get(path);
+    const [snapshot, bootstrapSnap] = await Promise.all([
+      tx.get(path),
+      isCitizenDirectoryCollection(kind) ? tx.get(bootstrapRef()) : Promise.resolve(null),
+    ]);
     if (id && !snapshot.exists())
       throw new ApiError(404, "NOT_FOUND", "Record not found.");
     if (!id && snapshot.exists())
       throw new ApiError(409, "ID_EXISTS", "That record already exists.");
     tx.set(path, { ...snapshot.data(), ...item, _revision: revision });
+    const nextBootstrap = buildDirectoryBootstrapBump(
+      bootstrapSnap?.exists() ? (bootstrapSnap.data() as Record<string, unknown>) : undefined,
+      revision,
+      now,
+    );
+    if (nextBootstrap) {
+      tx.set(bootstrapRef(), nextBootstrap);
+    }
     await logActivityEntry(
       actor,
       {
@@ -223,7 +260,10 @@ export async function deleteRecord(
   }
 
   await runTransaction(db, async (tx) => {
-    const snapshot = await tx.get(path);
+    const [snapshot, bootstrapSnap] = await Promise.all([
+      tx.get(path),
+      isCitizenDirectoryCollection(kind) ? tx.get(bootstrapRef()) : Promise.resolve(null),
+    ]);
     if (!snapshot.exists())
       throw new ApiError(404, "NOT_FOUND", "Record not found.");
     const item = parseRecord(kind, snapshot.data());
@@ -238,6 +278,14 @@ export async function deleteRecord(
       });
     }
     tx.delete(path);
+    const nextBootstrap = buildDirectoryBootstrapBump(
+      bootstrapSnap?.exists() ? (bootstrapSnap.data() as Record<string, unknown>) : undefined,
+      crypto.randomUUID(),
+      now,
+    );
+    if (nextBootstrap) {
+      tx.set(bootstrapRef(), nextBootstrap);
+    }
     await logActivityEntry(
       actor,
       {

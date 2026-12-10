@@ -303,6 +303,38 @@ export function isSafeHttpsUrl(url: string): boolean {
   }
 }
 
+const GOOGLE_MAPS_EXACT_HOSTS = new Set([
+  'maps.app.goo.gl',
+  'maps.google.com',
+  'maps.google.lk',
+]);
+
+const GOOGLE_MAPS_PATH_HOSTS = new Set([
+  'www.google.com',
+  'google.com',
+  'www.google.lk',
+  'google.lk',
+  'goo.gl',
+]);
+
+export function isSafeGoogleMapsUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!isSafeHttpsUrl(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (GOOGLE_MAPS_EXACT_HOSTS.has(host)) {
+      return parsed.pathname.length > 1 || parsed.search.length > 1;
+    }
+    if (GOOGLE_MAPS_PATH_HOSTS.has(host)) {
+      return parsed.pathname === '/maps' || parsed.pathname.startsWith('/maps/');
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Sanitizes Markdown text so no raw HTML tags or dangerous javascript:/data: links survive.
  * Preserves only safe Markdown formatting (bold, italic, lists, safe links, callout blockquotes).

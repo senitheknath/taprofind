@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDurationRange,
+  isSafeGoogleMapsUrl,
   isValidSriLankanPhone,
   parseDurationRange,
   parseDurationSingle,
@@ -94,5 +95,23 @@ describe('sanitizeMarkdown', () => {
       'Visit <b>office</b> <script>alert(1)</script> or [click](javascript:alert(1)) or [official](https://example.org).';
     const clean = sanitizeMarkdown(dirty);
     expect(clean).toBe('Visit office  or click or [official](https://example.org).');
+  });
+});
+
+describe('isSafeGoogleMapsUrl', () => {
+  it('accepts official HTTPS Google Maps share and place links', () => {
+    expect(isSafeGoogleMapsUrl('https://maps.app.goo.gl/abc123XYZ')).toBe(true);
+    expect(isSafeGoogleMapsUrl('https://goo.gl/maps/abc123XYZ')).toBe(true);
+    expect(
+      isSafeGoogleMapsUrl('https://www.google.com/maps/place/Ceylon+Electricity+Board/@6.93,79.85,17z'),
+    ).toBe(true);
+    expect(isSafeGoogleMapsUrl('https://maps.google.com/?q=6.9271,79.8612')).toBe(true);
+  });
+
+  it('rejects non-HTTPS, credentialed, or non-Google-Maps URLs', () => {
+    expect(isSafeGoogleMapsUrl('http://maps.app.goo.gl/abc123')).toBe(false);
+    expect(isSafeGoogleMapsUrl('https://evil.example/maps/place/x')).toBe(false);
+    expect(isSafeGoogleMapsUrl('https://www.google.com/search?q=ceb')).toBe(false);
+    expect(isSafeGoogleMapsUrl('javascript:alert(1)')).toBe(false);
   });
 });

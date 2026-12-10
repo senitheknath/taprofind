@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isSafeHttpsUrl, isValidSriLankanPhone } from '../parsers';
+import { isSafeGoogleMapsUrl, isSafeHttpsUrl, isValidSriLankanPhone } from '../parsers';
 
 const LocalizedTextSchema = z.object({
   en: z.string().default(''),
@@ -42,6 +42,7 @@ export const ContactSchema = z
     hours: z.string().default(''),
     address: LocalizedTextSchema.default({ en: '', si: '', ta: '' }),
     geo: ContactGeoSchema.nullable().default(null),
+    maps_url: z.string().trim().default(''),
     status: EntityStatusSchema.default('active'),
     last_verified: DateOnlySchema.or(z.literal('')).default(''),
   })
@@ -78,6 +79,14 @@ export const ContactSchema = z
         message: 'Website must start with https:// (without embedded password)',
       });
     }
+    if (data.maps_url && !isSafeGoogleMapsUrl(data.maps_url)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['maps_url'],
+        message:
+          'Location link must be a valid HTTPS Google Maps URL (e.g. https://maps.app.goo.gl/... or https://www.google.com/maps/...)',
+      });
+    }
   });
 
 export type Contact = z.infer<typeof ContactSchema>;
@@ -89,6 +98,10 @@ export const AgencySchema = z
     website: z.string().trim().default(''),
     hotline: z.string().trim().default(''),
     email: z.string().trim().default(''),
+    hours: z.string().default(''),
+    address: LocalizedTextSchema.default({ en: '', si: '', ta: '' }),
+    geo: ContactGeoSchema.nullable().default(null),
+    maps_url: z.string().trim().default(''),
     status: EntityStatusSchema.default('active'),
   })
   .superRefine((data, ctx) => {
@@ -118,6 +131,14 @@ export const AgencySchema = z
         code: z.ZodIssueCode.custom,
         path: ['email'],
         message: 'Email must be valid',
+      });
+    }
+    if (data.maps_url && !isSafeGoogleMapsUrl(data.maps_url)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['maps_url'],
+        message:
+          'Location link must be a valid HTTPS Google Maps URL (e.g. https://maps.app.goo.gl/... or https://www.google.com/maps/...)',
       });
     }
   });

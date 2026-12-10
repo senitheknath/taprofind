@@ -3,6 +3,7 @@ export {
   formatCurrency,
   formatDurationRange,
   formatIsoDuration,
+  isSafeGoogleMapsUrl,
   isSafeHttpUrl,
   isSafeHttpsUrl,
   isSafeUrl,

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   createId,
   fuzzyMatchScore,
+  isSafeGoogleMapsUrl,
   type Agency,
   type Contact,
   type ContactType,
@@ -12,11 +14,22 @@ import { roleCapabilities } from "@/services/guidePermissions";
 import { useApp } from "@/contexts/appContextStore";
 
 export function useContacts() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [contacts, setContacts] = useState<Array<WithUsage<Contact>>>([]);
   const [agencies, setAgencies] = useState<Array<WithUsage<Agency>>>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const agencyFilter = searchParams.get("agency") ?? "all";
+  const setAgencyFilter = useCallback(
+    (next: string) => {
+      const updated = new URLSearchParams(searchParams);
+      if (!next || next === "all") updated.delete("agency");
+      else updated.set("agency", next);
+      setSearchParams(updated, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<WithUsage<Contact> | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WithUsage<Contact> | null>(
@@ -37,6 +50,9 @@ export function useContacts() {
   const [addrEn, setAddrEn] = useState("");
   const [addrSi, setAddrSi] = useState("");
   const [addrTa, setAddrTa] = useState("");
+  const [latText, setLatText] = useState("");
+  const [lngText, setLngText] = useState("");
+  const [mapsUrl, setMapsUrl] = useState("");
   const [lastVerified, setLastVerified] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -64,21 +80,49 @@ export function useContacts() {
     load();
   }, [load]);
 
-  const openCreate = () => {
-    setEditing(null);
-    setType("phone");
-    setAgencyId("");
-    setLabelEn("");
-    setLabelSi("");
-    setLabelTa("");
-    setValue("");
-    setHours("");
-    setAddrEn("");
-    setAddrSi("");
-    setAddrTa("");
-    setLastVerified(new Date().toISOString().slice(0, 10));
-    setDrawerOpen(true);
-  };
+  const openCreate = useCallback(
+    (prefillAgencyId?: string) => {
+      setEditing(null);
+      setType("phone");
+      setAgencyId(
+        prefillAgencyId !== undefined
+          ? prefillAgencyId
+          : agencyFilter !== "all"
+            ? agencyFilter
+            : "",
+      );
+      setLabelEn("");
+      setLabelSi("");
+      setLabelTa("");
+      setValue("");
+      setHours("");
+      setAddrEn("");
+      setAddrSi("");
+      setAddrTa("");
+      setLatText("");
+      setLngText("");
+      setMapsUrl("");
+      setLastVerified(new Date().toISOString().slice(0, 10));
+      setDrawerOpen(true);
+    },
+    [agencyFilter],
+  );
+
+  useEffect(() => {
+    if (searchParams.get("new") !== "1" || !capabilities.canManageRecords) {
+      return;
+    }
+    const targetAgency = searchParams.get("agency") ?? "";
+    const updated = new URLSearchParams(searchParams);
+    updated.delete("new");
+    setSearchParams(updated, { replace: true });
+    openCreate(targetAgency);
+  }, [
+    capabilities.canManageRecords,
+    openCreate,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const openEdit = (c: WithUsage<Contact>) => {
     setEditing(c);
@@ -92,6 +136,9 @@ export function useContacts() {
     setAddrEn(c.address.en);
     setAddrSi(c.address.si);
     setAddrTa(c.address.ta);
+    setLatText(c.geo ? String(c.geo.lat) : "");
+    setLngText(c.geo ? String(c.geo.lng) : "");
+    setMapsUrl(c.maps_url ?? "");
     setLastVerified(c.last_verified || new Date().toISOString().slice(0, 10));
     setDrawerOpen(true);
   };
@@ -107,6 +154,46 @@ export function useContacts() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rawLat = latText.trim();
+    const rawLng = lngText.trim();
+    let parsedGeo: Contact["geo"] = null;
+    if (rawLat || rawLng) {
+      const lat = Number(rawLat);
+      const lng = Number(rawLng);
+      const valid =
+        rawLat.length > 0 &&
+        rawLng.length > 0 &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+      if (!valid) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", {
+            item: t("citizen.contactsTitle").toLowerCase(),
+          }),
+          message: t("contacts.invalidCoordinates"),
+        });
+        return;
+      }
+      parsedGeo = { lat, lng };
+    }
+
+    const trimmedMapsUrl = mapsUrl.trim();
+    if (trimmedMapsUrl && !isSafeGoogleMapsUrl(trimmedMapsUrl)) {
+      notify({
+        tone: "error",
+        title: t("msg.saveFailed", {
+          item: t("citizen.contactsTitle").toLowerCase(),
+        }),
+        message: t("contacts.invalidMapsUrl"),
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const payload: Contact = {
@@ -117,7 +204,8 @@ export function useContacts() {
         value: value.trim(),
         hours: hours.trim(),
         address: { en: addrEn.trim(), si: addrSi.trim(), ta: addrTa.trim() },
-        geo: editing?.geo ?? null,
+        geo: parsedGeo,
+        maps_url: trimmedMapsUrl,
         status: editing?.status ?? "active",
         last_verified: lastVerified || new Date().toISOString().slice(0, 10),
       };
@@ -224,6 +312,7 @@ export function useContacts() {
   const filtered = useMemo(() => {
     return contacts.filter((c) => {
       if (typeFilter !== "all" && c.type !== typeFilter) return false;
+      if (agencyFilter !== "all" && c.agency_id !== agencyFilter) return false;
       if (!query.trim()) return true;
       return (
         fuzzyMatchScore(query, [
@@ -232,10 +321,13 @@ export function useContacts() {
           c.label.ta,
           c.value,
           c.address.en,
+          c.address.si,
+          c.address.ta,
+          c.hours,
         ]) > 0
       );
     });
-  }, [contacts, typeFilter, query]);
+  }, [contacts, typeFilter, agencyFilter, query]);
 
   return {
     capabilities,
@@ -245,6 +337,8 @@ export function useContacts() {
     setQuery,
     typeFilter,
     setTypeFilter,
+    agencyFilter,
+    setAgencyFilter,
     drawerOpen,
     setDrawerOpen,
     editing,
@@ -272,6 +366,12 @@ export function useContacts() {
     setAddrSi,
     addrTa,
     setAddrTa,
+    latText,
+    setLatText,
+    lngText,
+    setLngText,
+    mapsUrl,
+    setMapsUrl,
     lastVerified,
     setLastVerified,
     saving,

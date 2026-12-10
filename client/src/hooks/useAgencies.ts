@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createId, fuzzyMatchScore, type Agency } from "@shared/index";
+import {
+  createId,
+  fuzzyMatchScore,
+  isSafeGoogleMapsUrl,
+  type Agency,
+  type Contact,
+} from "@shared/index";
 import { api, type WithUsage } from "@/services/api";
 import { usesFirebase } from "@/services/backendMode";
 import { roleCapabilities } from "@/services/guidePermissions";
@@ -7,6 +13,7 @@ import { useApp } from "@/contexts/appContextStore";
 
 export function useAgencies() {
   const [agencies, setAgencies] = useState<Array<WithUsage<Agency>>>([]);
+  const [contacts, setContacts] = useState<Array<WithUsage<Contact>>>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -21,6 +28,13 @@ export function useAgencies() {
   const [website, setWebsite] = useState("");
   const [hotline, setHotline] = useState("");
   const [email, setEmail] = useState("");
+  const [hours, setHours] = useState("");
+  const [addrEn, setAddrEn] = useState("");
+  const [addrSi, setAddrSi] = useState("");
+  const [addrTa, setAddrTa] = useState("");
+  const [latText, setLatText] = useState("");
+  const [lngText, setLngText] = useState("");
+  const [mapsUrl, setMapsUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const { actor, notify, t } = useApp();
   const capabilities = roleCapabilities(actor.role);
@@ -28,8 +42,12 @@ export function useAgencies() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.listAgencies();
-      setAgencies(res.items);
+      const [aRes, cRes] = await Promise.all([
+        api.listAgencies(),
+        api.listContacts(),
+      ]);
+      setAgencies(aRes.items);
+      setContacts(cRes.items);
     } catch (err) {
       notify({
         tone: "error",
@@ -45,6 +63,17 @@ export function useAgencies() {
     load();
   }, [load]);
 
+  const contactsByAgency = useMemo(() => {
+    const map = new Map<string, Array<WithUsage<Contact>>>();
+    for (const c of contacts) {
+      if (!c.agency_id) continue;
+      const list = map.get(c.agency_id) ?? [];
+      list.push(c);
+      map.set(c.agency_id, list);
+    }
+    return map;
+  }, [contacts]);
+
   const openCreate = () => {
     setEditing(null);
     setNameEn("");
@@ -53,6 +82,13 @@ export function useAgencies() {
     setWebsite("");
     setHotline("");
     setEmail("");
+    setHours("");
+    setAddrEn("");
+    setAddrSi("");
+    setAddrTa("");
+    setLatText("");
+    setLngText("");
+    setMapsUrl("");
     setDrawerOpen(true);
   };
 
@@ -64,11 +100,58 @@ export function useAgencies() {
     setWebsite(a.website);
     setHotline(a.hotline);
     setEmail(a.email);
+    setHours(a.hours ?? "");
+    setAddrEn(a.address?.en ?? "");
+    setAddrSi(a.address?.si ?? "");
+    setAddrTa(a.address?.ta ?? "");
+    setLatText(a.geo ? String(a.geo.lat) : "");
+    setLngText(a.geo ? String(a.geo.lng) : "");
+    setMapsUrl(a.maps_url ?? "");
     setDrawerOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rawLat = latText.trim();
+    const rawLng = lngText.trim();
+    let parsedGeo: Agency["geo"] = null;
+    if (rawLat || rawLng) {
+      const lat = Number(rawLat);
+      const lng = Number(rawLng);
+      const valid =
+        rawLat.length > 0 &&
+        rawLng.length > 0 &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+      if (!valid) {
+        notify({
+          tone: "error",
+          title: t("msg.saveFailed", {
+            item: t("fields.agency").toLowerCase(),
+          }),
+          message: t("contacts.invalidCoordinates"),
+        });
+        return;
+      }
+      parsedGeo = { lat, lng };
+    }
+
+    const trimmedMapsUrl = mapsUrl.trim();
+    if (trimmedMapsUrl && !isSafeGoogleMapsUrl(trimmedMapsUrl)) {
+      notify({
+        tone: "error",
+        title: t("msg.saveFailed", {
+          item: t("fields.agency").toLowerCase(),
+        }),
+        message: t("contacts.invalidMapsUrl"),
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const payload: Agency = {
@@ -77,6 +160,10 @@ export function useAgencies() {
         website: website.trim(),
         hotline: hotline.trim(),
         email: email.trim(),
+        hours: hours.trim(),
+        address: { en: addrEn.trim(), si: addrSi.trim(), ta: addrTa.trim() },
+        geo: parsedGeo,
+        maps_url: trimmedMapsUrl,
         status: editing?.status ?? "active",
       };
       const res = editing
@@ -156,20 +243,26 @@ export function useAgencies() {
 
   const filtered = useMemo(() => {
     if (!query.trim()) return agencies;
-    return agencies.filter(
-      (a) =>
+    return agencies.filter((a) => {
+      const linked = contactsByAgency.get(a.id) ?? [];
+      return (
         fuzzyMatchScore(query, [
           a.name.en,
           a.name.si,
           a.name.ta,
           a.hotline,
           a.website,
-        ]) > 0,
-    );
-  }, [agencies, query]);
+          a.address?.en ?? "",
+          a.hours ?? "",
+          ...linked.map((c) => `${c.label.en} ${c.value}`),
+        ]) > 0
+      );
+    });
+  }, [agencies, contactsByAgency, query]);
 
   return {
     capabilities,
+    contactsByAgency,
     loading,
     query,
     setQuery,
@@ -191,6 +284,20 @@ export function useAgencies() {
     setHotline,
     email,
     setEmail,
+    hours,
+    setHours,
+    addrEn,
+    setAddrEn,
+    addrSi,
+    setAddrSi,
+    addrTa,
+    setAddrTa,
+    latText,
+    setLatText,
+    lngText,
+    setLngText,
+    mapsUrl,
+    setMapsUrl,
     saving,
     t,
     openCreate,

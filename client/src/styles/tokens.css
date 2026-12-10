@@ -402,3 +402,75 @@
   --color-semantic-info-purple: var(--sem-purple-text);
   --color-semantic-info-purple-soft: var(--sem-purple-bg);
 }
+
+/* ==========================================================================
+   Citizen App Exact Theme Tokens (Scoped to Guide Editor Preview)
+   Mirrors frontend/src/theme/tokens.ts for 1:1 Light & Dark parity.
+   ========================================================================== */
+[data-citizen-theme="light"] {
+  color-scheme: light;
+  --cz-bg-canvas: #f3f5f7;
+  --cz-bg-surface: #ffffff;
+  --cz-bg-inset: #eef1f4;
+  --cz-bg-field: #eef1f4;
+  --cz-bg-hover: #e6eaee;
+  --cz-action-primary: #00629b;
+  --cz-action-primary-hover: #004f7e;
+  --cz-on-primary: #ffffff;
+  --cz-tint-6: #f2f8fc;
+  --cz-tint-9: #e3f0f8;
+  --cz-text-primary: #0e1a24;
+  --cz-text-body: #25323e;
+  --cz-text-muted: #6e7b88;
+  --cz-text-link: #00629b;
+  --cz-border-subtle: #e6eaee;
+  --cz-border-accent: #c6e0f0;
+  --cz-danger: #b42323;
+  --cz-danger-bg: #fde6e6;
+  --cz-danger-border: #f5c2c2;
+  --cz-warning: #9a5b0a;
+  --cz-warning-bg: #fdefd9;
+
+  --color-text-primary: var(--cz-text-primary);
+  --color-text-secondary: var(--cz-text-body);
+  --color-text-muted: var(--cz-text-muted);
+  --color-text-link: var(--cz-text-link);
+  --color-action-text: var(--cz-text-link);
+  --color-action-primary-soft: var(--cz-tint-9);
+  --color-border-subtle: var(--cz-border-subtle);
+  --color-border-primary: var(--cz-action-primary);
+}
+
+[data-citizen-theme="dark"] {
+  color-scheme: dark;
+  --cz-bg-canvas: #08121a;
+  --cz-bg-surface: #111e29;
+  --cz-bg-inset: #172735;
+  --cz-bg-field: #172735;
+  --cz-bg-hover: #1d3041;
+  --cz-action-primary: #00629b;
+  --cz-action-primary-hover: #1a7db7;
+  --cz-on-primary: #ffffff;
+  --cz-tint-6: #172735;
+  --cz-tint-9: #1b3347;
+  --cz-text-primary: #f2f6f9;
+  --cz-text-body: #dce5ec;
+  --cz-text-muted: #93a1ae;
+  --cz-text-link: #4db8e8;
+  --cz-border-subtle: rgba(255, 255, 255, 0.08);
+  --cz-border-accent: rgba(79, 159, 207, 0.36);
+  --cz-danger: #f87171;
+  --cz-danger-bg: rgba(180, 35, 35, 0.24);
+  --cz-danger-border: rgba(248, 113, 113, 0.34);
+  --cz-warning: #f5ba62;
+  --cz-warning-bg: rgba(154, 91, 10, 0.26);
+
+  --color-text-primary: var(--cz-text-primary);
+  --color-text-secondary: var(--cz-text-body);
+  --color-text-muted: var(--cz-text-muted);
+  --color-text-link: var(--cz-text-link);
+  --color-action-text: var(--cz-text-link);
+  --color-action-primary-soft: var(--cz-tint-9);
+  --color-border-subtle: var(--cz-border-subtle);
+  --color-border-primary: var(--cz-text-link);
+}

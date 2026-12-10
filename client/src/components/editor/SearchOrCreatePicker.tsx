@@ -325,6 +325,12 @@ function SharedEntityDrawer({
     setCtHours,
     ctAddrEn,
     setCtAddrEn,
+    ctLatText,
+    setCtLatText,
+    ctLngText,
+    setCtLngText,
+    ctMapsUrl,
+    setCtMapsUrl,
     ctAgencyId,
     setCtAgencyId,
     agNameEn,
@@ -339,6 +345,16 @@ function SharedEntityDrawer({
     setAgHotline,
     agEmail,
     setAgEmail,
+    agHours,
+    setAgHours,
+    agAddrEn,
+    setAgAddrEn,
+    agLatText,
+    setAgLatText,
+    agLngText,
+    setAgLngText,
+    agMapsUrl,
+    setAgMapsUrl,
     docNameEn,
     setDocNameEn,
     docNameSi,
@@ -497,6 +513,50 @@ function SharedEntityDrawer({
                 />
               </label>
             </div>
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.mapsUrl")}</span>
+                <Input
+                  type="url"
+                  value={ctMapsUrl}
+                  onChange={(e) => setCtMapsUrl(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
+                  className={INPUT_CLASS}
+                />
+              </label>
+              <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                {t("contacts.mapsUrlHint")}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t("fields.latitude")}</span>
+                  <Input
+                    inputMode="decimal"
+                    value={ctLatText}
+                    onChange={(e) => setCtLatText(e.target.value)}
+                    placeholder="6.9001"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+              <div>
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t("fields.longitude")}</span>
+                  <Input
+                    inputMode="decimal"
+                    value={ctLngText}
+                    onChange={(e) => setCtLngText(e.target.value)}
+                    placeholder="79.9182"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              {t("contacts.coordinatesHint")}
+            </p>
           </>
         )}
 
@@ -569,6 +629,71 @@ function SharedEntityDrawer({
                 </label>
               </div>
             </div>
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.openingHours")}</span>
+                <Input
+                  value={agHours}
+                  onChange={(e) => setAgHours(e.target.value)}
+                  placeholder="Weekdays 8:30 a.m.–4:15 p.m."
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.addressEn")}</span>
+                <Input
+                  value={agAddrEn}
+                  onChange={(e) => setAgAddrEn(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+            <div>
+              <label className="block">
+                <span className={LABEL_CLASS}>{t("fields.mapsUrl")}</span>
+                <Input
+                  type="url"
+                  value={agMapsUrl}
+                  onChange={(e) => setAgMapsUrl(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
+                  className={INPUT_CLASS}
+                />
+              </label>
+              <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                {t("contacts.mapsUrlHint")}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t("fields.latitude")}</span>
+                  <Input
+                    inputMode="decimal"
+                    value={agLatText}
+                    onChange={(e) => setAgLatText(e.target.value)}
+                    placeholder="6.9001"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+              <div>
+                <label className="block">
+                  <span className={LABEL_CLASS}>{t("fields.longitude")}</span>
+                  <Input
+                    inputMode="decimal"
+                    value={agLngText}
+                    onChange={(e) => setAgLngText(e.target.value)}
+                    placeholder="79.9182"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              </div>
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              {t("contacts.coordinatesHint")}
+            </p>
           </>
         )}
 
