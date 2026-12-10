@@ -1,0 +1,36 @@
+import { renderHook, act } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
+import { useContentSync } from '@/hooks/useContentSync';
+import { onSnapshot } from '@/services/firebase/firestore';
+const mockSync = jest.fn(async () => undefined);
+let mockUser: { uid: string } | null = { uid: 'citizen' };
+jest.mock('@/services/auth/AuthProvider', () => ({ useAuth: () => ({ user: mockUser }) }));
+jest.mock('@/cache/contentSync', () => ({ contentSynchronizer: () => mockSync }));
+jest.mock('@/services/firebase', () => ({ firebaseClients: () => ({ db: {} }) }));
+jest.mock('@/services/firebase/firestore', () => ({ doc: jest.fn(), onSnapshot: jest.fn() }));
+jest.mock('@/diagnostics/operations', () => ({ recordOperation: jest.fn() }));
+it('keeps one foreground listener and detaches in background and on logout', async () => {
+  let stateChanged!: (state: AppStateStatus) => void;
+  let snapshotReceived!: (snapshot: unknown) => void;
+  const unsubscribe = jest.fn(), remove = jest.fn();
+  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+    stateChanged = listener; return { remove };
+  });
+  Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+  (onSnapshot as jest.Mock).mockImplementation((_ref, _options, callback) => { snapshotReceived = callback; return unsubscribe; });
+  const { rerender, unmount } = await renderHook(useContentSync);
+  expect(onSnapshot).toHaveBeenCalledTimes(1);
+  await act(async () => { snapshotReceived({ metadata: { fromCache: true }, exists: () => true, data: () => ({ contentVersion: 'cached' }) }); });
+  expect(mockSync).not.toHaveBeenCalled();
+  await act(async () => { snapshotReceived({ metadata: { fromCache: false }, exists: () => true, data: () => ({ contentVersion: 'published' }) }); });
+  expect(mockSync).toHaveBeenCalledWith({ contentVersion: 'published' });
+  await act(async () => stateChanged('background'));
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+  await act(async () => stateChanged('active'));
+  await act(async () => stateChanged('active'));
+  expect(onSnapshot).toHaveBeenCalledTimes(2);
+  mockUser = null; await rerender(undefined);
+  expect(unsubscribe).toHaveBeenCalledTimes(2);
+  expect(remove).toHaveBeenCalledTimes(1);
+  await unmount(); listen.mockRestore();
+});

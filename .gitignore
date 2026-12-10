@@ -425,26 +425,32 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
-# Environment files and secrets
+# Expo & React Native
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
 .env
+.env.local
+.env.*.local
+coverage/
+
+
+# Native Firebase client config and administrative credentials
+native-config/
+google-services.json
+GoogleService-Info.plist
 .env.*
 !.env.example
-
-# Firebase CLI, emulators, and local cache
-.firebase/
-.firebaserc
-firebase-debug.log*
-firestore-debug.log*
-ui-debug.log*
-database-debug.log*
-storage-debug.log*
-hub-debug.log*
-
-# Service accounts, keys, and local auth credentials
-*firebase-adminsdk*.json
 *serviceAccount*.json
-*service-account*.json
-serviceAccountKey.json
-data/login.json
-*.pem
-*.key
+*firebase-adminsdk*.json
+android/
+ios/
