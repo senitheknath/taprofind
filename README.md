@@ -1,120 +1,56 @@
+<!-- Project overview for GitHub visitors -->
 <div align="center">
-
-
-# Taprofind Admin Dashboard
-
-Compiled production build of the Taprofind admin console.<br>
-Trilingual · Role-aware · Firebase-powered.
-
-<br>
-
-![React](https://img.shields.io/badge/React-19.3.1-149ECA?style=flat-square&logo=react&logoColor=white)
-![Router](https://img.shields.io/badge/Router-7.18.7-CA4245?style=flat-square&logo=reactrouter&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-13.4.0-FFCA28?style=flat-square&logo=firebase&logoColor=black)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8?style=flat-square&logo=pwa&logoColor=white)
-
-[Features](#features) · [Architecture](#architecture) · [Deploy](#deploy) · [Footprint](#footprint) · [Branches](#branches)
-
+  <img src="mobile-app/assets/taprof-app-icon.png" alt="Taprofind logo" width="96">
+  <h1>Taprofind</h1>
+  <p><strong>One place to find and understand Sri Lankan public services.</strong></p>
+  <p>
+    <a href="https://taprofind-citizen.web.app/">Try the citizen web app</a>
+    ·
+    <a href="https://taprofind-web.web.app/">View the staff dashboard</a>
+  </p>
+  <p>English · සිංහල · தமிழ்</p>
 </div>
 
-<br>
+## What Taprofind does
 
-> **`main`** &nbsp;·&nbsp; commit `3175889` &nbsp;·&nbsp; 42 files &nbsp;·&nbsp; 2.19 MiB &nbsp;·&nbsp; Firebase project `taprofind-web`
+Finding the right public service often means searching several department websites to identify the process, required documents, and contact details. Taprofind brings those details into searchable, step-by-step guides with links back to official sources. Citizens can browse the web app as guests or use the Android app. Staff have a separate dashboard for drafting, reviewing, and publishing content.
 
-## Features
-
-| | |
+| Citizen need | In the prototype |
 | --- | --- |
-| **Code-split routes** | 11 lazy pages: `/` `/guides` `/guides/:slug` `/contacts` `/agencies` `/documents` `/sources` `/media` `/review-queue` `/reports` `/settings` |
-| **Editorial workflow** | TipTap / ProseMirror authoring, live citizen-guide preview, 27 pre-publish checks, NFC Levenshtein fuzzy search |
-| **Role guardrails** | `author` · `reviewer` · `publisher` · `admin` · `super_admin`, with no self-approval |
-| **Media uploads** | PNG / JPEG / WebP up to 5 MB, stored in Firebase Storage |
-| **Languages** | English · Sinhala · Tamil (`taprofind_ui_lang_v1`) |
-| **Themes** | Light and dark (`taprofind_theme_v1`) |
+| Find the right service | Search guides or browse by category. |
+| Prepare for an application | Check the guide’s steps, documents, fees, and department contact details where available. |
+| Verify information | Open links to the issuing department and the source cited by the guide. |
+| Use a preferred language | Switch between English, Sinhala, and Tamil. Translation availability varies by guide. |
+| Ask a follow-up | Use Ask AI for help finding relevant guidance, then confirm details with the official department. |
 
-## Architecture
+## 90-second judge walkthrough
 
-```mermaid
+1. Open the [citizen app](https://taprofind-citizen.web.app/) and continue as a guest.
+2. Search for **identity card**. Open a National Identity Card guide and show where to find the steps, required documents, and official source.
+3. Switch the interface to **සිංහල** or **தமிழ்**. Point out the language control and reopen the guide.
+4. Open **Ask AI** and ask “What documents do I need for my first National Identity Card?” Compare the answer with the guide and its official source.
+5. Open the [staff dashboard](https://taprofind-web.web.app/). With a staff demo account, show how a guide moves from draft and preview into review and publication.
+
+For an Android demo, open a guide while connected, then reopen it offline to show the cached copy.
+
+## Repository map
+
+| Branch | What you’ll find | Documentation |
+| --- | --- | --- |
+| [`main`](https://github.com/senitheknath/taprofind/tree/main) | Project overview and a source snapshot of all three apps | This README |
+| [`features/frontend`](https://github.com/senitheknath/taprofind/tree/features/frontend) | Citizen web app built with React, TypeScript, and Vite | [Frontend guide](frontend/README.md) |
+| [`features/admin-dashboard`](https://github.com/senitheknath/taprofind/tree/features/admin-dashboard) | Staff dashboard with Firebase and local Express modes | [Dashboard guide](admin-dashboard/README.md) |
+| [`features/android`](https://github.com/senitheknath/taprofind/tree/features/android) | Citizen Android app built with Expo and React Native | [Android guide](mobile-app/README.md) |
+
+## How the prototype fits together
+
+~~~mermaid
 flowchart LR
-    A["index.html<br>firebase-config.js"] --> B["App shell<br>Router + UI"]
-    B --> C["11 lazy<br>route chunks"]
-    C --> D["TipTap editor<br>27 validation rules"]
-    B --> E["firebaseApi"]
-    E --> F[("Auth · Firestore · Storage")]
-```
+    A["Staff dashboard<br/>draft · review · publish"] --> B["Firebase / Firestore<br/>published guides and directory"]
+    B --> C["Citizen web app"]
+    B --> D["Citizen Android app"]
+    C --> E["Firebase AI Logic / Gemini<br/>Ask AI with guide context"]
+    D --> E
+~~~
 
-## Deploy
-
-> [!IMPORTANT]
-> The app uses `createBrowserRouter` and root-absolute paths (`/assets/…`, `/brand/…`).
-> Host it at the domain root `/` with an SPA fallback: `/** → /index.html` (HTTP `200`).
-> Without it, refreshing any sub-route returns `404`.
-
-<details>
-<summary><b>Rewrite examples</b></summary>
-
-<br>
-
-**Firebase Hosting** · `firebase.json`
-
-```json
-{ "hosting": { "public": ".", "rewrites": [{ "source": "**", "destination": "/index.html" }] } }
-```
-
-**Netlify / Cloudflare Pages** · `_redirects`
-
-```text
-/*  /index.html  200
-```
-
-**Vercel** · `vercel.json`
-
-```json
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
-```
-
-**Nginx**
-
-```nginx
-location / { try_files $uri $uri/ /index.html; }
-```
-
-</details>
-
-Make sure the production Firestore and Storage rules from `features/data-base` are deployed to `taprofind-web`.
-
-## Footprint
-
-```text
-taprofind/
-├── index.html              Root shell, fonts, modulepreload, entry bundle
-├── firebase-config.js      Public Firebase config
-├── manifest.webmanifest    Standalone PWA manifest
-├── brand/                  4 PNG logos (emblem + horizontal lockup, light/dark)
-└── assets/                 31 JS chunks · 1 CSS bundle · 1 WebP login backdrop
-```
-
-| Category | Files | Size |
-| --- | ---: | ---: |
-| JavaScript | 31 | 1.75 MiB |
-| Brand PNGs | 4 | 247.0 KiB |
-| Login backdrop (WebP) | 1 | 140.9 KiB |
-| Stylesheet | 1 | 46.6 KiB |
-| Root files | 5 | 10.8 KiB |
-
-## Branches
-
-| Branch | Purpose |
-| --- | --- |
-| **`main`** | Compiled static admin dashboard build |
-| `features/admin-dashboard` | Admin dashboard source |
-| `features/data-base` | Firestore / Storage rules, indexes, seed tools |
-| `features/frontend` | Citizen mobile app (React Native + Expo) |
-| `test/json-structure` | Modular v2 JSON registries and HTML previewer |
-
-<br>
-
-<div align="center">
-  <sub>Built for citizens · <b>Taprofind</b></sub>
-</div>
+Taprofind is an independent prototype. Official departments are the authority for fees, deadlines, and eligibility.
