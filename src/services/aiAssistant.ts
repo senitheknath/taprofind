@@ -6,10 +6,15 @@ import type { LanguageCode } from '@/domain/types';
 import type { DepartmentSummary } from '@/hooks/useDepartments';
 
 export const AI_FIREBASE_APP_NAME = 'taprofind-ai';
-const AI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'] as const;
+const AI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+] as const;
 const MAX_HISTORY_TURNS = 8;
 const REQUEST_TIMEOUT_MS = 25_000;
-const MAX_OUTPUT_TOKENS = 450;
+const MAX_OUTPUT_TOKENS = 280;
 
 export interface AiChatMessage {
   id: string;
@@ -76,12 +81,12 @@ function languageName(language: LanguageCode): string {
 
 function buildSystemInstruction(language: LanguageCode): string {
   return [
-    'You are Taprofind AI, a helpful Sri Lankan public citizen services assistant.',
-    `Reply clearly and concisely in ${languageName(language)} unless the user explicitly writes in another language.`,
-    'Focus on Sri Lankan government services, documents, departments, hotlines, and office procedures.',
+    'You are Taprofind AI, a concise Sri Lankan public citizen services assistant.',
+    `Reply clearly in ${languageName(language)} unless the user explicitly writes in another language.`,
+    'Keep every reply very short and scannable for a mobile screen: at most 1 brief opening line followed by 3 to 5 short bullet points (each bullet under 15 words).',
+    'Never write long paragraphs or multi-section essays. Only include the most essential steps, documents, or hotline.',
     'Use the provided Taprofind cached guide and department context when relevant; never invent phone numbers, fees, or URLs.',
-    'If you are unsure about an exact current fee or deadline, advise the citizen to confirm with the relevant Sri Lankan government department.',
-    'Keep responses short, structured, and easy to read on a mobile screen.',
+    'If unsure about an exact current fee or deadline, briefly advise confirming with the official department.',
   ].join(' ');
 }
 
@@ -163,6 +168,9 @@ export function buildLocalCitizenContext(
 }
 
 function classifyAiError(err: unknown): AiAssistantError {
+  if (__DEV__) {
+    console.warn('[Taprofind AI]', err);
+  }
   if (err instanceof AiAssistantError) return err;
   const raw = err instanceof Error ? err.message : String(err);
   const lower = raw.toLowerCase();

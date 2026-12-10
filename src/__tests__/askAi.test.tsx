@@ -120,4 +120,28 @@ describe('Taprofind Ask AI service & popup UI', () => {
     );
     await unmount();
   });
+
+  it('clears previous chat messages and error banner when app language changes', async () => {
+    usePreferencesStore.setState({ selectedLanguage: 'si', themeMode: 'light' });
+    mockSendMessage.mockRejectedValueOnce(new Error('network error'));
+
+    const { getByText, queryByText, unmount } = await render(<AskAiOverlay />);
+
+    await fireEvent.press(getByText('Ask AI'));
+    // Tap the first Sinhala quick prompt to populate a message and trigger the error banner
+    await fireEvent.press(getByText('ජාතික හැඳුනුම්පතක් සඳහා අවශ්‍ය ලේඛන මොනවාද?'));
+
+    await waitFor(() =>
+      expect(getByText(/Taprofind AI වෙත සම්බන්ධ විය නොහැක/)).toBeTruthy(),
+    );
+
+    // Switch language to English — old Sinhala messages and error banner should clear
+    usePreferencesStore.setState({ selectedLanguage: 'en' });
+
+    await waitFor(() => {
+      expect(queryByText('ජාතික හැඳුනුම්පතක් සඳහා අවශ්‍ය ලේඛන මොනවාද?')).toBeNull();
+      expect(queryByText(/Taprofind AI වෙත සම්බන්ධ විය නොහැක/)).toBeNull();
+    });
+    await unmount();
+  });
 });

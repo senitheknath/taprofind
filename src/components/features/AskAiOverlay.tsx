@@ -1,17 +1,21 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { PUBLIC_CACHE_SCOPE } from '@/cache/persistentCache';
 import { queryClient } from '@/cache/queryClient';
 import { Icon } from '@/components/ui/Icon';
@@ -30,6 +34,119 @@ import { haptics } from '@/utils/haptics';
 
 const MAX_INPUT_LENGTH = 500;
 const SEND_COOLDOWN_MS = 1500;
+
+function AiGradientFill({ id, isDark }: { id: string; isDark: boolean }) {
+  const startColor = isDark ? '#9ca0e6' : '#a8abe8';
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  return (
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0 && (width !== size.width || height !== size.height)) {
+          setSize({ width, height });
+        }
+      }}
+    >
+      {size.width > 0 && size.height > 0 ? (
+        <Svg
+          width={size.width}
+          height={size.height}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0.15" x2="1" y2="0.85">
+              <Stop offset="0" stopColor={startColor} />
+              <Stop offset="0.48" stopColor="#6e8ae6" />
+              <Stop offset="1" stopColor="#1b79eb" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Renders AI markdown cleanly (bold segments and tidy bullets) without showing raw ** or * markers.
+ */
+function FormattedAiText({
+  text,
+  textStyle,
+  boldStyle,
+  bulletStyle,
+}: {
+  text: string;
+  textStyle: object;
+  boldStyle: object;
+  bulletStyle: object;
+}) {
+  const lines = text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line, idx, arr) => line.length > 0 || (idx > 0 && (arr[idx - 1]?.length ?? 0) > 0));
+
+  const renderInline = (line: string) => {
+    const cleaned = line.replace(/^#{1,4}\s+/, '');
+    const segments = cleaned.split(/(\*\*[^*]+\*\*)/g);
+    return segments.map((seg, idx) => {
+      if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+        return (
+          <Text key={idx} style={boldStyle}>
+            {seg.slice(2, -2)}
+          </Text>
+        );
+      }
+      return <React.Fragment key={idx}>{seg.replace(/\*\*/g, '')}</React.Fragment>;
+    });
+  };
+
+  return (
+    <View style={formattedStyles.container}>
+      {lines.map((rawLine, idx) => {
+        if (!rawLine) return <View key={idx} style={formattedStyles.spacer} />;
+        const bulletMatch = rawLine.match(/^[-*•]\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <View key={idx} style={formattedStyles.bulletRow}>
+              <Text style={bulletStyle}>•</Text>
+              <Text selectable style={[textStyle, formattedStyles.bulletText]}>
+                {renderInline(bulletMatch[1] ?? '')}
+              </Text>
+            </View>
+          );
+        }
+        return (
+          <Text key={idx} selectable style={textStyle}>
+            {renderInline(rawLine)}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
+const formattedStyles = StyleSheet.create({
+  container: {
+    gap: 4,
+  },
+  spacer: {
+    height: 4,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    paddingLeft: 2,
+  },
+  bulletText: {
+    flex: 1,
+  },
+});
 
 function readCachedCatalogGuides(): CatalogEntry[] {
   const entries = queryClient.getQueriesData<{
@@ -108,14 +225,16 @@ function readCachedDepartments(): DepartmentSummary[] {
 }
 
 /**
- * Floating bottom-right "Ask AI" pill button and compact popup chat sheet
- * powered by the dedicated taprofindai Firebase AI Logic project.
+ * Floating bottom-right gradient "Ask AI" pill button (matching the Admin Dashboard AI pill)
+ * and modern compact popup chat sheet using the mobile app's theme tokens.
  */
 export const AskAiOverlay = React.memo(function AskAiOverlay() {
   const theme = useTheme();
   const strings = useStrings();
   const insets = useSafeAreaInsets();
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
   const language = usePreferencesStore((s) => s.selectedLanguage);
+  const isDark = theme.mode === 'dark';
   const styles = useMemo(() => createStyles(theme, insets.bottom), [theme, insets.bottom]);
 
   const [open, setOpen] = useState(false);
@@ -125,6 +244,74 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const lastSendAtRef = useRef(0);
   const listRef = useRef<FlatList<AiChatMessage>>(null);
+  const prevLanguageRef = useRef(language);
+
+  // Draggable FAB position offset (relative to its default bottom-right anchor)
+  const fabOffset = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const committedOffset = useRef({ x: 0, y: 0 });
+  const fabSize = useRef({ width: 112, height: 42 });
+  const draggedRef = useRef(false);
+  const boundsRef = useRef({ winWidth, winHeight, top: insets.top, bottom: insets.bottom });
+  boundsRef.current = { winWidth, winHeight, top: insets.top, bottom: insets.bottom };
+
+  const clampOffset = useCallback((x: number, y: number) => {
+    const { winWidth: w, winHeight: h, top, bottom } = boundsRef.current;
+    const margin = 12;
+    const defaultRight = theme.spacing.lg;
+    const defaultBottom = bottom + 76;
+    const minX = -(w - defaultRight - fabSize.current.width - margin);
+    const maxX = defaultRight - margin;
+    const minY = -(h - defaultBottom - fabSize.current.height - top - margin);
+    const maxY = defaultBottom - bottom - margin;
+    return {
+      x: Math.min(Math.max(x, Math.min(minX, 0)), Math.max(maxX, 0)),
+      y: Math.min(Math.max(y, Math.min(minY, 0)), Math.max(maxY, 0)),
+    };
+  }, [theme.spacing.lg]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5,
+        onPanResponderGrant: () => {
+          draggedRef.current = true;
+        },
+        onPanResponderMove: (_evt, gesture) => {
+          const next = clampOffset(
+            committedOffset.current.x + gesture.dx,
+            committedOffset.current.y + gesture.dy,
+          );
+          fabOffset.setValue(next);
+        },
+        onPanResponderRelease: (_evt, gesture) => {
+          const next = clampOffset(
+            committedOffset.current.x + gesture.dx,
+            committedOffset.current.y + gesture.dy,
+          );
+          committedOffset.current = next;
+          fabOffset.setValue(next);
+          setTimeout(() => {
+            draggedRef.current = false;
+          }, 50);
+        },
+        onPanResponderTerminate: () => {
+          fabOffset.setValue(committedOffset.current);
+          draggedRef.current = false;
+        },
+      }),
+    [clampOffset, fabOffset],
+  );
+
+  useEffect(() => {
+    if (prevLanguageRef.current !== language) {
+      prevLanguageRef.current = language;
+      setMessages([]);
+      setErrorMessage(null);
+      setInput('');
+    }
+  }, [language]);
 
   const quickPrompts = useMemo(
     () => [strings.ai.prompt1, strings.ai.prompt2, strings.ai.prompt3],
@@ -159,6 +346,7 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
   );
 
   const handleOpen = useCallback(() => {
+    if (draggedRef.current) return;
     haptics.selection();
     setOpen(true);
   }, []);
@@ -225,22 +413,35 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
   return (
     <>
       <View pointerEvents="box-none" style={styles.fabHost}>
-        <Pressable
-          onPress={handleOpen}
-          accessibilityRole="button"
-          accessibilityLabel={strings.ai.openA11y}
-          style={({ pressed }) => [styles.fabPill, pressed && styles.pressed]}
+        <Animated.View
+          {...panResponder.panHandlers}
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            if (width > 0 && height > 0) {
+              fabSize.current = { width, height };
+            }
+          }}
+          style={[
+            styles.fabPositioner,
+            { transform: [{ translateX: fabOffset.x }, { translateY: fabOffset.y }] },
+          ]}
         >
-          <Icon
-            name="Sparkles"
-            size={theme.sizes.iconMd}
-            color={theme.colors.textOnPrimary}
-            strokeWidth={2}
-          />
-          <Text maxFontSizeMultiplier={1.2} style={styles.fabText}>
-            {strings.ai.fabLabel}
-          </Text>
-        </Pressable>
+          <Pressable
+            onPress={handleOpen}
+            accessibilityRole="button"
+            accessibilityLabel={strings.ai.openA11y}
+            style={({ pressed }) => [styles.fabPill, pressed && styles.pressed]}
+          >
+            <AiGradientFill id="taprofind-ai-fab-grad" isDark={isDark} />
+            <View pointerEvents="none" style={styles.fabInnerHighlight} />
+            <View style={styles.fabContent}>
+              <Icon name="Sparkles" size={16} color="#FFFFFF" strokeWidth={1.9} />
+              <Text maxFontSizeMultiplier={1.2} style={styles.fabText}>
+                Ask AI
+              </Text>
+            </View>
+          </Pressable>
+        </Animated.View>
       </View>
 
       <Modal
@@ -263,22 +464,15 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
             style={styles.popupAnchor}
           >
             <View style={styles.popupCard}>
-              {/* Popup Header */}
+              {/* Modern Header */}
               <View style={styles.popupHeader}>
                 <View style={styles.headerBadge}>
-                  <Icon
-                    name="Sparkles"
-                    size={theme.sizes.iconSm}
-                    color={theme.colors.actionPrimary}
-                    strokeWidth={2}
-                  />
+                  <AiGradientFill id="taprofind-ai-badge-grad" isDark={isDark} />
+                  <Icon name="Sparkles" size={16} color="#FFFFFF" strokeWidth={1.9} />
                 </View>
                 <View style={styles.headerCopy}>
                   <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>
                     {strings.ai.title}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.headerSubtitle}>
-                    {strings.ai.subtitle}
                   </Text>
                 </View>
                 {messages.length > 0 ? (
@@ -321,7 +515,6 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
                 }}
                 ListEmptyComponent={
                   <View style={styles.welcomeWrap}>
-                    <Text style={styles.welcomeText}>{strings.ai.welcomeBody}</Text>
                     <View style={styles.promptList}>
                       {quickPrompts.map((prompt) => (
                         <Pressable
@@ -333,7 +526,15 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
                           accessibilityLabel={prompt}
                           style={({ pressed }) => [styles.promptChip, pressed && styles.pressed]}
                         >
-                          <Text style={styles.promptChipText}>{prompt}</Text>
+                          <Icon
+                            name="Sparkles"
+                            size={14}
+                            color={theme.colors.actionPrimary}
+                            strokeWidth={1.8}
+                          />
+                          <Text numberOfLines={2} style={styles.promptChipText}>
+                            {prompt}
+                          </Text>
                         </Pressable>
                       ))}
                     </View>
@@ -343,15 +544,19 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
                   const isUser = item.role === 'user';
                   return (
                     <View style={[styles.bubbleRow, isUser ? styles.userRow : styles.aiRow]}>
-                      <View
-                        style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}
-                      >
-                        <Text
-                          selectable
-                          style={isUser ? styles.userBubbleText : styles.aiBubbleText}
-                        >
-                          {item.text}
-                        </Text>
+                      <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
+                        {isUser ? (
+                          <Text selectable style={styles.userBubbleText}>
+                            {item.text}
+                          </Text>
+                        ) : (
+                          <FormattedAiText
+                            text={item.text}
+                            textStyle={styles.aiBubbleText}
+                            boldStyle={styles.aiBubbleBold}
+                            bulletStyle={styles.aiBulletDot}
+                          />
+                        )}
                       </View>
                     </View>
                   );
@@ -412,15 +617,10 @@ export const AskAiOverlay = React.memo(function AskAiOverlay() {
                       pressed && canSend && styles.pressed,
                     ]}
                   >
-                    <Icon
-                      name="Send"
-                      size={theme.sizes.iconSm}
-                      color={theme.colors.textOnPrimary}
-                      strokeWidth={2}
-                    />
+                    <AiGradientFill id="taprofind-ai-send-grad" isDark={isDark} />
+                    <Icon name="Send" size={16} color="#FFFFFF" strokeWidth={2} />
                   </Pressable>
                 </View>
-                <Text style={styles.disclaimerText}>{strings.ai.disclaimer}</Text>
               </View>
             </View>
           </KeyboardAvoidingView>
@@ -442,29 +642,46 @@ function createStyles(theme: Theme, bottomInset: number) {
       bottom: 0,
       zIndex: 20,
     },
-    fabPill: {
+    fabPositioner: {
       position: 'absolute',
       right: theme.spacing.lg,
       bottom: fabBottom,
+    },
+    fabPill: {
+      overflow: 'hidden',
+      backgroundColor: '#6e8ae6',
+      borderRadius: theme.radius.pill,
+      minHeight: 42,
+      shadowColor: '#1b79eb',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.42,
+      shadowRadius: 14,
+      elevation: 8,
+    },
+    fabContent: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: theme.spacing.sm,
-      backgroundColor: theme.colors.actionPrimary,
+      gap: 7,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+    },
+    fabInnerHighlight: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
       borderRadius: theme.radius.pill,
-      minHeight: theme.spacing.tapMin + 4,
-      paddingHorizontal: theme.spacing.lg + 2,
-      paddingVertical: theme.spacing.sm + 2,
-      shadowColor: theme.colors.shadowColor,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.24,
-      shadowRadius: 12,
-      elevation: 6,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.3)',
     },
     fabText: {
-      ...theme.typography.bodyMedium,
+      ...theme.typography.caption,
+      fontSize: 13.5,
       fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnPrimary,
+      color: '#FFFFFF',
+      letterSpacing: 0.15,
     },
     modalBackdrop: {
       flex: 1,
@@ -485,7 +702,7 @@ function createStyles(theme: Theme, bottomInset: number) {
     popupAnchor: {
       width: '100%',
       maxWidth: 420,
-      maxHeight: '82%',
+      maxHeight: '80%',
     },
     popupCard: {
       backgroundColor: theme.colors.bgSurface,
@@ -493,7 +710,7 @@ function createStyles(theme: Theme, bottomInset: number) {
       borderWidth: theme.border.hairline,
       borderColor: theme.colors.borderSubtle,
       overflow: 'hidden',
-      minHeight: 420,
+      minHeight: 400,
       maxHeight: '100%',
       shadowColor: theme.colors.shadowColor,
       shadowOffset: { width: 0, height: 12 },
@@ -505,16 +722,18 @@ function createStyles(theme: Theme, bottomInset: number) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md + 2,
+      paddingVertical: theme.spacing.sm + 4,
+      backgroundColor: theme.colors.bgSurface,
       borderBottomWidth: theme.border.hairline,
       borderBottomColor: theme.colors.borderSubtle,
     },
     headerBadge: {
-      width: 36,
-      height: 36,
+      width: 34,
+      height: 34,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.brandBlueTint9,
+      overflow: 'hidden',
+      backgroundColor: '#6e8ae6',
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
@@ -525,16 +744,13 @@ function createStyles(theme: Theme, bottomInset: number) {
     },
     headerTitle: {
       ...theme.typography.cardTitle,
+      fontSize: 15,
       fontFamily: theme.fontFamilies.headingSemiBold,
       color: theme.colors.textPrimary,
     },
-    headerSubtitle: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-    },
     headerIconBtn: {
-      width: theme.spacing.tapMin - 4,
-      height: theme.spacing.tapMin - 4,
+      width: 34,
+      height: 34,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.bgField,
       alignItems: 'center',
@@ -545,34 +761,33 @@ function createStyles(theme: Theme, bottomInset: number) {
       flexShrink: 1,
     },
     messageListContent: {
-      padding: theme.spacing.lg,
-      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.md,
+      gap: theme.spacing.sm + 2,
     },
     welcomeWrap: {
-      gap: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
     },
-    welcomeText: {
-      ...theme.typography.body,
-      color: theme.colors.textSecondary,
-    },
     promptList: {
-      gap: theme.spacing.sm,
+      gap: theme.spacing.xs + 2,
     },
     promptChip: {
-      backgroundColor: theme.colors.brandBlueTint6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.bgSurface,
       borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderAccent,
-      borderRadius: theme.radius.md,
+      borderColor: theme.colors.borderSubtle,
+      borderRadius: theme.radius.lg,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm + 2,
-      minHeight: theme.spacing.tapMin,
-      justifyContent: 'center',
+      minHeight: 44,
     },
     promptChipText: {
+      flex: 1,
       ...theme.typography.caption,
       fontFamily: theme.fontFamilies.headingMedium,
-      color: theme.colors.textLink,
+      color: theme.colors.textPrimary,
     },
     bubbleRow: {
       flexDirection: 'row',
@@ -585,7 +800,7 @@ function createStyles(theme: Theme, bottomInset: number) {
       justifyContent: 'flex-start',
     },
     bubble: {
-      maxWidth: '86%',
+      maxWidth: '88%',
       borderRadius: theme.radius.lg,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm + 2,
@@ -601,12 +816,27 @@ function createStyles(theme: Theme, bottomInset: number) {
       borderBottomLeftRadius: theme.radius.xs,
     },
     userBubbleText: {
-      ...theme.typography.body,
+      ...theme.typography.caption,
+      fontSize: 13.5,
+      lineHeight: 19,
       color: theme.colors.textOnPrimary,
     },
     aiBubbleText: {
-      ...theme.typography.body,
+      ...theme.typography.caption,
+      fontSize: 13.5,
+      lineHeight: 20,
       color: theme.colors.textPrimary,
+    },
+    aiBubbleBold: {
+      fontFamily: theme.fontFamilies.headingSemiBold,
+      color: theme.colors.textPrimary,
+    },
+    aiBulletDot: {
+      ...theme.typography.caption,
+      fontSize: 13.5,
+      lineHeight: 20,
+      color: theme.colors.actionPrimary,
+      fontFamily: theme.fontFamilies.headingSemiBold,
     },
     thinkingBubble: {
       flexDirection: 'row',
@@ -621,7 +851,7 @@ function createStyles(theme: Theme, bottomInset: number) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: theme.spacing.xs,
-      marginHorizontal: theme.spacing.lg,
+      marginHorizontal: theme.spacing.md,
       marginBottom: theme.spacing.sm,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
@@ -640,8 +870,8 @@ function createStyles(theme: Theme, bottomInset: number) {
       borderTopColor: theme.colors.borderSubtle,
       paddingHorizontal: theme.spacing.md,
       paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.md,
-      gap: theme.spacing.xs,
+      paddingBottom: theme.spacing.sm + 4,
+      gap: 6,
       backgroundColor: theme.colors.bgSurface,
     },
     composerRow: {
@@ -651,36 +881,35 @@ function createStyles(theme: Theme, bottomInset: number) {
     },
     composerInput: {
       flex: 1,
-      minHeight: theme.spacing.tapMin,
-      maxHeight: 96,
+      minHeight: 42,
+      maxHeight: 88,
       backgroundColor: theme.colors.bgField,
+      borderWidth: theme.border.hairline,
+      borderColor: theme.colors.borderSubtle,
       borderRadius: theme.radius.pill,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      ...theme.typography.body,
+      paddingVertical: theme.spacing.xs + 3,
+      ...theme.typography.caption,
+      fontSize: 13.5,
       color: theme.colors.textPrimary,
     },
     sendBtn: {
-      width: theme.spacing.tapMin,
-      height: theme.spacing.tapMin,
+      width: 42,
+      height: 42,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
+      overflow: 'hidden',
+      backgroundColor: '#6e8ae6',
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     },
     sendBtnDisabled: {
-      opacity: 0.45,
-    },
-    disclaimerText: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-      textAlign: 'center',
-      paddingHorizontal: theme.spacing.xs,
+      opacity: 0.4,
     },
     pressed: {
-      opacity: 0.78,
+      opacity: 0.82,
     },
   });
+
   return styles;
 }
