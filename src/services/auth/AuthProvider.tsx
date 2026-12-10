@@ -39,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           if (active && current === generation.current) { setUser(mapped); if (mapped) setGuestMode(false); setLoading(false); }
         });
-      } catch (error) { if (active) { setSetupError(__DEV__ && error instanceof Error ? error.message : 'Firebase could not initialize. Check the configuration for this platform.'); setLoading(false); } }
+      } catch (error) { if (active) { setSetupError(import.meta.env.DEV && error instanceof Error ? error.message : 'Firebase could not initialize. Check the configuration for this platform.'); setLoading(false); } }
     });
     return () => { active = false; unsubscribe?.(); };
   }, [setGuestMode]);

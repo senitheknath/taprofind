@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { isNewsCacheStale, readNewsCache } from '@/cache/newsCache';
 import { queryClient } from '@/cache/queryClient';
@@ -16,7 +15,7 @@ export const newsFeedQueryKey = (language: NewsLanguage) => ['news', 'feed', lan
 export function useNewsFeed(languageOverride?: NewsLanguage) {
   const selectedLanguage = usePreferencesStore((s) => s.selectedLanguage);
   const language: NewsLanguage = languageOverride ?? selectedLanguage;
-  const enabled = Platform.OS !== 'web';
+  const enabled = true;
   const key = newsFeedQueryKey(language);
 
   const query = useQuery<NewsFeedResult>({
@@ -52,17 +51,18 @@ export function useNewsFeed(languageOverride?: NewsLanguage) {
 
   // Refresh only when returning to foreground AND cached data is stale (never polls).
   useEffect(() => {
-    if (!enabled) return;
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active') return;
+    if (!enabled || typeof document === 'undefined') return;
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
       const current = queryClient.getQueryData<NewsFeedResult>(key);
       const expired =
         !current?.lastFetchedAt || Date.now() - current.lastFetchedAt >= NEWS_CONFIG.cacheTTL;
       if (expired) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
-    });
-    return () => subscription.remove();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [enabled, key]);
 
   const refresh = useCallback(async () => {

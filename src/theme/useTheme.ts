@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import { Platform, type TextStyle } from 'react-native';
+import { useMemo, type CSSProperties } from 'react';
 import { usePreferencesStore } from '@/store/preferences';
 import {
   border,
@@ -24,7 +23,7 @@ export interface Theme {
   radius: typeof radius;
   border: typeof border;
   sizes: typeof sizes;
-  typography: Record<keyof typeof typography, TextStyle>;
+  typography: Record<keyof typeof typography, CSSProperties>;
   fontFamilies: ThemeFontFamilies;
   elevation: typeof elevation;
   motion: typeof motion;
@@ -34,93 +33,39 @@ function getPalette(mode: ThemeMode): ColorPalette {
   return mode === 'dark' ? colorTokens.dark : colorTokens.light;
 }
 
-/**
- * Unified locale-invariant font families.
- * - On web, uses a CSS fallback stack so Latin text always stays in Lexend while Sinhala
- *   and Tamil glyphs fall back cleanly to Noto Sans Sinhala / Tamil without changing metrics.
- * - On native (Android/iOS), keeps Lexend consistently while the OS handles per-glyph
- *   Sinhala/Tamil fallback so switching languages never alters fonts, padding, or spacing.
- */
-const WEB_REGULAR = `${fontFamilies.bodyRegular}, ${fontFamilies.sinhalaRegular}, ${fontFamilies.tamilRegular}, sans-serif`;
-const WEB_MEDIUM = `${fontFamilies.bodyMedium}, ${fontFamilies.sinhalaMedium}, ${fontFamilies.tamilMedium}, sans-serif`;
-const WEB_SEMIBOLD = `${fontFamilies.headingSemiBold}, ${fontFamilies.sinhalaSemiBold}, ${fontFamilies.tamilSemiBold}, sans-serif`;
+const WEB_FONT_STACK =
+  '"Lexend", "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
 const WEB_SYSTEM_FALLBACK =
   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif';
 
 function getUnifiedFontFamilies(fontsAvailable: boolean): ThemeFontFamilies {
-  if (!fontsAvailable) {
-    const fallback = Platform.OS === 'web' ? WEB_SYSTEM_FALLBACK : Platform.OS === 'ios' ? 'System' : 'sans-serif';
-    return {
-      headingBold: fallback,
-      headingSemiBold: fallback,
-      headingMedium: fallback,
-      bodyRegular: fallback,
-      bodyMedium: fallback,
-      bodySemiBold: fallback,
-      bodyBold: fallback,
-      sinhalaRegular: fallback,
-      sinhalaMedium: fallback,
-      sinhalaSemiBold: fallback,
-      sinhalaBold: fallback,
-      tamilRegular: fallback,
-      tamilMedium: fallback,
-      tamilSemiBold: fallback,
-      tamilBold: fallback,
-    };
-  }
-  if (Platform.OS !== 'web') return fontFamilies;
+  const family = fontsAvailable ? WEB_FONT_STACK : WEB_SYSTEM_FALLBACK;
   return {
-    ...fontFamilies,
-    headingBold: WEB_SEMIBOLD,
-    headingSemiBold: WEB_SEMIBOLD,
-    headingMedium: WEB_MEDIUM,
-    bodyRegular: WEB_REGULAR,
-    bodyMedium: WEB_MEDIUM,
-    bodySemiBold: WEB_SEMIBOLD,
-    bodyBold: WEB_SEMIBOLD,
+    headingBold: family,
+    headingSemiBold: family,
+    headingMedium: family,
+    bodyRegular: family,
+    bodyMedium: family,
+    bodySemiBold: family,
+    bodyBold: family,
+    sinhalaRegular: family,
+    sinhalaMedium: family,
+    sinhalaSemiBold: family,
+    sinhalaBold: family,
+    tamilRegular: family,
+    tamilMedium: family,
+    tamilSemiBold: family,
+    tamilBold: family,
   };
 }
 
-function mapTypographyFont(sourceFamily: string, active: ThemeFontFamilies): string {
-  switch (sourceFamily) {
-    case fontFamilies.headingBold:
-    case fontFamilies.bodyBold:
-      return active.headingBold;
-    case fontFamilies.headingSemiBold:
-    case fontFamilies.bodySemiBold:
-      return active.headingSemiBold;
-    case fontFamilies.headingMedium:
-      return active.headingMedium;
-    case fontFamilies.bodyMedium:
-      return active.bodyMedium;
-    case fontFamilies.bodyRegular:
-      return active.bodyRegular;
-    case fontFamilies.sinhalaRegular:
-      return active.sinhalaRegular;
-    case fontFamilies.sinhalaMedium:
-      return active.sinhalaMedium;
-    case fontFamilies.sinhalaSemiBold:
-      return active.sinhalaSemiBold;
-    case fontFamilies.sinhalaBold:
-      return active.sinhalaBold;
-    case fontFamilies.tamilRegular:
-      return active.tamilRegular;
-    case fontFamilies.tamilMedium:
-      return active.tamilMedium;
-    case fontFamilies.tamilSemiBold:
-      return active.tamilSemiBold;
-    case fontFamilies.tamilBold:
-      return active.tamilBold;
-    default:
-      return sourceFamily;
-  }
+function getFontWeight(sourceFamily: string): number {
+  if (sourceFamily.includes('SemiBold') || sourceFamily.includes('Bold')) return 600;
+  if (sourceFamily.includes('Medium')) return 500;
+  return 400;
 }
 
-/**
- * Returns the Taprofind design system theme.
- * Keeps fonts, line heights, padding, and spacing 100% consistent across English,
- * Sinhala, and Tamil; scales typography only when the user adjusts Text Size.
- */
 const TEXT_SCALES = [1, 1.08, 1.16, 1.24, 1.32] as const;
 
 export function useTheme(modeOverride?: ThemeMode): Theme {
@@ -132,24 +77,25 @@ export function useTheme(modeOverride?: ThemeMode): Theme {
 
   return useMemo(() => {
     const activeFonts = getUnifiedFontFamilies(fontsAvailable);
-    const needsTypographyMap = Platform.OS === 'web' || scale !== 1 || !fontsAvailable;
-    const type = needsTypographyMap
-      ? (Object.fromEntries(
-          Object.entries(typography).map(([key, style]) => {
-            const scaledSize = Math.round(style.fontSize * scale * 10) / 10;
-            const scaledLineHeight = Math.round(style.lineHeight * scale);
-            return [
-              key,
-              {
-                ...style,
-                fontSize: scaledSize,
-                fontFamily: mapTypographyFont(style.fontFamily, activeFonts),
-                lineHeight: scaledLineHeight,
-              },
-            ];
-          }),
-        ) as Record<keyof typeof typography, TextStyle>)
-      : typography;
+    const type = Object.fromEntries(
+      Object.entries(typography).map(([key, style]) => {
+        const scaledSize = Math.round(style.fontSize * scale * 10) / 10;
+        const scaledLineHeight = Math.round(style.lineHeight * scale);
+        return [
+          key,
+          {
+            fontFamily: activeFonts.bodyRegular,
+            fontWeight: getFontWeight(style.fontFamily),
+            fontSize: `${scaledSize}px`,
+            lineHeight: `${scaledLineHeight}px`,
+            letterSpacing:
+              'letterSpacing' in style && style.letterSpacing
+                ? `${style.letterSpacing}px`
+                : undefined,
+          } satisfies CSSProperties,
+        ];
+      }),
+    ) as Record<keyof typeof typography, CSSProperties>;
 
     return {
       mode,

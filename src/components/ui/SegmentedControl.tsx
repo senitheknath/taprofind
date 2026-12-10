@@ -1,12 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import React from 'react';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 
 export interface SegmentOption<T extends string> {
@@ -21,9 +14,6 @@ export interface SegmentedControlProps<T extends string> {
   disabled?: boolean;
 }
 
-/**
- * Beautiful UI pill-track segmented control with a Reanimated gliding Taprofind blue active capsule.
- */
 export function SegmentedControl<T extends string>({
   options,
   selectedValue,
@@ -31,115 +21,55 @@ export function SegmentedControl<T extends string>({
   disabled = false,
 }: SegmentedControlProps<T>) {
   const theme = useTheme();
-  const reducedMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const [trackWidth, setTrackWidth] = useState(0);
-
   const selectedIndex = Math.max(
     0,
     options.findIndex((option) => option.value === selectedValue),
   );
   const count = Math.max(1, options.length);
-  const innerWidth = Math.max(0, trackWidth - theme.spacing.xs * 2);
-  const segmentWidth = innerWidth / count;
-
-  const translateX = useSharedValue(0);
-
-  useEffect(() => {
-    const target = selectedIndex * segmentWidth;
-    if (reducedMotion || segmentWidth === 0) {
-      translateX.set(target);
-      return;
-    }
-    translateX.set(withSpring(target, theme.motion.spring.snappy));
-  }, [selectedIndex, segmentWidth, reducedMotion, translateX, theme.motion.spring.snappy]);
-
-  const indicatorStyle = useAnimatedStyle(() => ({
-    width: segmentWidth,
-    transform: [{ translateX: translateX.get() }],
-  }));
-
-  const handleLayout = (event: LayoutChangeEvent) => {
-    setTrackWidth(event.nativeEvent.layout.width);
-  };
 
   return (
-    <View style={styles.track} onLayout={handleLayout} accessibilityRole="tablist">
-      {segmentWidth > 0 ? (
-        <Animated.View pointerEvents="none" style={[styles.glidingPill, indicatorStyle]} />
-      ) : null}
+    <div
+      role="tablist"
+      className="relative flex w-full rounded-full border p-1"
+      style={{
+        backgroundColor: theme.colors.bgSurface,
+        borderColor: theme.colors.borderSubtle,
+      }}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full transition-transform duration-200 ease-out"
+        style={{
+          width: `calc((100% - 8px) / ${count})`,
+          transform: `translateX(${selectedIndex * 100}%)`,
+          backgroundColor: theme.colors.actionPrimary,
+        }}
+      />
       {options.map((option) => {
         const isSelected = option.value === selectedValue;
         return (
-          <Pressable
+          <button
             key={option.value}
-            onPress={() => {
+            type="button"
+            role="tab"
+            aria-label={option.label}
+            aria-selected={isSelected}
+            disabled={disabled}
+            onClick={() => {
               if (!disabled && !isSelected) {
                 haptics.selection();
                 onSelect(option.value);
               }
             }}
-            accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected: isSelected, disabled }}
-            disabled={disabled}
-            style={styles.segment}
+            className="relative z-10 flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed"
+            style={{
+              color: isSelected ? theme.colors.textOnPrimary : theme.colors.textSecondary,
+            }}
           >
-            <Text
-              maxFontSizeMultiplier={1.25}
-              numberOfLines={1}
-              style={[
-                styles.label,
-                isSelected ? styles.selectedLabel : styles.unselectedLabel,
-              ]}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
+            <span className="truncate">{option.label}</span>
+          </button>
         );
       })}
-    </View>
+    </div>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    track: {
-      position: 'relative',
-      flexDirection: 'row',
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.pill,
-      padding: theme.spacing.xs,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-    },
-    glidingPill: {
-      position: 'absolute',
-      top: theme.spacing.xs,
-      bottom: theme.spacing.xs,
-      left: theme.spacing.xs,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.actionPrimary,
-    },
-    segment: {
-      flex: 1,
-      height: theme.spacing.tapMin,
-      borderRadius: theme.radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: theme.spacing.sm,
-    },
-    label: {
-      fontFamily: theme.fontFamilies.bodyMedium,
-      fontSize: theme.typography.agency.fontSize,
-      lineHeight: theme.typography.agency.lineHeight,
-    },
-    selectedLabel: {
-      color: theme.colors.textOnPrimary,
-    },
-    unselectedLabel: {
-      color: theme.colors.textSecondary,
-    },
-  });
-  return styles;
 }

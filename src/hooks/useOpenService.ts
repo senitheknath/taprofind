@@ -1,12 +1,11 @@
-import { Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useNavigate } from 'react-router-dom';
 import { useStrings } from '@/content/useStrings';
 import type { ServiceItem } from '@/domain/types';
 import { useRememberGuide } from '@/hooks/useRecentGuides';
 import { safeOpenUrl } from '@/utils/safeOpenUrl';
 
 export function useOpenService() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const t = useStrings();
   const rememberGuide = useRememberGuide();
 
@@ -19,10 +18,10 @@ export function useOpenService() {
         title: item.title,
         agencyName: item.agency,
       });
-      router.push({ pathname: '/guide/[id]', params: { id: item.id } });
+      navigate(`/guide/${encodeURIComponent(item.id)}`);
     } else if (item.sourceUrl) {
       void safeOpenUrl(item.sourceUrl).then((opened) => {
-        if (!opened) Alert.alert(t.data.linkUnavailable);
+        if (!opened && typeof window !== 'undefined') window.alert(t.data.linkUnavailable);
       });
     }
   };

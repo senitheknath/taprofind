@@ -1,9 +1,8 @@
 import React, { type ErrorInfo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { si, ta } from '@/content/locales';
 import { strings } from '@/content/strings';
 import { usePreferencesStore } from '@/store/preferences';
-import { border, colorTokens, radius, spacing, typography, type ColorPalette } from '@/theme/tokens';
+import { colorTokens } from '@/theme/tokens';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -39,76 +38,43 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (this.state.hasError) {
       const { selectedLanguage: lang, themeMode } = usePreferencesStore.getState();
       const t = lang === 'si' ? si : lang === 'ta' ? ta : strings;
-      const styles = themeMode === 'dark' ? darkStyles : lightStyles;
+      const palette = themeMode === 'dark' ? colorTokens.dark : colorTokens.light;
 
       return (
-        <View style={styles.container}>
-          <View style={styles.card}>
-            <Text style={styles.title}>{t.common.errorTitle}</Text>
-            <Text style={styles.message}>{t.common.errorMessage}</Text>
-            <Pressable
-              style={styles.button}
-              onPress={this.handleReset}
-              accessibilityRole="button"
-              accessibilityLabel={t.common.retry}
+        <div
+          className="flex min-h-screen items-center justify-center p-6"
+          style={{ backgroundColor: palette.bgCanvas }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border p-6 text-center"
+            style={{
+              backgroundColor: palette.bgSurface,
+              borderColor: palette.borderSubtle,
+            }}
+          >
+            <h1 className="mb-2 text-lg font-medium" style={{ color: palette.textPrimary }}>
+              {t.common.errorTitle}
+            </h1>
+            <p className="mb-6 text-[15px] leading-6" style={{ color: palette.textSecondary }}>
+              {t.common.errorMessage}
+            </p>
+            <button
+              type="button"
+              onClick={this.handleReset}
+              aria-label={t.common.retry}
+              className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full px-6 text-[15px] font-medium transition-transform active:scale-[0.98]"
+              style={{
+                backgroundColor: palette.actionPrimary,
+                color: palette.textOnPrimary,
+              }}
             >
-              <Text style={styles.buttonText}>{t.common.retry}</Text>
-            </Pressable>
-          </View>
-        </View>
+              {t.common.retry}
+            </button>
+          </div>
+        </div>
       );
     }
 
     return this.props.children;
   }
 }
-
-function createStyles(palette: ColorPalette) {
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacing['2xl'],
-      backgroundColor: palette.bgCanvas,
-    },
-    card: {
-      width: '100%',
-      borderRadius: radius.lg,
-      borderWidth: border.hairline,
-      borderColor: palette.borderSubtle,
-      backgroundColor: palette.bgSurface,
-      padding: spacing['2xl'],
-      alignItems: 'center',
-    },
-    title: {
-      ...typography.screenTitle,
-      color: palette.textPrimary,
-      textAlign: 'center',
-      marginBottom: spacing.sm,
-    },
-    message: {
-      ...typography.body,
-      color: palette.textSecondary,
-      textAlign: 'center',
-      marginBottom: spacing['2xl'],
-    },
-    button: {
-      minHeight: spacing.tapMin,
-      minWidth: spacing.tapMin,
-      paddingHorizontal: spacing['2xl'],
-      borderRadius: radius.pill,
-      backgroundColor: palette.actionPrimary,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    buttonText: {
-      ...typography.bodyMedium,
-      color: palette.textOnPrimary,
-    },
-  });
-  return styles;
-}
-
-const lightStyles = createStyles(colorTokens.light);
-const darkStyles = createStyles(colorTokens.dark);

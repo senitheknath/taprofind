@@ -1,5 +1,3 @@
-import { Linking } from 'react-native';
-
 export interface GeoPoint {
   lat: number;
   lng: number;
@@ -158,10 +156,11 @@ export async function openMapsDirections(target: MapTarget): Promise<boolean> {
   const url = buildMapsUrl(target);
   if (!url) return false;
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported) return false;
-    await Linking.openURL(url);
-    return true;
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

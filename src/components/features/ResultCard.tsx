@@ -1,12 +1,4 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import React from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -15,7 +7,7 @@ import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
 import type { ServiceItem } from '@/domain/types';
 import { isIsoDateString } from '@/domain/verification';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 
 export interface ResultCardProps {
@@ -24,12 +16,6 @@ export interface ResultCardProps {
   highlighted?: boolean;
 }
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-
-/**
- * Clean Uber Eats & Apple inspired citizen service card.
- * Supports optional highlighted selection frame (2dp Taprofind blue border).
- */
 export const ResultCard = React.memo(function ResultCard({
   item,
   onPress,
@@ -37,121 +23,73 @@ export const ResultCard = React.memo(function ResultCard({
 }: ResultCardProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const reducedMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const scale = useSharedValue(1);
   const verifiedLabel = item.verifiedDate
     ? isIsoDateString(item.verifiedDate)
       ? formatString(strings.guide.verifiedDateLabel, { date: item.verifiedDate })
       : item.verifiedDate
     : undefined;
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-  }));
-
   return (
-    <Animated.View style={animatedStyle}>
-      <Card style={[styles.card, highlighted && styles.highlightedCard]}>
-        <Pressable
-          onPress={() => {
-            if (!onPress) return;
-            haptics.selection();
-            onPress(item);
-          }}
-          onPressIn={() => {
-            if (!onPress || reducedMotion) return;
-            scale.set(
-              withTiming(theme.motion.pressScale, {
-                duration: theme.motion.duration.press,
-                easing: EASE_OUT,
-              }),
-            );
-          }}
-          onPressOut={() => {
-            if (reducedMotion) return;
-            scale.set(withTiming(1, { duration: theme.motion.duration.fast, easing: EASE_OUT }));
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.type.toUpperCase()}: ${item.title}, ${item.agency}`}
-          style={styles.bodyButton}
+    <Card
+      className="flex flex-col gap-2 transition-transform duration-150 hover:shadow-sm"
+      style={
+        highlighted
+          ? { borderWidth: 2, borderStyle: 'solid', borderColor: theme.colors.actionPrimary }
+          : undefined
+      }
+    >
+      <button
+        type="button"
+        onClick={() => {
+          if (!onPress) return;
+          haptics.selection();
+          onPress(item);
+        }}
+        aria-label={`${item.type.toUpperCase()}: ${item.title}, ${item.agency}`}
+        className="flex min-h-[44px] w-full cursor-pointer flex-col gap-1 text-left"
+      >
+        <div className="mb-0.5 flex w-full items-center justify-between gap-2">
+          <Badge type={item.type} />
+          <div className="flex items-center gap-1">
+            {verifiedLabel ? (
+              <span
+                className="text-xs font-medium tabular-nums"
+                style={{ color: theme.colors.textMuted }}
+              >
+                {verifiedLabel}
+              </span>
+            ) : null}
+            <Icon name="ChevronRight" size={theme.sizes.iconSm} color={theme.colors.textMuted} />
+          </div>
+        </div>
+
+        <h3
+          className="text-base font-semibold leading-6"
+          style={{ color: theme.colors.textPrimary }}
         >
-          <View style={styles.topRow}>
-            <Badge type={item.type} />
-            <View style={styles.topRight}>
-              {verifiedLabel ? (
-                <Text maxFontSizeMultiplier={1.25} style={styles.verifiedDate}>
-                  {verifiedLabel}
-                </Text>
-              ) : null}
-              <Icon name="ChevronRight" size={theme.sizes.iconSm} color={theme.colors.textMuted} />
-            </View>
-          </View>
+          {item.title}
+        </h3>
+        {item.agency ? (
+          <p className="text-[13px] font-medium" style={{ color: theme.colors.textLink }}>
+            {item.agency}
+          </p>
+        ) : null}
+        {item.description ? (
+          <p
+            className="line-clamp-3 text-[13px] leading-5"
+            style={{ color: theme.colors.textSecondary }}
+          >
+            {item.description}
+          </p>
+        ) : null}
+      </button>
 
-          <Text style={styles.title}>{item.title}</Text>
-          {item.agency ? <Text style={styles.agency}>{item.agency}</Text> : null}
-          {item.description ? (
-            <Text numberOfLines={3} style={styles.description}>
-              {item.description}
-            </Text>
-          ) : null}
-        </Pressable>
-
-        <View style={styles.sourceRow}>
-          <SourceChip sourceDomain={item.sourceDomain} sourceUrl={item.sourceUrl} />
-        </View>
-      </Card>
-    </Animated.View>
+      <div
+        className="border-t pt-2"
+        style={{ borderColor: theme.colors.borderSubtle }}
+      >
+        <SourceChip sourceDomain={item.sourceDomain} sourceUrl={item.sourceUrl} />
+      </div>
+    </Card>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    card: {
-      gap: theme.spacing.sm,
-    },
-    highlightedCard: {
-      borderWidth: theme.border.indicator,
-      borderColor: theme.colors.actionPrimary,
-    },
-    bodyButton: {
-      minHeight: theme.spacing.tapMin,
-      gap: theme.spacing.xs,
-    },
-    topRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: theme.spacing.xxs,
-    },
-    topRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
-    verifiedDate: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-      fontVariant: ['tabular-nums'],
-    },
-    title: {
-      ...theme.typography.sectionTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-    },
-    agency: {
-      ...theme.typography.agency,
-      color: theme.colors.textLink,
-    },
-    description: {
-      ...theme.typography.footer,
-      color: theme.colors.textSecondary,
-    },
-    sourceRow: {
-      borderTopWidth: theme.border.hairline,
-      borderTopColor: theme.colors.borderSubtle,
-      paddingTop: theme.spacing.sm,
-    },
-  });
-  return styles;
-}

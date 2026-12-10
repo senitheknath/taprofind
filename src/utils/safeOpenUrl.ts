@@ -1,5 +1,3 @@
-import { Linking } from 'react-native';
-
 export const ALLOWED_OFFICIAL_DOMAINS = [
   'immigration.gov.lk',
   'rgd.gov.lk',
@@ -67,12 +65,11 @@ export async function safeOpenUrl(rawUrl: string): Promise<boolean> {
   }
 
   try {
-    const supported = await Linking.canOpenURL(check.normalizedUrl);
-    if (!supported) {
-      return false;
+    if (typeof window !== 'undefined') {
+      window.open(check.normalizedUrl, '_blank', 'noopener,noreferrer');
+      return true;
     }
-    await Linking.openURL(check.normalizedUrl);
-    return true;
+    return false;
   } catch {
     return false;
   }

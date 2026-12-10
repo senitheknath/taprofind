@@ -1,13 +1,13 @@
-import { GoogleAuthProvider, signInWithCredential } from '@react-native-firebase/auth';
-import { env } from '@/config/env';
-import { firebaseClients } from '@/services/firebase';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { firebaseClients } from '../firebase';
+
 export async function googleLogin() {
-  const { auth } = firebaseClients();
-  const google = await import('react-native-nitro-google-signin');
-  google.GoogleOneTapSignIn.configure({ webClientId: env.googleWebClientId, ...(env.googleIosClientId ? { iosClientId: env.googleIosClientId } : {}) });
-  await google.GoogleOneTapSignIn.checkPlayServices();
-  const response = await google.GoogleOneTapSignIn.presentExplicitSignIn();
-  if (google.isCancelledResponse(response)) return;
-  if (!google.isSuccessResponse(response) || !response.data.idToken) throw new Error('Google sign-in did not return a valid credential.');
-  await signInWithCredential(auth, GoogleAuthProvider.credential(response.data.idToken));
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(firebaseClients().auth, provider);
+  } catch (error) {
+    if ((error as { code?: string }).code === 'auth/popup-closed-by-user') return;
+    throw error;
+  }
 }

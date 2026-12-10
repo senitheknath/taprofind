@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import React from 'react';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 
 export interface SectionHeaderProps {
@@ -15,60 +14,29 @@ export const SectionHeader = React.memo(function SectionHeader({
   onActionPress,
 }: SectionHeaderProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={styles.container}>
-      <Text accessibilityRole="header" style={styles.title}>
+    <div className="flex min-h-[44px] items-center justify-between gap-2">
+      <h2
+        className="flex-1"
+        style={{ ...theme.typography.sectionTitle, color: theme.colors.textPrimary }}
+      >
         {title}
-      </Text>
+      </h2>
       {actionLabel && onActionPress ? (
-        <Pressable
-          onPress={() => {
+        <button
+          type="button"
+          onClick={() => {
             haptics.selection();
             onActionPress();
           }}
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+          aria-label={actionLabel}
+          className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-end pl-2 text-[13px] font-semibold transition-opacity hover:opacity-75"
+          style={{ color: theme.colors.textLink }}
         >
-          <Text maxFontSizeMultiplier={1.3} style={styles.actionText}>
-            {actionLabel}
-          </Text>
-        </Pressable>
+          {actionLabel}
+        </button>
       ) : null}
-    </View>
+    </div>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    container: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      minHeight: theme.spacing.tapMin,
-    },
-    title: {
-      ...theme.typography.sectionTitle,
-      color: theme.colors.textPrimary,
-      flex: 1,
-    },
-    actionButton: {
-      minHeight: theme.spacing.tapMin,
-      minWidth: theme.spacing.tapMin,
-      justifyContent: 'center',
-      alignItems: 'flex-end',
-      paddingLeft: theme.spacing.sm,
-    },
-    actionText: {
-      ...theme.typography.agency,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textLink,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
-  });
-  return styles;
-}

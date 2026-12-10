@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { webStorage as AsyncStorage } from './storage';
 import { sanitizeQuery } from '@/utils/sanitizeQuery';
 export async function readRecentSearches(uid: string): Promise<string[]> {
   try {

@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { isNewsCacheStale, readNewsCache, writeNewsCache } from '@/cache/newsCache';
 import {
   getNewsEdition,
@@ -283,20 +282,23 @@ export async function getNewsFeed(
   language: NewsLanguage,
   options?: { force?: boolean; signal?: AbortSignal },
 ): Promise<NewsFeedResult> {
-  if (Platform.OS === 'web') {
+  const cached = await readNewsCache(language);
+  // News.lk does not send CORS Access-Control-Allow-Origin headers for browser clients;
+  // serve any local cached articles or cleanly fall back to the direct official News.lk portal
+  // without triggering cross-origin console errors.
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return {
-      articles: [],
+      articles: cached ? applyContentPolicy(cached.articles) : [],
       language,
-      lastFetchedAt: null,
+      lastFetchedAt: cached?.lastFetchedAt ?? null,
       offline: false,
-      fromCache: false,
-      sourceStatus: 'ok',
+      fromCache: !!cached,
+      sourceStatus: cached && cached.articles.length > 0 ? 'ok' : 'bot_protection',
       stale: false,
     };
   }
 
   const force = options?.force ?? false;
-  const cached = await readNewsCache(language);
   const stale = isNewsCacheStale(cached);
 
   if (!force && cached && !stale) {

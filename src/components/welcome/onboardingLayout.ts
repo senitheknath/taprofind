@@ -1,38 +1,32 @@
-import { useMemo } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useViewportDimensions } from '@/components/ui/WebViewportShell';
+import { useEffect, useState } from 'react';
 
-/**
- * Shared layout metrics across all three onboarding screens (language, intro-1, welcome)
- * so the TaproFind logo renders at the exact same size, horizontal center, and vertical
- * position across every step.
- */
 export function useOnboardingLayout() {
-  const { width, height } = useViewportDimensions();
-  const insets = useSafeAreaInsets();
+  const [size, setSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
+    height: typeof window !== 'undefined' ? window.innerHeight : 768,
+  }));
 
-  const isCompact = width < 380 || height < 680;
-  const isTablet = width >= 768;
+  useEffect(() => {
+    const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isCompact = size.width < 380 || size.height < 680;
+  const isTablet = size.width >= 768;
   const logoSize = isTablet ? 116 : isCompact ? 96 : 108;
 
-  const contentInsets = useMemo(() => {
-    const horizontalPadding = Math.max(
-      Math.max(insets.left, insets.right),
-      isTablet ? 40 : isCompact ? 20 : 24,
-    );
-    const paddingTop = Math.max(
-      insets.top + 28,
-      Math.round(height * (isCompact ? 0.055 : 0.085)),
-    );
-    const paddingBottom = Math.max(insets.bottom + 18, 24);
-
-    return {
-      paddingTop,
-      paddingBottom,
-      paddingLeft: horizontalPadding,
-      paddingRight: horizontalPadding,
-    };
-  }, [height, insets.bottom, insets.left, insets.right, insets.top, isCompact, isTablet]);
-
-  return { width, height, isCompact, isTablet, logoSize, contentInsets };
+  return {
+    width: size.width,
+    height: size.height,
+    isCompact,
+    isTablet,
+    logoSize,
+    contentInsets: {
+      paddingTop: Math.max(28, Math.round(size.height * (isCompact ? 0.05 : 0.075))),
+      paddingBottom: 24,
+      paddingLeft: isTablet ? 40 : isCompact ? 20 : 24,
+      paddingRight: isTablet ? 40 : isCompact ? 20 : 24,
+    },
+  };
 }

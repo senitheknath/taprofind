@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { webStorage as AsyncStorage } from './storage';
 import { z } from 'zod';
 import { idSchema, languageSchema } from '@/domain/public';
 import type { LanguageCode } from '@/domain/types';

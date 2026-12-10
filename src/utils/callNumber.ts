@@ -1,5 +1,3 @@
-import { Linking } from 'react-native';
-
 const PHONE_PATTERN = /^\+?[0-9]{2,15}$/;
 
 export function isCallableNumber(number: string): boolean {
@@ -10,5 +8,13 @@ export function isCallableNumber(number: string): boolean {
 export async function callNumber(number: string) {
   const value = number.replace(/[ ()-]/g, '');
   if (!PHONE_PATTERN.test(value)) return false;
-  try { await Linking.openURL('tel:' + value); return true; } catch { return false; }
+  try {
+    if (typeof window !== 'undefined') {
+      window.location.href = 'tel:' + value;
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }

@@ -1,34 +1,7 @@
-/* eslint-disable react-native/no-unused-styles -- Shared page styles consumed by screens. */
-import React, { useMemo, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@/theme/useTheme';
 import { AppHeader } from './AppHeader';
-
-export function usePageStyles() {
-  const t = useTheme();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        screen: { flex: 1, backgroundColor: t.colors.bgCanvas },
-        body: { padding: t.spacing.lg, gap: t.spacing.md, paddingBottom: t.spacing['3xl'] },
-        text: { ...t.typography.body, color: t.colors.textBody },
-        secondary: { ...t.typography.caption, color: t.colors.textMuted },
-        title: { ...t.typography.sectionTitle, color: t.colors.textPrimary },
-        input: {
-          ...t.typography.body,
-          color: t.colors.textPrimary,
-          backgroundColor: t.colors.bgField,
-          padding: t.spacing.md,
-          borderRadius: t.radius.lg,
-          minHeight: t.sizes.inputMinHeight,
-          textAlignVertical: 'top',
-        },
-        image: { width: '100%', height: t.sizes.imagePreviewHeight, resizeMode: 'contain' },
-      }),
-    [t],
-  );
-}
 
 export function Screen({
   title,
@@ -45,11 +18,14 @@ export function Screen({
   back?: boolean;
   rightSlot?: ReactNode;
 }) {
-  const s = usePageStyles();
-  const router = useRouter();
+  const theme = useTheme();
+  const navigate = useNavigate();
 
   return (
-    <View style={s.screen}>
+    <div
+      className="flex min-h-screen flex-col"
+      style={{ backgroundColor: theme.colors.bgCanvas }}
+    >
       <AppHeader
         title={title}
         subtitle={subtitle}
@@ -57,16 +33,16 @@ export function Screen({
         onBackPress={
           back
             ? () => {
-                if (router.canGoBack()) router.back();
-                else router.replace('/(tabs)');
+                if (window.history.length > 1) navigate(-1);
+                else navigate('/', { replace: true });
               }
             : undefined
         }
         rightSlot={rightSlot}
       />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-4 py-4 pb-12">
         {children}
-      </ScrollView>
-    </View>
+      </main>
+    </div>
   );
 }

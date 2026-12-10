@@ -1,7 +1,6 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React from 'react';
 import { welcomeTokens } from '@/theme/tokens';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 
 export interface PaginationDotsProps {
   count: number;
@@ -15,43 +14,34 @@ export const PaginationDots = React.memo(function PaginationDots({
   inverse = false,
 }: PaginationDotsProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme, inverse), [theme, inverse]);
 
   return (
-    <View
-      style={styles.container}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 1, max: count, now: activeIndex + 1 }}
+    <div
+      role="progressbar"
+      aria-valuemin={1}
+      aria-valuemax={count}
+      aria-valuenow={activeIndex + 1}
+      className="flex items-center justify-center gap-2"
     >
       {Array.from({ length: count }, (_, idx) => {
         const isActive = idx === activeIndex;
-        return <View key={idx} style={isActive ? styles.activeDot : styles.inactiveDot} />;
+        return (
+          <span
+            key={idx}
+            className="h-2 rounded-full transition-all duration-200"
+            style={{
+              width: isActive ? theme.sizes.dotActiveWidth : theme.sizes.dotMd,
+              backgroundColor: isActive
+                ? inverse
+                  ? welcomeTokens.white
+                  : theme.colors.actionPrimary
+                : inverse
+                  ? welcomeTokens.dotInactive
+                  : theme.colors.dotInactive,
+            }}
+          />
+        );
       })}
-    </View>
+    </div>
   );
 });
-
-function createStyles(theme: Theme, inverse: boolean) {
-  const styles = StyleSheet.create({
-    container: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: theme.spacing.sm,
-    },
-    activeDot: {
-      width: theme.sizes.dotActiveWidth,
-      height: theme.sizes.dotMd,
-      borderRadius: theme.radius.pill,
-      backgroundColor: inverse ? welcomeTokens.white : theme.colors.actionPrimary,
-    },
-    inactiveDot: {
-      width: theme.sizes.dotMd,
-      height: theme.sizes.dotMd,
-      borderRadius: theme.radius.pill,
-      backgroundColor: inverse ? welcomeTokens.dotInactive : theme.colors.dotInactive,
-    },
-  });
-  return styles;
-}

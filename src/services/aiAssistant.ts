@@ -168,7 +168,7 @@ export function buildLocalCitizenContext(
 }
 
 function classifyAiError(err: unknown): AiAssistantError {
-  if (__DEV__) {
+  if (import.meta.env.DEV) {
     console.warn('[Taprofind AI]', err);
   }
   if (err instanceof AiAssistantError) return err;

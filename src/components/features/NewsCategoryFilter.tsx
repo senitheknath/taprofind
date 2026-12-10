@@ -1,9 +1,7 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 import { Chip } from '@/components/ui/Chip';
 import { useStrings } from '@/content/useStrings';
 import type { NewsCategoryKey } from '@/domain/news';
-import { useTheme, type Theme } from '@/theme/useTheme';
 
 export interface NewsCategoryFilterProps {
   availableCategories: readonly Exclude<NewsCategoryKey, 'all'>[];
@@ -11,18 +9,12 @@ export interface NewsCategoryFilterProps {
   onSelect: (category: NewsCategoryKey) => void;
 }
 
-/**
- * Horizontally scrollable News.lk category chips.
- * Only renders categories that have articles in the current feed (plus "All").
- */
 export const NewsCategoryFilter = React.memo(function NewsCategoryFilter({
   availableCategories,
   selected,
   onSelect,
 }: NewsCategoryFilterProps) {
-  const theme = useTheme();
   const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const categoryLabels = useMemo(
     () => new Map<string, string>(Object.entries(strings.news.categories)),
@@ -32,11 +24,7 @@ export const NewsCategoryFilter = React.memo(function NewsCategoryFilter({
   if (availableCategories.length === 0) return null;
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.row}
-    >
+    <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-1">
       <Chip
         label={strings.news.categories.all}
         selected={selected === 'all'}
@@ -50,17 +38,6 @@ export const NewsCategoryFilter = React.memo(function NewsCategoryFilter({
           onPress={() => onSelect(cat)}
         />
       ))}
-    </ScrollView>
+    </div>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    row: {
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.xs,
-    },
-  });
-  return styles;
-}

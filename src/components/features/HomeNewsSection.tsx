@@ -1,12 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/components/ui/Icon';
 import { useStrings } from '@/content/useStrings';
 import type { NewsArticle } from '@/domain/news';
 import { useNewsBookmarks } from '@/hooks/useNewsBookmarks';
 import { useNewsFeed } from '@/hooks/useNewsFeed';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { safeOpenNewsUrl } from '@/utils/newsUrl';
 import { NewsCard } from './NewsCard';
@@ -14,15 +13,10 @@ import { NewsSkeleton } from './NewsSkeleton';
 
 const HOME_PREVIEW_COUNT = 3;
 
-/**
- * Compact "Latest Government News" preview section embedded on the mobile Home screen.
- * Intentionally hidden on Web (`Platform.OS === 'web'`).
- */
 export function HomeNewsSection() {
   const theme = useTheme();
   const strings = useStrings();
-  const router = useRouter();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const navigate = useNavigate();
   const feed = useNewsFeed();
   const bookmarks = useNewsBookmarks();
 
@@ -34,44 +28,48 @@ export function HomeNewsSection() {
   const handleOpenArticle = useCallback(
     (article: NewsArticle) => {
       void safeOpenNewsUrl(article.articleUrl).then((opened) => {
-        if (!opened) Alert.alert(strings.data.linkUnavailable);
+        if (!opened && typeof window !== 'undefined') window.alert(strings.data.linkUnavailable);
       });
     },
     [strings.data.linkUnavailable],
   );
 
-  if (Platform.OS === 'web') {
-    return null;
-  }
-
   return (
-    <View style={styles.sectionBlock}>
-      <View style={styles.headerRow}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>
-          {strings.news.homeSectionTitle}
-        </Text>
-        <Pressable
-          onPress={() => {
-            haptics.selection();
-            router.navigate('/(tabs)/news');
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={strings.news.viewAll}
-          style={({ pressed }) => [styles.viewAllBtn, pressed && styles.pressed]}
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2
+          className="flex-1 text-lg font-semibold"
+          style={{ color: theme.colors.textPrimary }}
         >
-          <Text maxFontSizeMultiplier={1.2} style={styles.viewAllText}>
-            {strings.news.viewAll}
-          </Text>
+          {strings.news.homeSectionTitle}
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            haptics.selection();
+            navigate('/news');
+          }}
+          aria-label={strings.news.viewAll}
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-0.5 pl-2 text-[13px] font-semibold transition-opacity hover:opacity-75"
+          style={{ color: theme.colors.actionPrimary }}
+        >
+          <span>{strings.news.viewAll}</span>
           <Icon name="ChevronRight" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-        </Pressable>
-      </View>
+        </button>
+      </div>
 
       {feed.isPending ? (
         <NewsSkeleton count={3} />
       ) : previewItems.length > 0 ? (
-        <View style={styles.listCard}>
+        <div
+          className="overflow-hidden rounded-3xl border"
+          style={{
+            backgroundColor: theme.colors.bgSurface,
+            borderColor: theme.colors.borderSubtle,
+          }}
+        >
           {previewItems.map((article, idx) => (
-            <View key={article.id}>
+            <div key={article.id}>
               <NewsCard
                 article={article}
                 variant="compact"
@@ -79,112 +77,46 @@ export function HomeNewsSection() {
                 onPress={handleOpenArticle}
                 onToggleBookmark={bookmarks.toggle}
               />
-              {idx < previewItems.length - 1 ? <View style={styles.divider} /> : null}
-            </View>
+              {idx < previewItems.length - 1 ? (
+                <div
+                  className="ml-3 h-px"
+                  style={{ backgroundColor: theme.colors.borderSubtle }}
+                />
+              ) : null}
+            </div>
           ))}
-        </View>
+        </div>
       ) : (
-        <Pressable
-          onPress={() => {
+        <button
+          type="button"
+          onClick={() => {
             haptics.selection();
-            router.navigate('/(tabs)/news');
+            navigate('/news');
           }}
-          accessibilityRole="button"
-          accessibilityLabel={strings.news.headerTitle}
-          style={({ pressed }) => [styles.fallbackCard, pressed && styles.pressed]}
+          aria-label={strings.news.headerTitle}
+          className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-3xl border p-4 text-left transition-opacity hover:opacity-85"
+          style={{
+            backgroundColor: theme.colors.bgSurface,
+            borderColor: theme.colors.borderSubtle,
+          }}
         >
-          <View style={styles.fallbackIconCircle}>
+          <div
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+            style={{ backgroundColor: theme.colors.brand100 }}
+          >
             <Icon name="Newspaper" size={theme.sizes.iconSm} color={theme.colors.actionPrimary} />
-          </View>
-          <View style={styles.fallbackCopy}>
-            <Text style={styles.fallbackTitle}>{strings.news.headerTitle}</Text>
-            <Text numberOfLines={2} style={styles.fallbackSubtitle}>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold" style={{ color: theme.colors.textPrimary }}>
+              {strings.news.headerTitle}
+            </p>
+            <p className="line-clamp-2 text-[12.5px]" style={{ color: theme.colors.textMuted }}>
               {strings.news.departmentAttribution}
-            </Text>
-          </View>
+            </p>
+          </div>
           <Icon name="ChevronRight" size={theme.sizes.iconSm} color={theme.colors.textMuted} />
-        </Pressable>
+        </button>
       )}
-    </View>
+    </section>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    sectionBlock: {
-      gap: theme.spacing.md,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
-    },
-    sectionTitle: {
-      ...theme.typography.screenTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-      flex: 1,
-    },
-    viewAllBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xxs,
-      minHeight: theme.spacing.tapMin,
-      paddingLeft: theme.spacing.sm,
-    },
-    viewAllText: {
-      ...theme.typography.agency,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.actionPrimary,
-    },
-    listCard: {
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      overflow: 'hidden',
-    },
-    divider: {
-      height: theme.border.hairline,
-      backgroundColor: theme.colors.borderSubtle,
-      marginLeft: theme.spacing.md,
-    },
-    fallbackCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.md,
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      padding: theme.spacing.lg,
-      minHeight: theme.spacing.tapMin + theme.spacing.lg,
-    },
-    fallbackIconCircle: {
-      width: theme.sizes.avatarSm,
-      height: theme.sizes.avatarSm,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.brand100,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    fallbackCopy: {
-      flex: 1,
-      gap: theme.spacing.xxs,
-    },
-    fallbackTitle: {
-      ...theme.typography.cardTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-    },
-    fallbackSubtitle: {
-      ...theme.typography.caption,
-      color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.72,
-    },
-  });
-  return styles;
 }

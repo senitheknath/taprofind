@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { contentSynchronizer } from '@/cache/contentSync';
 import { PUBLIC_CACHE_SCOPE } from '@/cache/persistentCache';
 import { isTransient, queryClient } from '@/cache/queryClient';
@@ -60,15 +59,20 @@ export function useContentSync() {
         );
       } catch (problem) { fail(problem); }
     };
-    if (!AppState.currentState || AppState.currentState === 'active') connect();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') connect();
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') connect();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') connect();
       else disconnect();
-    });
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     return () => {
       alive = false;
       disconnect();
-      subscription.remove();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
     };
   }, [activeUid, setupError, loading, attempt]);
   return {

@@ -1,7 +1,6 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React from 'react';
 import { useStrings } from '@/content/useStrings';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { LoadingState } from './LoadingState';
@@ -23,7 +22,6 @@ export function DataState({
 }) {
   const t = useStrings();
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   if (!loading && !error && !empty && !offline && !message) return null;
 
@@ -43,25 +41,41 @@ export function DataState({
           ? t.data.offline
           : t.data.empty);
 
+  const bg = isError
+    ? theme.colors.semanticDangerBg
+    : offline
+      ? theme.colors.brandBlueTint6
+      : theme.colors.bgInset;
+
+  const borderColor = isError
+    ? theme.colors.semanticDangerBorder
+    : offline
+      ? theme.colors.borderAccent
+      : theme.colors.borderSubtle;
+
   return (
-    <View
-      style={[
-        styles.box,
-        isError ? styles.errorBox : offline ? styles.offlineBox : styles.neutralBox,
-      ]}
-      accessibilityLiveRegion="polite"
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col gap-2.5 rounded-2xl border p-3.5"
+      style={{ backgroundColor: bg, borderColor }}
     >
       {loading ? (
         <LoadingState label={resolvedMessage} />
       ) : (
-        <View style={styles.row}>
+        <div className="flex items-center gap-2.5">
           <Icon
             name={isError ? 'Alert' : offline ? 'WifiOff' : 'Info'}
             size={theme.sizes.iconMd}
             color={isError ? theme.colors.semanticDanger : theme.colors.actionPrimary}
           />
-          <Text style={[styles.text, isError && styles.errorText]}>{resolvedMessage}</Text>
-        </View>
+          <p
+            className="flex-1 text-[13px] leading-5"
+            style={{ color: isError ? theme.colors.semanticDanger : theme.colors.textSecondary }}
+          >
+            {resolvedMessage}
+          </p>
+        </div>
       )}
       {isError && onRetry ? (
         <Button
@@ -74,43 +88,6 @@ export function DataState({
           }}
         />
       ) : null}
-    </View>
+    </div>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    box: {
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.border.hairline,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-    },
-    neutralBox: {
-      backgroundColor: theme.colors.bgInset,
-      borderColor: theme.colors.borderSubtle,
-    },
-    offlineBox: {
-      backgroundColor: theme.colors.brandBlueTint6,
-      borderColor: theme.colors.borderAccent,
-    },
-    errorBox: {
-      backgroundColor: theme.colors.semanticDangerBg,
-      borderColor: theme.colors.semanticDangerBorder,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-    },
-    text: {
-      ...theme.typography.footer,
-      color: theme.colors.textSecondary,
-      flex: 1,
-    },
-    errorText: {
-      color: theme.colors.semanticDanger,
-    },
-  });
-  return styles;
 }

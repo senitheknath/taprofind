@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react';
-import { Platform } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   readNewsBookmarks,
@@ -16,7 +15,7 @@ export const NEWS_BOOKMARKS_QUERY_KEY = ['news', 'bookmarks'] as const;
  * Synchronized across Home, Government News, and Saved News screens via TanStack Query.
  */
 export function useNewsBookmarks() {
-  const enabled = Platform.OS !== 'web';
+  const enabled = true;
 
   const query = useQuery<NewsArticle[]>({
     queryKey: NEWS_BOOKMARKS_QUERY_KEY,

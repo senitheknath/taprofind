@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useRouter } from 'expo-router';
+import { useNavigate } from 'react-router-dom';
 import { GUEST_SCOPE } from '@/cache/persistentCache';
 import { queryClient } from '@/cache/queryClient';
 import { rememberSearch } from '@/cache/recentSearches';
@@ -15,23 +15,33 @@ export function parseCitizenQuery(raw: string) {
 export function useCitizenSearch() {
   const { user, guest } = useAuth();
   const scope = user?.uid ?? (guest ? GUEST_SCOPE : undefined);
-  const router = useRouter();
+  const navigate = useNavigate();
 
-  const submitQuery = useCallback((raw: string) => {
-    const q = parseCitizenQuery(raw);
-    if (q && scope) {
-      void rememberSearch(scope, q)
-        .then(() => queryClient.invalidateQueries({ queryKey: [scope, 'recent'] }))
-        .catch(() => undefined);
-    }
-    return q;
-  }, [scope]);
+  const submitQuery = useCallback(
+    (raw: string) => {
+      const q = parseCitizenQuery(raw);
+      if (q && scope) {
+        void rememberSearch(scope, q)
+          .then(() => queryClient.invalidateQueries({ queryKey: [scope, 'recent'] }))
+          .catch(() => undefined);
+      }
+      return q;
+    },
+    [scope],
+  );
 
-  const openResults = useCallback((raw: string, type?: ServiceType | 'all') => {
-    const q = submitQuery(raw);
-    if (q) router.push({ pathname: '/search-results', params: type ? { q, type } : { q } });
-    return q;
-  }, [router, submitQuery]);
+  const openResults = useCallback(
+    (raw: string, type?: ServiceType | 'all') => {
+      const q = submitQuery(raw);
+      if (q) {
+        const params = new URLSearchParams({ q });
+        if (type) params.set('type', type);
+        navigate(`/search-results?${params.toString()}`);
+      }
+      return q;
+    },
+    [navigate, submitQuery],
+  );
 
   return { submitQuery, openResults };
 }

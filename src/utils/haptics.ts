@@ -1,28 +1,30 @@
-import { Platform } from 'react-native';
-import * as Haptics from 'expo-haptics';
-
 /**
- * Triggers subtle, platform-safe haptic feedback. Silently no-ops on web or unsupported devices.
+ * Subtle web haptic feedback helper (uses Vibration API when supported, silent no-op otherwise).
  */
+function vibrate(pattern: number | number[]): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported or blocked vibration calls.
+  }
+}
+
 export const haptics = {
   selection(): void {
-    if (Platform.OS === 'web') return;
-    void Haptics.selectionAsync().catch(() => undefined);
+    vibrate(8);
   },
   light(): void {
-    if (Platform.OS === 'web') return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    vibrate(10);
   },
   medium(): void {
-    if (Platform.OS === 'web') return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+    vibrate(18);
   },
   success(): void {
-    if (Platform.OS === 'web') return;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    vibrate([12, 40, 12]);
   },
   error(): void {
-    if (Platform.OS === 'web') return;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+    vibrate([20, 40, 20]);
   },
 };

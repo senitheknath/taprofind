@@ -1,5 +1,3 @@
-import { Linking } from 'react-native';
-
 export const ALLOWED_NEWS_HOSTS = [
   'news.lk',
   'www.news.lk',
@@ -102,10 +100,11 @@ export async function safeOpenNewsUrl(rawUrl: string): Promise<boolean> {
   const normalized = validateNewsArticleUrl(rawUrl);
   if (!normalized) return false;
   try {
-    const supported = await Linking.canOpenURL(normalized);
-    if (!supported) return false;
-    await Linking.openURL(normalized);
-    return true;
+    if (typeof window !== 'undefined') {
+      window.open(normalized, '_blank', 'noopener,noreferrer');
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

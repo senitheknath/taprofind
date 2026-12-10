@@ -1,8 +1,7 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React from 'react';
 import { useStrings } from '@/content/useStrings';
 import type { ServiceType } from '@/domain/types';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 
 export interface BadgeProps {
   type: ServiceType;
@@ -11,7 +10,6 @@ export interface BadgeProps {
 export const Badge = React.memo(function Badge({ type }: BadgeProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const label =
     type === 'form'
@@ -20,60 +18,31 @@ export const Badge = React.memo(function Badge({ type }: BadgeProps) {
         ? strings.search.badges.gazette
         : strings.search.badges.guide;
 
-  const containerVariantStyle =
+  const bg =
     type === 'form'
-      ? styles.formContainer
+      ? theme.colors.bgField
       : type === 'gazette'
-        ? styles.gazetteContainer
-        : styles.guideContainer;
+        ? theme.colors.brandBlueTint6
+        : theme.colors.brandBlueTint9;
 
-  const textVariantStyle =
-    type === 'form' ? styles.formText : type === 'gazette' ? styles.gazetteText : styles.guideText;
+  const borderColor = type === 'guide' ? theme.colors.borderAccent : theme.colors.borderSubtle;
+  const color =
+    type === 'form'
+      ? theme.colors.textPrimary
+      : type === 'gazette'
+        ? theme.colors.textSecondary
+        : theme.colors.textLink;
 
   return (
-    <View style={[styles.base, containerVariantStyle]}>
-      <Text maxFontSizeMultiplier={1.25} style={[styles.text, textVariantStyle]}>
-        {label}
-      </Text>
-    </View>
+    <span
+      className="inline-flex items-center self-start rounded-[6px] border px-2 py-0.5 text-xs font-semibold tracking-wide"
+      style={{
+        backgroundColor: bg,
+        borderColor,
+        color,
+      }}
+    >
+      {label}
+    </span>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    base: {
-      alignSelf: 'flex-start',
-      borderRadius: theme.radius.xs,
-      borderWidth: theme.border.hairline,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-    },
-    guideContainer: {
-      backgroundColor: theme.colors.brandBlueTint9,
-      borderColor: theme.colors.borderAccent,
-    },
-    formContainer: {
-      backgroundColor: theme.colors.bgField,
-      borderColor: theme.colors.borderSubtle,
-    },
-    gazetteContainer: {
-      backgroundColor: theme.colors.brandBlueTint6,
-      borderColor: theme.colors.borderSubtle,
-    },
-    text: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      letterSpacing: 0.4,
-    },
-    guideText: {
-      color: theme.colors.textLink,
-    },
-    formText: {
-      color: theme.colors.textPrimary,
-    },
-    gazetteText: {
-      color: theme.colors.textSecondary,
-    },
-  });
-  return styles;
-}

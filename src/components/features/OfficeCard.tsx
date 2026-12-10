@@ -1,11 +1,10 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
 import { isIsoDateString } from '@/domain/verification';
 import type { LocalizedContact } from '@/hooks/useContacts';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { isCallableNumber } from '@/utils/callNumber';
 import { haptics } from '@/utils/haptics';
 
@@ -17,10 +16,6 @@ export interface OfficeCardProps {
   onOpenWebsite: (office: LocalizedContact) => void;
 }
 
-/**
- * Government Office Branch card showing street address, visiting hours,
- * area badge, verified date, and direct Directions / Call / Website actions.
- */
 export const OfficeCard = React.memo(function OfficeCard({
   office,
   hideCallAction = false,
@@ -30,7 +25,6 @@ export const OfficeCard = React.memo(function OfficeCard({
 }: OfficeCardProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const canCall = !hideCallAction && isCallableNumber(office.value);
   const canOpenWeb = office.value.startsWith('https://');
@@ -40,204 +34,130 @@ export const OfficeCard = React.memo(function OfficeCard({
     : null;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View style={styles.iconCircle}>
+    <div
+      className="flex flex-col gap-3 rounded-3xl border p-4"
+      style={{
+        backgroundColor: theme.colors.bgSurface,
+        borderColor: theme.colors.borderSubtle,
+      }}
+    >
+      <div className="flex items-start gap-3">
+        <div
+          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ backgroundColor: theme.colors.brand100 }}
+        >
           <Icon name="MapPin" size={theme.sizes.iconSm} color={theme.colors.actionPrimary} />
-        </View>
-        <View style={styles.titleCol}>
-          <Text numberOfLines={2} style={styles.title}>
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3
+            className="line-clamp-2 text-base font-semibold leading-6"
+            style={{ color: theme.colors.textPrimary }}
+          >
             {office.label}
-          </Text>
-          <View style={styles.badgeRow}>
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
             {office.area ? (
-              <View style={styles.areaPill}>
-                <Text style={styles.areaText}>{office.area}</Text>
-              </View>
+              <span
+                className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                style={{
+                  backgroundColor: theme.colors.brandBlueTint9,
+                  color: theme.colors.actionPrimary,
+                }}
+              >
+                {office.area}
+              </span>
             ) : null}
-            {verifiedBadge ? <Text style={styles.verifiedText}>{verifiedBadge}</Text> : null}
-          </View>
-        </View>
-      </View>
+            {verifiedBadge ? (
+              <span className="text-xs" style={{ color: theme.colors.textMuted }}>
+                {verifiedBadge}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
-      <View style={styles.detailBlock}>
+      <div className="flex flex-col gap-1.5 pt-0.5">
         {office.address ? (
-          <View style={styles.detailRow}>
-            <Icon name="MapPin" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
-            <Text style={styles.detailText}>{office.address}</Text>
-          </View>
+          <div className="flex items-start gap-2">
+            <span className="mt-0.5 shrink-0">
+              <Icon name="MapPin" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
+            </span>
+            <p className="flex-1 text-[12.5px] leading-5" style={{ color: theme.colors.textSecondary }}>
+              {office.address}
+            </p>
+          </div>
         ) : null}
-        <View style={styles.detailRow}>
-          <Icon name="Clock" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
-          <Text style={office.hours ? styles.detailText : styles.mutedDetailText}>
+        <div className="flex items-start gap-2">
+          <span className="mt-0.5 shrink-0">
+            <Icon name="Clock" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
+          </span>
+          <p
+            className="flex-1 text-[12.5px] leading-5"
+            style={{ color: office.hours ? theme.colors.textSecondary : theme.colors.textMuted }}
+          >
             {office.hours || strings.contacts.hoursUnavailable}
-          </Text>
-        </View>
-      </View>
+          </p>
+        </div>
+      </div>
 
-      <View style={styles.actionRow}>
+      <div className="flex flex-wrap gap-2 pt-0.5">
         {canNavigate ? (
-          <Pressable
-            onPress={() => {
+          <button
+            type="button"
+            onClick={() => {
               haptics.medium();
               onDirections(office);
             }}
-            accessibilityRole="button"
-            accessibilityLabel={`${strings.contacts.directions} ${office.label}`}
-            style={({ pressed }) => [styles.primaryPill, pressed && styles.pressed]}
+            aria-label={`${strings.contacts.directions} ${office.label}`}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: theme.colors.actionPrimary,
+              color: theme.colors.textOnPrimary,
+            }}
           >
             <Icon name="ExternalLink" size={theme.sizes.iconXs} color={theme.colors.textOnPrimary} />
-            <Text style={styles.primaryPillText}>{strings.contacts.directions}</Text>
-          </Pressable>
+            <span>{strings.contacts.directions}</span>
+          </button>
         ) : null}
 
         {canCall ? (
-          <Pressable
-            onPress={() => {
+          <button
+            type="button"
+            onClick={() => {
               haptics.medium();
               onCall(office);
             }}
-            accessibilityRole="button"
-            accessibilityLabel={`${strings.contacts.callOffice} ${office.label} ${office.value}`}
-            style={({ pressed }) => [styles.secondaryPill, pressed && styles.pressed]}
+            aria-label={`${strings.contacts.callOffice} ${office.label} ${office.value}`}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tabular-nums transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: theme.colors.bgField,
+              color: theme.colors.actionPrimary,
+            }}
           >
             <Icon name="Phone" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-            <Text style={styles.secondaryPillText}>{office.value}</Text>
-          </Pressable>
+            <span>{office.value}</span>
+          </button>
         ) : null}
 
         {canOpenWeb ? (
-          <Pressable
-            onPress={() => {
+          <button
+            type="button"
+            onClick={() => {
               haptics.medium();
               onOpenWebsite(office);
             }}
-            accessibilityRole="button"
-            accessibilityLabel={`${strings.contacts.openWebsite} ${office.label}`}
-            style={({ pressed }) => [styles.secondaryPill, pressed && styles.pressed]}
+            aria-label={`${strings.contacts.openWebsite} ${office.label}`}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: theme.colors.bgField,
+              color: theme.colors.actionPrimary,
+            }}
           >
             <Icon name="Globe" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-            <Text style={styles.secondaryPillText}>{strings.contacts.openWebsite}</Text>
-          </Pressable>
+            <span>{strings.contacts.openWebsite}</span>
+          </button>
         ) : null}
-      </View>
-    </View>
+      </div>
+    </div>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    card: {
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: theme.spacing.md,
-    },
-    iconCircle: {
-      width: theme.sizes.avatarSm,
-      height: theme.sizes.avatarSm,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.brand100,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-      marginTop: 2,
-    },
-    titleCol: {
-      flex: 1,
-      minWidth: 0,
-      gap: theme.spacing.xs,
-    },
-    title: {
-      ...theme.typography.cardTitle,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textPrimary,
-    },
-    badgeRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-    },
-    areaPill: {
-      backgroundColor: theme.colors.brandBlueTint9,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
-    },
-    areaText: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.actionPrimary,
-    },
-    verifiedText: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-    },
-    detailBlock: {
-      gap: theme.spacing.xs,
-      paddingTop: theme.spacing.xxs,
-    },
-    detailRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: theme.spacing.sm,
-    },
-    detailText: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-      flex: 1,
-    },
-    mutedDetailText: {
-      ...theme.typography.caption,
-      color: theme.colors.textMuted,
-      flex: 1,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: theme.spacing.sm,
-      paddingTop: theme.spacing.xxs,
-    },
-    primaryPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.actionPrimary,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.md,
-      minHeight: theme.spacing.tapMin - theme.spacing.xs,
-    },
-    primaryPillText: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textOnPrimary,
-    },
-    secondaryPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.bgField,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.md,
-      minHeight: theme.spacing.tapMin - theme.spacing.xs,
-    },
-    secondaryPillText: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.actionPrimary,
-      fontVariant: ['tabular-nums'],
-    },
-    pressed: {
-      opacity: 0.72,
-    },
-  });
-  return styles;
-}

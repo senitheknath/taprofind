@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { webStorage as AsyncStorage } from './storage';
 import {
   NEWS_CACHE_SCHEMA_VERSION,
   newsArticleSchema,

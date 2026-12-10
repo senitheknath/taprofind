@@ -1,10 +1,8 @@
-import React, { useCallback, useMemo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useStrings } from '@/content/useStrings';
 import type { IconName } from '@/domain/types';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
@@ -18,31 +16,21 @@ export interface TabBarProps {
 interface TabItemConfig {
   key: Exclude<TabKey, 'search' | 'saved'>;
   icon: IconName;
-  route: '/(tabs)' | '/(tabs)/categories' | '/(tabs)/news' | '/(tabs)/contacts' | '/(tabs)/more';
+  route: '/' | '/categories' | '/news' | '/contacts' | '/more';
 }
 
-/**
- * Mobile: 5-tab bottom bar (Home · Guides · News · Contacts · Account).
- * Web: 4-tab bottom bar (Home · Guides · Contacts · Account) — News is mobile-only.
- */
 const ALL_TAB_ITEMS: TabItemConfig[] = [
-  { key: 'home', icon: 'Home', route: '/(tabs)' },
-  { key: 'categories', icon: 'BookOpen', route: '/(tabs)/categories' },
-  { key: 'news', icon: 'Newspaper', route: '/(tabs)/news' },
-  { key: 'contacts', icon: 'Building2', route: '/(tabs)/contacts' },
-  { key: 'more', icon: 'User', route: '/(tabs)/more' },
+  { key: 'home', icon: 'Home', route: '/' },
+  { key: 'categories', icon: 'BookOpen', route: '/categories' },
+  { key: 'news', icon: 'Newspaper', route: '/news' },
+  { key: 'contacts', icon: 'Building2', route: '/contacts' },
+  { key: 'more', icon: 'User', route: '/more' },
 ];
 
 export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: TabBarProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const router = useRouter();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const tabItems = useMemo(
-    () => (Platform.OS === 'web' ? ALL_TAB_ITEMS.filter((item) => item.key !== 'news') : ALL_TAB_ITEMS),
-    [],
-  );
+  const navigate = useNavigate();
 
   const getTabLabel = useCallback(
     (key: TabItemConfig['key']): string => {
@@ -69,26 +57,35 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
         onSelectTab(item.key);
         return;
       }
-      router.replace(item.route);
+      navigate(item.route);
     },
-    [onSelectTab, router],
+    [onSelectTab, navigate],
   );
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.safeArea}>
-      <View style={styles.bar} accessibilityRole="tablist">
-        {tabItems.map((item) => {
+    <nav
+      role="tablist"
+      aria-label="Primary navigation"
+      className="fixed right-0 bottom-0 left-0 z-30 w-full border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+      style={{
+        backgroundColor: theme.colors.bgSurface,
+        borderColor: theme.colors.borderSubtle,
+      }}
+    >
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-around px-2 pt-2 pb-1.5">
+        {ALL_TAB_ITEMS.map((item) => {
           const isActive = item.key === activeTab;
           const label = getTabLabel(item.key);
 
           return (
-            <Pressable
+            <button
               key={item.key}
-              onPress={() => handlePress(item)}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: isActive }}
-              style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
+              type="button"
+              role="tab"
+              aria-label={label}
+              aria-selected={isActive}
+              onClick={() => handlePress(item)}
+              className="flex min-h-[48px] min-w-[44px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl transition-opacity hover:opacity-80"
             >
               <Icon
                 name={item.icon}
@@ -96,57 +93,19 @@ export const TabBar = React.memo(function TabBar({ activeTab, onSelectTab }: Tab
                 color={isActive ? theme.colors.actionPrimary : theme.colors.tabInactive}
                 strokeWidth={isActive ? 2.1 : 1.6}
               />
-              <Text
-                maxFontSizeMultiplier={1.2}
-                numberOfLines={1}
-                style={[styles.label, isActive ? styles.activeLabel : styles.inactiveLabel]}
+              <span
+                className="truncate text-[11px] leading-4"
+                style={{
+                  color: isActive ? theme.colors.actionPrimary : theme.colors.tabInactive,
+                  fontWeight: isActive ? 600 : 500,
+                }}
               >
                 {label}
-              </Text>
-            </Pressable>
+              </span>
+            </button>
           );
         })}
-      </View>
-    </SafeAreaView>
+      </div>
+    </nav>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    safeArea: {
-      backgroundColor: theme.colors.bgSurface,
-      borderTopWidth: theme.border.hairline,
-      borderTopColor: theme.colors.borderSubtle,
-    },
-    bar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      paddingHorizontal: theme.spacing.sm,
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.xs,
-    },
-    tabButton: {
-      flex: 1,
-      minHeight: theme.spacing.tapMin + theme.spacing.xs,
-      minWidth: theme.spacing.tapMin,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: theme.spacing.xs,
-    },
-    label: {
-      ...theme.typography.tabLabel,
-    },
-    activeLabel: {
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.actionPrimary,
-    },
-    inactiveLabel: {
-      color: theme.colors.tabInactive,
-    },
-    pressed: {
-      opacity: 0.72,
-    },
-  });
-  return styles;
-}

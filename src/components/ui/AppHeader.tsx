@@ -1,8 +1,6 @@
-import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { type ReactNode } from 'react';
 import { useStrings } from '@/content/useStrings';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
@@ -17,10 +15,6 @@ export interface AppHeaderProps {
   children?: ReactNode;
 }
 
-/**
- * Clean Apple iOS + Uber top header with large left-aligned title mode or
- * compact navigation chrome with soft circular back controls.
- */
 export const AppHeader = React.memo(function AppHeader({
   title,
   subtitle,
@@ -33,133 +27,91 @@ export const AppHeader = React.memo(function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const isLarge = variant === 'large';
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, hairline && styles.safeAreaHairline]}>
-      <View style={styles.container}>
-        {(onBackPress || rightSlot || (!isLarge && (title || eyebrow || subtitle))) ? (
-          <View style={styles.topRow}>
+    <header
+      className={`sticky top-0 z-20 w-full ${hairline ? 'border-b' : ''}`}
+      style={{
+        backgroundColor: theme.colors.bgSurface,
+        borderColor: theme.colors.borderSubtle,
+      }}
+    >
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pt-3 pb-3">
+        {onBackPress || rightSlot || (!isLarge && (title || eyebrow || subtitle)) ? (
+          <div className="flex items-center gap-2.5">
             {onBackPress ? (
-              <Pressable
-                onPress={() => {
+              <button
+                type="button"
+                onClick={() => {
                   haptics.selection();
                   onBackPress();
                 }}
-                accessibilityRole="button"
-                accessibilityLabel={strings.common.backA11y}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                aria-label={strings.common.backA11y}
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
+                style={{ backgroundColor: theme.colors.bgField }}
               >
                 <Icon name="ChevronLeft" size={theme.sizes.iconLg} color={theme.colors.textPrimary} />
-              </Pressable>
+              </button>
             ) : null}
 
-            <View style={styles.titleGroup}>
+            <div className="min-w-0 flex-1">
               {!isLarge && eyebrow ? (
-                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.eyebrow}>
+                <p
+                  className="truncate text-xs font-semibold"
+                  style={{ color: theme.colors.textLink }}
+                >
                   {eyebrow}
-                </Text>
+                </p>
               ) : null}
               {!isLarge && title ? (
-                <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
+                <h1
+                  className="line-clamp-2"
+                  style={{ ...theme.typography.screenTitle, color: theme.colors.textPrimary }}
+                >
                   {title}
-                </Text>
+                </h1>
               ) : null}
               {!isLarge && subtitle ? (
-                <Text numberOfLines={2} style={styles.subtitle}>
+                <p
+                  className="line-clamp-2 text-[12.5px]"
+                  style={{ color: theme.colors.textMuted }}
+                >
                   {subtitle}
-                </Text>
+                </p>
               ) : null}
-            </View>
+            </div>
 
-            {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
-          </View>
+            {rightSlot ? <div className="flex shrink-0 items-center gap-1.5">{rightSlot}</div> : null}
+          </div>
         ) : null}
 
         {isLarge && title ? (
-          <View style={styles.largeTitleBlock}>
+          <div className="flex flex-col gap-0.5">
             {eyebrow ? (
-              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.eyebrow}>
+              <p
+                className="truncate text-xs font-semibold"
+                style={{ color: theme.colors.textLink }}
+              >
                 {eyebrow}
-              </Text>
+              </p>
             ) : null}
-            <Text accessibilityRole="header" numberOfLines={2} style={styles.largeTitle}>
+            <h1
+              className="line-clamp-2"
+              style={{ ...theme.typography.largeTitle, color: theme.colors.textPrimary }}
+            >
               {title}
-            </Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          </View>
+            </h1>
+            {subtitle ? (
+              <p className="text-[13px]" style={{ color: theme.colors.textMuted }}>
+                {subtitle}
+              </p>
+            ) : null}
+          </div>
         ) : null}
 
         {children}
-      </View>
-    </SafeAreaView>
+      </div>
+    </header>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    safeArea: {
-      width: '100%',
-      backgroundColor: theme.colors.bgSurface,
-    },
-    safeAreaHairline: {
-      borderBottomWidth: theme.border.hairline,
-      borderBottomColor: theme.colors.borderSubtle,
-    },
-    container: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.md,
-      gap: theme.spacing.md,
-    },
-    topRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-    },
-    iconButton: {
-      minWidth: theme.spacing.tapMin,
-      minHeight: theme.spacing.tapMin,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgField,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    titleGroup: {
-      flex: 1,
-      minWidth: 0,
-      gap: theme.spacing.xxs,
-    },
-    largeTitleBlock: {
-      gap: theme.spacing.xxs,
-    },
-    eyebrow: {
-      ...theme.typography.meta,
-      color: theme.colors.textLink,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-    },
-    title: {
-      ...theme.typography.screenTitle,
-      color: theme.colors.textPrimary,
-    },
-    largeTitle: {
-      ...theme.typography.largeTitle,
-      color: theme.colors.textPrimary,
-    },
-    subtitle: {
-      ...theme.typography.footer,
-      color: theme.colors.textMuted,
-    },
-    rightSlot: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexShrink: 0,
-      gap: theme.spacing.xs,
-    },
-    pressed: {
-      backgroundColor: theme.colors.bgHover,
-    },
-  });
-  return styles;
-}

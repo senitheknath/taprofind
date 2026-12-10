@@ -67,8 +67,12 @@ export const NEWS_CONFIG = Object.freeze({
  * Can be disabled via public build-time flags if stricter link-only mode is required.
  */
 export const NEWS_CONTENT_POLICY = Object.freeze({
-  allowImagePreviews: process.env.EXPO_PUBLIC_NEWS_ALLOW_IMAGE_PREVIEWS !== 'false',
-  allowDescriptionPreviews: process.env.EXPO_PUBLIC_NEWS_ALLOW_DESCRIPTION_PREVIEWS !== 'false',
+  allowImagePreviews:
+    import.meta.env.VITE_NEWS_ALLOW_IMAGE_PREVIEWS !== 'false' &&
+    import.meta.env.EXPO_PUBLIC_NEWS_ALLOW_IMAGE_PREVIEWS !== 'false',
+  allowDescriptionPreviews:
+    import.meta.env.VITE_NEWS_ALLOW_DESCRIPTION_PREVIEWS !== 'false' &&
+    import.meta.env.EXPO_PUBLIC_NEWS_ALLOW_DESCRIPTION_PREVIEWS !== 'false',
 });
 
 export interface NewsFeedEndpoint {

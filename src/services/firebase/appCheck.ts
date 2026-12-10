@@ -1,10 +1,25 @@
+import type { FirebaseApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { env } from '@/config/env';
+
+const initializedApps = new WeakSet<FirebaseApp>();
+
 /**
- * Native Firebase App Check integration point (Play Integrity on Android, App Attest on iOS).
- *
- * `@react-native-firebase/app-check` is intentionally not bundled until Play Integrity / App Attest
- * registration and signed-build verification are completed in the Firebase Console.
- * See `FIREBASE_IMPLEMENTATION.md` for the phased rollout guide.
+ * Activates Firebase App Check on Web using reCAPTCHA v3 (Spark-compatible) when a public
+ * site key is configured. Safely no-ops when unconfigured so dev, tests, and un-enforced
+ * environments continue operating without blocking legitimate clients.
  */
-export function ensureNativeAppCheck(): boolean {
-  return false;
+export function ensureWebAppCheck(app: FirebaseApp): boolean {
+  if (!env.appCheckWebSiteKey || initializedApps.has(app)) return false;
+  if (typeof window === 'undefined') return false;
+  if (import.meta.env.DEV && env.appCheckDebug) {
+    (globalThis as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+      true;
+  }
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(env.appCheckWebSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+  initializedApps.add(app);
+  return true;
 }

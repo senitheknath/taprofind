@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import React from 'react';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Chip } from './Chip';
 import { Icon } from './Icon';
@@ -22,10 +21,6 @@ export interface FilterTableBarProps<T extends string = string> {
   summaryText?: string;
 }
 
-/**
- * Beautiful UI Filter Table Header: horizontally scrollable live-filter status pills,
- * optional sortable header pill, and compact tabular count readout.
- */
 export function FilterTableBar<T extends string = string>({
   filters,
   selectedKey,
@@ -36,15 +31,10 @@ export function FilterTableBar<T extends string = string>({
   summaryText,
 }: FilterTableBarProps<T>) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsScroll}
-      >
+    <div className="flex flex-col gap-1.5">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-0.5">
         {filters.map((filter) => (
           <Chip
             key={filter.key}
@@ -56,94 +46,39 @@ export function FilterTableBar<T extends string = string>({
           />
         ))}
         {sortLabel && onToggleSort ? (
-          <Pressable
-            onPress={() => {
+          <button
+            type="button"
+            onClick={() => {
               haptics.selection();
               onToggleSort();
             }}
-            accessibilityRole="button"
-            accessibilityLabel={sortLabel}
-            accessibilityState={{ selected: sortActive }}
-            style={({ pressed }) => [
-              styles.sortPill,
-              sortActive && styles.sortPillActive,
-              pressed && styles.pressed,
-            ]}
+            aria-label={sortLabel}
+            aria-pressed={sortActive}
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12.5px] whitespace-nowrap transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: sortActive ? theme.colors.brandBlueTint9 : theme.colors.bgField,
+              borderColor: sortActive ? theme.colors.borderAccent : theme.colors.borderSubtle,
+              color: sortActive ? theme.colors.textLink : theme.colors.textSecondary,
+              fontWeight: sortActive ? 600 : 400,
+            }}
           >
             <Icon
               name="Sliders"
               size={theme.sizes.iconXs}
               color={sortActive ? theme.colors.textLink : theme.colors.textSecondary}
             />
-            <Text
-              maxFontSizeMultiplier={1.2}
-              style={[styles.sortText, sortActive && styles.sortTextActive]}
-            >
-              {sortLabel}
-            </Text>
-          </Pressable>
+            <span>{sortLabel}</span>
+          </button>
         ) : null}
-      </ScrollView>
+      </div>
 
       {summaryText ? (
-        <View style={styles.summaryRow}>
-          <Text maxFontSizeMultiplier={1.25} style={styles.summaryText}>
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-medium tabular-nums" style={{ color: theme.colors.textMuted }}>
             {summaryText}
-          </Text>
-        </View>
+          </p>
+        </div>
       ) : null}
-    </View>
+    </div>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    container: {
-      gap: theme.spacing.xs,
-    },
-    chipsScroll: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-    },
-    sortPill: {
-      minHeight: theme.spacing.tapMin,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      borderRadius: theme.radius.pill,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      backgroundColor: theme.colors.bgField,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-    },
-    sortPillActive: {
-      backgroundColor: theme.colors.brandBlueTint9,
-      borderColor: theme.colors.borderAccent,
-    },
-    sortText: {
-      ...theme.typography.footer,
-      color: theme.colors.textSecondary,
-    },
-    sortTextActive: {
-      color: theme.colors.textLink,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-    },
-    summaryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    summaryText: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-      fontVariant: ['tabular-nums'],
-    },
-    pressed: {
-      opacity: 0.8,
-    },
-  });
-  return styles;
 }

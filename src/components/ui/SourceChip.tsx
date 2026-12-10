@@ -1,7 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback } from 'react';
 import { useStrings } from '@/content/useStrings';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { safeOpenUrl } from '@/utils/safeOpenUrl';
 import { Icon } from './Icon';
@@ -17,8 +16,6 @@ export const SourceChip = React.memo(function SourceChip({
 }: SourceChipProps) {
   const theme = useTheme();
   const strings = useStrings();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
   const label = `${strings.search.sourcePrefix} ${sourceDomain}`;
 
   const handlePress = useCallback(() => {
@@ -28,63 +25,40 @@ export const SourceChip = React.memo(function SourceChip({
     }
   }, [sourceUrl]);
 
+  const pill = (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
+      style={{
+        backgroundColor: theme.colors.bgInset,
+        borderColor: theme.colors.borderSubtle,
+        color: theme.colors.textLink,
+      }}
+    >
+      <Icon name="Shield" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
+      <span>{label}</span>
+      {sourceUrl ? (
+        <Icon name="ArrowUpRight" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
+      ) : null}
+    </span>
+  );
+
   if (!sourceUrl) {
     return (
-      <View style={styles.pill} accessible accessibilityLabel={label}>
-        <Icon name="Shield" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-        <Text maxFontSizeMultiplier={1.25} style={styles.label}>
-          {label}
-        </Text>
-      </View>
+      <span aria-label={label} className="inline-flex self-start">
+        {pill}
+      </span>
     );
   }
 
   return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.touchTarget, pressed && styles.pressed]}
+    <button
+      type="button"
+      role="link"
+      aria-label={label}
+      onClick={handlePress}
+      className="inline-flex min-h-[44px] cursor-pointer items-center self-start transition-opacity hover:opacity-75"
     >
-      <View style={styles.pill}>
-        <Icon name="Shield" size={theme.sizes.iconXs} color={theme.colors.actionPrimary} />
-        <Text maxFontSizeMultiplier={1.25} style={styles.label}>
-          {label}
-        </Text>
-        <Icon name="ArrowUpRight" size={theme.sizes.iconXs} color={theme.colors.textMuted} />
-      </View>
-    </Pressable>
+      {pill}
+    </button>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    touchTarget: {
-      minHeight: theme.spacing.tapMin,
-      minWidth: theme.spacing.tapMin,
-      justifyContent: 'center',
-      alignSelf: 'flex-start',
-    },
-    pill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.bgInset,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-    },
-    label: {
-      ...theme.typography.meta,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-      color: theme.colors.textLink,
-    },
-    pressed: {
-      opacity: 0.75,
-    },
-  });
-  return styles;
-}

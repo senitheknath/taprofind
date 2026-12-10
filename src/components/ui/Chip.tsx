@@ -1,14 +1,6 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import React from 'react';
 import type { IconName } from '@/domain/types';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 import { Icon } from './Icon';
 
@@ -27,12 +19,6 @@ export interface ChipProps {
   testID?: string;
 }
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-
-/**
- * Full-pill chip supporting flat white/ink filter states and pastel semantic pairs
- * (success, warning, danger, brand, neutral) with >=44px touch targets when interactive.
- */
 export const Chip = React.memo(function Chip({
   label,
   selected = false,
@@ -46,226 +32,108 @@ export const Chip = React.memo(function Chip({
   testID,
 }: ChipProps) {
   const theme = useTheme();
-  const reducedMotion = useReducedMotion();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const scale = useSharedValue(1);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-  }));
-
-  const handlePressIn = () => {
-    if (!onPress || reducedMotion) return;
-    scale.set(
-      withTiming(theme.motion.pressScale, {
-        duration: theme.motion.duration.press,
-        easing: EASE_OUT,
-      }),
-    );
-  };
-
-  const handlePressOut = () => {
-    if (reducedMotion) return;
-    scale.set(withTiming(1, { duration: theme.motion.duration.fast, easing: EASE_OUT }));
-  };
-
-  const handlePress = () => {
-    if (!onPress) return;
-    haptics.selection();
-    onPress();
-  };
-
-  const pillVariantStyle =
+  const bg =
     tone === 'success'
-      ? styles.successPill
+      ? theme.colors.semanticSuccessBg
       : tone === 'warning'
-        ? styles.warningPill
+        ? theme.colors.semanticWarningBg
         : tone === 'danger'
-          ? styles.dangerPill
+          ? theme.colors.semanticDangerBg
           : tone === 'brand'
-            ? styles.softPill
-            : tone === 'neutral'
-              ? styles.popularPill
-              : variant === 'popular'
-                ? styles.popularPill
-                : variant === 'soft'
-                  ? styles.softPill
-                  : selected
-                    ? styles.selectedFilterPill
-                    : styles.unselectedFilterPill;
+            ? theme.colors.brand100
+            : tone === 'neutral' || variant === 'popular'
+              ? theme.colors.bgField
+              : variant === 'soft'
+                ? theme.colors.brand100
+                : selected
+                  ? theme.colors.actionPrimary
+                  : theme.colors.bgSurface;
 
-  const textVariantStyle =
+  const borderColor =
+    !tone && variant === 'filter' && selected
+      ? theme.colors.actionPrimary
+      : theme.colors.borderSubtle;
+
+  const textColor =
     tone === 'success'
-      ? styles.successText
+      ? theme.colors.semanticSuccess
       : tone === 'warning'
-        ? styles.warningText
+        ? theme.colors.semanticWarning
         : tone === 'danger'
-          ? styles.dangerText
-          : tone === 'brand'
-            ? styles.softText
-            : tone === 'neutral'
-              ? styles.popularText
-              : variant === 'popular'
-                ? styles.popularText
-                : variant === 'soft'
-                  ? styles.softText
-                  : selected
-                    ? styles.selectedFilterText
-                    : styles.unselectedFilterText;
+          ? theme.colors.semanticDanger
+          : tone === 'brand' || variant === 'soft'
+            ? theme.colors.textLink
+            : tone === 'neutral' || variant === 'popular'
+              ? theme.colors.textPrimary
+              : selected
+                ? theme.colors.textOnPrimary
+                : theme.colors.textPrimary;
 
-  const dotStyle =
+  const dotColor =
     dotTone === 'danger'
-      ? styles.dotDanger
+      ? theme.colors.semanticDanger
       : dotTone === 'primary'
-        ? styles.dotPrimary
-        : styles.dotNeutral;
-
-  const iconColor =
-    selected && !tone && variant === 'filter'
-      ? theme.colors.textOnPrimary
-      : tone === 'brand' || variant === 'soft'
         ? theme.colors.actionPrimary
-        : theme.colors.textPrimary;
+        : theme.colors.textMuted;
 
-  const pillContent = (
-    <View style={[styles.pillBase, pillVariantStyle]}>
-      {iconName ? <Icon name={iconName} size={theme.sizes.iconSm} color={iconColor} /> : null}
-      {dotTone ? <View style={[styles.dot, dotStyle]} /> : null}
-      <Text maxFontSizeMultiplier={1.25} numberOfLines={1} style={[styles.labelBase, textVariantStyle]}>
-        {label}
-      </Text>
-      {typeof count === 'number' ? (
-        <View style={[styles.countChip, selected && styles.countChipSelected]}>
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={[styles.countText, selected && styles.countTextSelected]}
-          >
-            {count}
-          </Text>
-        </View>
+  const inner = (
+    <span
+      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border px-4 py-2 text-[13.5px] leading-5 whitespace-nowrap"
+      style={{
+        backgroundColor: bg,
+        borderColor,
+        color: textColor,
+        fontWeight: selected && !tone && variant === 'filter' ? 600 : 500,
+      }}
+    >
+      {iconName ? (
+        <span className="inline-flex shrink-0 items-center justify-center">
+          <Icon name={iconName} size={theme.sizes.iconSm} color={textColor} />
+        </span>
       ) : null}
-    </View>
+      {dotTone ? (
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: dotColor }}
+        />
+      ) : null}
+      <span className="whitespace-nowrap">{label}</span>
+      {typeof count === 'number' ? (
+        <span
+          className="shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums"
+          style={{
+            backgroundColor: selected ? theme.colors.bgHeroDarkSoft : theme.colors.bgField,
+            color: selected ? theme.colors.textOnDark : theme.colors.textMuted,
+          }}
+        >
+          {count}
+        </span>
+      ) : null}
+    </span>
   );
 
   if (!onPress) {
-    return <View testID={testID}>{pillContent}</View>;
+    return (
+      <span data-testid={testID} className="inline-flex shrink-0">
+        {inner}
+      </span>
+    );
   }
 
   return (
-    <Animated.View style={animatedStyle}>
-      <Pressable
-        onPress={handlePress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ selected }}
-        style={styles.touchTarget}
-      >
-        {pillContent}
-      </Pressable>
-    </Animated.View>
+    <button
+      type="button"
+      data-testid={testID}
+      aria-label={accessibilityLabel ?? label}
+      aria-pressed={selected}
+      onClick={() => {
+        haptics.selection();
+        onPress();
+      }}
+      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center transition-transform duration-150 hover:brightness-[0.98] active:scale-[0.97]"
+    >
+      {inner}
+    </button>
   );
 });
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    touchTarget: {
-      minHeight: theme.spacing.tapMin,
-      minWidth: theme.spacing.tapMin,
-      justifyContent: 'center',
-    },
-    pillBase: {
-      flexDirection: 'row',
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.sm + theme.spacing.xxs,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: theme.spacing.sm,
-    },
-    selectedFilterPill: {
-      backgroundColor: theme.colors.actionPrimary,
-      borderColor: theme.colors.actionPrimary,
-    },
-    unselectedFilterPill: {
-      backgroundColor: theme.colors.bgSurface,
-      borderColor: theme.colors.borderSubtle,
-    },
-    softPill: {
-      backgroundColor: theme.colors.brand100,
-    },
-    popularPill: {
-      backgroundColor: theme.colors.bgField,
-    },
-    successPill: {
-      backgroundColor: theme.colors.semanticSuccessBg,
-    },
-    warningPill: {
-      backgroundColor: theme.colors.semanticWarningBg,
-    },
-    dangerPill: {
-      backgroundColor: theme.colors.semanticDangerBg,
-    },
-    dot: {
-      width: theme.sizes.dotSm,
-      height: theme.sizes.dotSm,
-      borderRadius: theme.radius.pill,
-    },
-    dotPrimary: {
-      backgroundColor: theme.colors.actionPrimary,
-    },
-    dotNeutral: {
-      backgroundColor: theme.colors.textMuted,
-    },
-    dotDanger: {
-      backgroundColor: theme.colors.semanticDanger,
-    },
-    labelBase: {
-      ...theme.typography.agency,
-    },
-    selectedFilterText: {
-      color: theme.colors.textOnPrimary,
-      fontFamily: theme.fontFamilies.headingSemiBold,
-    },
-    unselectedFilterText: {
-      color: theme.colors.textPrimary,
-    },
-    softText: {
-      color: theme.colors.textLink,
-    },
-    popularText: {
-      color: theme.colors.textPrimary,
-    },
-    successText: {
-      color: theme.colors.semanticSuccess,
-    },
-    warningText: {
-      color: theme.colors.semanticWarning,
-    },
-    dangerText: {
-      color: theme.colors.semanticDanger,
-    },
-    countChip: {
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.bgField,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-    },
-    countChipSelected: {
-      backgroundColor: theme.colors.bgHeroDarkSoft,
-    },
-    countText: {
-      ...theme.typography.meta,
-      color: theme.colors.textMuted,
-      fontVariant: ['tabular-nums'],
-    },
-    countTextSelected: {
-      color: theme.colors.textOnDark,
-    },
-  });
-  return styles;
-}

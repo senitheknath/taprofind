@@ -1,7 +1,7 @@
 export interface OperationEstimate { serverRequests: number; documentsRead: number; writes: number; deletes: number; cacheHits: number }
 const totals = new Map<string, OperationEstimate>();
 export function recordOperation(key: string, delta: Partial<OperationEstimate>) {
-  if (!__DEV__) return;
+  if (!import.meta.env.DEV) return;
   const count = totals.get(key) ?? { serverRequests: 0, documentsRead: 0, writes: 0, deletes: 0, cacheHits: 0 };
   count.serverRequests += delta.serverRequests ?? 0;
   count.documentsRead += delta.documentsRead ?? 0;

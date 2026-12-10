@@ -1,61 +1,40 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useTheme, type Theme } from '@/theme/useTheme';
+import { useTheme } from '@/theme/useTheme';
 
 const ROWS = [0, 1, 2, 3, 4] as const;
 
 export function NewsSkeleton({ count = 5 }: { count?: number }) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const items = ROWS.slice(0, Math.max(1, Math.min(count, ROWS.length)));
 
   return (
-    <View style={styles.container}>
+    <div
+      className="overflow-hidden rounded-3xl border"
+      style={{
+        backgroundColor: theme.colors.bgSurface,
+        borderColor: theme.colors.borderSubtle,
+      }}
+    >
       {items.map((idx) => (
-        <View key={idx}>
-          <View style={styles.row}>
-            <Skeleton width={92} height={92} rounded="md" />
-            <View style={styles.textCol}>
+        <div key={idx}>
+          <div className="flex items-start gap-3 px-4 py-3">
+            <Skeleton width={92} height={92} rounded="md" className="shrink-0" />
+            <div className="flex flex-1 flex-col gap-2 pt-0.5">
               <Skeleton width="92%" height={16} />
               <Skeleton width="74%" height={16} />
               <Skeleton width="86%" height={12} />
               <Skeleton width="42%" height={12} />
-            </View>
-          </View>
-          {idx < items.length - 1 ? <View style={styles.divider} /> : null}
-        </View>
+            </div>
+          </div>
+          {idx < items.length - 1 ? (
+            <div
+              className="ml-4 h-px"
+              style={{ backgroundColor: theme.colors.borderSubtle }}
+            />
+          ) : null}
+        </div>
       ))}
-    </View>
+    </div>
   );
-}
-
-function createStyles(theme: Theme) {
-  const styles = StyleSheet.create({
-    container: {
-      backgroundColor: theme.colors.bgSurface,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.border.hairline,
-      borderColor: theme.colors.borderSubtle,
-      overflow: 'hidden',
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: theme.spacing.md,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-    },
-    textCol: {
-      flex: 1,
-      gap: theme.spacing.xs,
-      paddingTop: theme.spacing.xxs,
-    },
-    divider: {
-      height: theme.border.hairline,
-      backgroundColor: theme.colors.borderSubtle,
-      marginLeft: theme.spacing.lg,
-    },
-  });
-  return styles;
 }

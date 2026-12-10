@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { webStorage } from '@/cache/storage';
 import type { LanguageCode } from '@/domain/types';
 import type { ThemeMode } from '@/theme/tokens';
 
@@ -45,7 +45,7 @@ export const usePreferencesStore = create<PreferencesState>()(
     }),
     {
       name: 'slic-ui-preferences-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => webStorage),
       partialize: (state) => ({
         selectedLanguage: state.selectedLanguage,
         themeMode: state.themeMode,

@@ -49,7 +49,7 @@ import {
   User,
   WifiOff,
   X,
-} from 'lucide-react-native';
+} from 'lucide-react';
 import type { IconName } from '@/domain/types';
 import { useTheme } from '@/theme/useTheme';
 
