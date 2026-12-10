@@ -1,0 +1,15 @@
+{
+  "name": "Taprofind",
+  "short_name": "Taprofind",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#00629B",
+  "background_color": "#F7F9FB",
+  "icons": [
+    {
+      "src": "/brand/main_blue.png",
+      "sizes": "584x584",
+      "type": "image/png"
+    }
+  ]
+}
