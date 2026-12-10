@@ -21,8 +21,8 @@ import { Icon } from '@/components/ui/Icon';
 import { formatString } from '@/content/format';
 import { useStrings } from '@/content/useStrings';
 import {
+  getNewsEdition,
   NEWS_CONFIG,
-  NEWS_EDITIONS,
   type NewsArticle,
   type NewsCategoryKey,
   type NewsLanguage,
@@ -137,7 +137,7 @@ function NativeNewsFeedScreen() {
   );
 
   const handleOpenOfficialPortal = useCallback(() => {
-    const targetUrl = NEWS_EDITIONS[activeLanguage].homeUrl;
+    const targetUrl = getNewsEdition(activeLanguage).homeUrl;
     void safeOpenNewsUrl(targetUrl).then((opened) => {
       if (!opened) Alert.alert(strings.data.linkUnavailable);
     });

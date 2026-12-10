@@ -29,7 +29,7 @@ const ALL_TAB_ITEMS: TabItemConfig[] = [
   { key: 'home', icon: 'Home', route: '/(tabs)' },
   { key: 'categories', icon: 'BookOpen', route: '/(tabs)/categories' },
   { key: 'news', icon: 'Newspaper', route: '/(tabs)/news' },
-  { key: 'contacts', icon: 'Phone', route: '/(tabs)/contacts' },
+  { key: 'contacts', icon: 'Building2', route: '/(tabs)/contacts' },
   { key: 'more', icon: 'User', route: '/(tabs)/more' },
 ];
 

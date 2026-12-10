@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 import { isNewsCacheStale, readNewsCache, writeNewsCache } from '@/cache/newsCache';
 import {
+  getNewsEdition,
   NEWS_CONFIG,
   NEWS_CONTENT_POLICY,
-  NEWS_EDITIONS,
   type NewsArticle,
   type NewsFeedResult,
   type NewsLanguage,
@@ -187,7 +187,7 @@ async function fetchRemoteEdition(
   etag: string | null;
   lastModified: string | null;
 }> {
-  const edition = NEWS_EDITIONS[language];
+  const edition = getNewsEdition(language);
   const primaryFeed = edition.rssFeeds[0];
   if (!primaryFeed) {
     return { status: 'ok', articles: [], etag: null, lastModified: null };
@@ -248,23 +248,21 @@ async function fetchRemoteEdition(
   }
 
   // Enrich RSS articles with official News.lk homepage thumbnails when available (no per-article fetches).
+  let enriched = collected;
   if (homeOutcome && !homeOutcome.antiBot && homeOutcome.body) {
     const extracted = extractNewsHtmlMetadata(homeOutcome.body, language, edition.baseUrl);
-    for (let i = 0; i < collected.length; i += 1) {
-      const current = collected[i];
-      if (!current || current.imageUrl) continue;
+    enriched = collected.map((current) => {
+      if (current.imageUrl) return current;
       const key = current.articleUrl.toLowerCase().replace(/\/+$/, '');
       const thumb = extracted.thumbnailsByUrl.get(key);
-      if (thumb) {
-        collected[i] = { ...current, imageUrl: thumb };
-      }
-    }
-    if (collected.length === 0 && extracted.articles.length > 0) {
-      collected.push(...extracted.articles);
+      return thumb ? { ...current, imageUrl: thumb } : current;
+    });
+    if (enriched.length === 0 && extracted.articles.length > 0) {
+      enriched = [...extracted.articles];
     }
   }
 
-  const merged = applyContentPolicy(deduplicateAndSortArticles(collected)).slice(
+  const merged = applyContentPolicy(deduplicateAndSortArticles(enriched)).slice(
     0,
     NEWS_CONFIG.maxCachedArticlesPerLanguage,
   );

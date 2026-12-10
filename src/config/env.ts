@@ -10,6 +10,11 @@ export const env = Object.freeze({
   messagingSenderId: (process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '').trim(),
   appCheckWebSiteKey: (process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_WEB_SITE_KEY ?? '').trim(),
   appCheckDebug: __DEV__ && process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_DEBUG === 'true',
+  aiProjectId: (process.env.EXPO_PUBLIC_AI_FIREBASE_PROJECT_ID ?? '').trim(),
+  aiApiKey: (process.env.EXPO_PUBLIC_AI_FIREBASE_API_KEY ?? '').trim(),
+  aiAppId: (process.env.EXPO_PUBLIC_AI_FIREBASE_APP_ID ?? '').trim(),
+  aiMessagingSenderId: (process.env.EXPO_PUBLIC_AI_FIREBASE_MESSAGING_SENDER_ID ?? '').trim(),
+  aiStorageBucket: (process.env.EXPO_PUBLIC_AI_FIREBASE_STORAGE_BUCKET ?? '').trim(),
 });
 export function configurationError(): string | null {
   if (Platform.OS === 'web') return env.projectId && env.webApiKey && env.webAuthDomain && env.webAppId

@@ -52,7 +52,8 @@ export type IconName =
   | 'CreditCard'
   | 'Sun'
   | 'Moon'
-  | 'Newspaper';
+  | 'Newspaper'
+  | 'Building2';
 
 export interface CategoryFilterChip {
   id: string;

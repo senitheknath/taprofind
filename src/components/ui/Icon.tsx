@@ -7,6 +7,7 @@ import {
   Bookmark,
   BookOpen,
   Briefcase,
+  Building2,
   Car,
   Check,
   ChevronDown,
@@ -171,5 +172,7 @@ export const Icon = React.memo(function Icon({
       return <Moon size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
     case 'Newspaper':
       return <Newspaper size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
+    case 'Building2':
+      return <Building2 size={size} color={resolvedColor} strokeWidth={strokeWidth} />;
   }
 });

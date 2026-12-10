@@ -24,6 +24,11 @@ export const NewsCategoryFilter = React.memo(function NewsCategoryFilter({
   const strings = useStrings();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const categoryLabels = useMemo(
+    () => new Map<string, string>(Object.entries(strings.news.categories)),
+    [strings.news.categories],
+  );
+
   if (availableCategories.length === 0) return null;
 
   return (
@@ -40,7 +45,7 @@ export const NewsCategoryFilter = React.memo(function NewsCategoryFilter({
       {availableCategories.map((cat) => (
         <Chip
           key={cat}
-          label={strings.news.categories[cat]}
+          label={categoryLabels.get(cat) ?? cat}
           selected={selected === cat}
           onPress={() => onSelect(cat)}
         />

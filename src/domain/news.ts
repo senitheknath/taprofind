@@ -131,6 +131,18 @@ export const NEWS_EDITIONS: Readonly<Record<NewsLanguage, NewsEditionConfig>> = 
   },
 });
 
+export function getNewsEdition(language: NewsLanguage): NewsEditionConfig {
+  switch (language) {
+    case 'si':
+      return NEWS_EDITIONS.si;
+    case 'ta':
+      return NEWS_EDITIONS.ta;
+    case 'en':
+    default:
+      return NEWS_EDITIONS.en;
+  }
+}
+
 export const newsLanguageSchema = z.enum(['en', 'si', 'ta']);
 
 export const newsCategoryKeySchema = z.enum([

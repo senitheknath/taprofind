@@ -1,10 +1,20 @@
 {
-  "projects": {},
+  "projects": {
+    "default": "taprofind-web",
+    "ai": "taprofindai"
+  },
   "targets": {
     "taprofind-web": {
       "hosting": {
         "citizen": [
           "taprofind-citizen"
+        ]
+      }
+    },
+    "taprofindai": {
+      "hosting": {
+        "citizen": [
+          "taprofindai"
         ]
       }
     }

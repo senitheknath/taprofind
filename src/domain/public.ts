@@ -71,16 +71,34 @@ const optionalLocalized = z.object({
   si: text(600).default(''),
   ta: text(600).default(''),
 });
+export const contactGeoSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
 export const contactSchema = z.object({
   id: idSchema,
   type: text(40).default('phone'),
-  agency_id: text(96).default(''),
+  agency_id: text(96).nullable().default(''),
   label: optionalLocalized,
   value: text(200).default(''),
   hours: text(200).default(''),
   address: optionalLocalized.optional(),
+  geo: contactGeoSchema.nullable().optional(),
+  maps_url: text(2048).default(''),
   status: z.literal('active'),
   last_verified: text(32).default(''),
+});
+export const agencySchema = z.object({
+  id: idSchema,
+  name: optionalLocalized,
+  website: text(2048).default(''),
+  hotline: text(80).default(''),
+  email: text(200).default(''),
+  hours: text(200).default(''),
+  address: optionalLocalized.optional(),
+  geo: contactGeoSchema.nullable().optional(),
+  maps_url: text(2048).default(''),
+  status: z.literal('active'),
 });
 export type Bootstrap = z.infer<typeof bootstrapSchema>;
 export type CatalogEntry = z.infer<typeof catalogSchema>;
@@ -88,6 +106,7 @@ export type GuideDetail = z.infer<typeof guideSchema>;
 export type SavedEntry = z.infer<typeof savedSchema>;
 export type FeedbackInput = z.infer<typeof feedbackInputSchema>;
 export type ContactEntry = z.infer<typeof contactSchema>;
+export type AgencyEntry = z.infer<typeof agencySchema>;
 export interface Resource<T> { data: T; offline: boolean; syncedAt: number }
 export interface Cursor { value: string | number; id: string }
 export interface Page<T> { items: T[]; nextCursor: Cursor | null }

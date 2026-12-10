@@ -5,21 +5,34 @@ import {
   validateNewsImageUrl,
 } from './newsUrl';
 
-const NAMED_ENTITIES: Readonly<Record<string, string>> = Object.freeze({
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-  ndash: '–',
-  mdash: '—',
-  lsquo: '‘',
-  rsquo: '’',
-  ldquo: '“',
-  rdquo: '”',
-  hellip: '…',
-});
+const NAMED_ENTITIES = new Map<string, string>([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', ' '],
+  ['ndash', '–'],
+  ['mdash', '—'],
+  ['lsquo', '‘'],
+  ['rsquo', '’'],
+  ['ldquo', '“'],
+  ['rdquo', '”'],
+  ['hellip', '…'],
+]);
+
+const TAG_PATTERNS = new Map<string, RegExp>([
+  ['title', /<title\b[^>]*>([\s\S]*?)<\/title>/i],
+  ['link', /<link\b[^>]*>([\s\S]*?)<\/link>/i],
+  ['description', /<description\b[^>]*>([\s\S]*?)<\/description>/i],
+  ['summary', /<summary\b[^>]*>([\s\S]*?)<\/summary>/i],
+  ['content:encoded', /<content:encoded\b[^>]*>([\s\S]*?)<\/content:encoded>/i],
+  ['pubDate', /<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i],
+  ['published', /<published\b[^>]*>([\s\S]*?)<\/published>/i],
+  ['updated', /<updated\b[^>]*>([\s\S]*?)<\/updated>/i],
+  ['dc:date', /<dc:date\b[^>]*>([\s\S]*?)<\/dc:date>/i],
+  ['category', /<category\b[^>]*>([\s\S]*?)<\/category>/i],
+]);
 
 export function decodeHtmlEntities(input: string): string {
   if (!input) return '';
@@ -37,9 +50,7 @@ export function decodeHtmlEntities(input: string): string {
         ? String.fromCodePoint(code)
         : match;
     }
-    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, lower)
-      ? (NAMED_ENTITIES[lower] ?? match)
-      : match;
+    return NAMED_ENTITIES.get(lower) ?? match;
   });
 }
 
@@ -124,7 +135,8 @@ function unwrapCdata(raw: string): string {
 }
 
 function extractTagContent(block: string, tagName: string): string | null {
-  const pattern = new RegExp(`<${tagName}\\b[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const pattern = TAG_PATTERNS.get(tagName);
+  if (!pattern) return null;
   const match = pattern.exec(block);
   if (!match?.[1]) return null;
   return unwrapCdata(match[1]);
@@ -187,9 +199,21 @@ export function parseNewsRssXml(xml: string, options: ParseFeedOptions): NewsArt
   if (!xml || typeof xml !== 'string') return [];
 
   // Strip DTD/ENTITY declarations defensively so external entities are never processed.
-  const sanitized = xml
-    .replace(/<!DOCTYPE\b[^>]*(\[[\s\S]*?\])?>/gi, '')
-    .replace(/<!ENTITY\b[^>]*>/gi, '');
+  let sanitized = xml;
+  const doctypeStart = sanitized.search(/<!DOCTYPE\b/i);
+  if (doctypeStart !== -1) {
+    const bracketOpen = sanitized.indexOf('[', doctypeStart);
+    const simpleEnd = sanitized.indexOf('>', doctypeStart);
+    if (bracketOpen !== -1 && (simpleEnd === -1 || bracketOpen < simpleEnd)) {
+      const bracketClose = sanitized.indexOf(']>', bracketOpen);
+      if (bracketClose !== -1) {
+        sanitized = sanitized.slice(0, doctypeStart) + sanitized.slice(bracketClose + 2);
+      }
+    } else if (simpleEnd !== -1) {
+      sanitized = sanitized.slice(0, doctypeStart) + sanitized.slice(simpleEnd + 1);
+    }
+  }
+  sanitized = sanitized.replace(/<!ENTITY\b[^>]*>/gi, '');
 
   const isRss = /<item\b/i.test(sanitized);
   const isAtom = !isRss && /<entry\b/i.test(sanitized);

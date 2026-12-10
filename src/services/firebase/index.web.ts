@@ -7,10 +7,18 @@ import { ensureWebAppCheck } from './appCheck.web';
 export function firebaseClients() {
   const problem = configurationError();
   if (problem) throw new Error(problem);
-  const app = getApps().length ? getApp() : initializeApp({
-    apiKey: env.webApiKey, authDomain: env.webAuthDomain, projectId: env.projectId,
-    appId: env.webAppId, messagingSenderId: env.messagingSenderId,
-  });
+  const hasDefaultApp = getApps().some(
+    (candidate) => !candidate.name || candidate.name === '[DEFAULT]',
+  );
+  const app = hasDefaultApp
+    ? getApp()
+    : initializeApp({
+        apiKey: env.webApiKey,
+        authDomain: env.webAuthDomain,
+        projectId: env.projectId,
+        appId: env.webAppId,
+        messagingSenderId: env.messagingSenderId,
+      });
   if (app.options.projectId !== env.projectId || app.options.appId !== env.webAppId) throw new Error('Firebase citizen web configuration does not match.');
   ensureWebAppCheck(app);
   // The account-scoped TTL disk cache owns browser offline content. Firebase uses memory,

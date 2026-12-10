@@ -1,5 +1,7 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { AskAiOverlay } from '@/components/features/AskAiOverlay';
 import { TabBar, type TabKey } from '@/components/ui/TabBar';
 
 function routeNameToTabKey(routeName: string | undefined): TabKey {
@@ -44,33 +46,42 @@ function tabKeyToRouteName(key: TabKey): string {
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, animation: 'none' }}
-      tabBar={({ state, navigateToTab }) => {
-        const currentRoute = state.routes.at(state.index)?.name;
-        const activeTab = routeNameToTabKey(currentRoute);
+    <View style={styles.container}>
+      <Tabs
+        screenOptions={{ headerShown: false, animation: 'none' }}
+        tabBar={({ state, navigateToTab }) => {
+          const currentRoute = state.routes.at(state.index)?.name;
+          const activeTab = routeNameToTabKey(currentRoute);
 
-        return (
-          <TabBar
-            activeTab={activeTab}
-            onSelectTab={(tab) => {
-              const targetName = tabKeyToRouteName(tab);
-              const targetRoute = state.routes.find((route) => route.name === targetName);
-              if (targetRoute) {
-                navigateToTab(targetRoute.key);
-              }
-            }}
-          />
-        );
-      }}
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="search" />
-      <Tabs.Screen name="categories" />
-      <Tabs.Screen name="news" />
-      <Tabs.Screen name="contacts" />
-      <Tabs.Screen name="saved" />
-      <Tabs.Screen name="more" />
-    </Tabs>
+          return (
+            <TabBar
+              activeTab={activeTab}
+              onSelectTab={(tab) => {
+                const targetName = tabKeyToRouteName(tab);
+                const targetRoute = state.routes.find((route) => route.name === targetName);
+                if (targetRoute) {
+                  navigateToTab(targetRoute.key);
+                }
+              }}
+            />
+          );
+        }}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="search" />
+        <Tabs.Screen name="categories" />
+        <Tabs.Screen name="news" />
+        <Tabs.Screen name="contacts" />
+        <Tabs.Screen name="saved" />
+        <Tabs.Screen name="more" />
+      </Tabs>
+      <AskAiOverlay />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});

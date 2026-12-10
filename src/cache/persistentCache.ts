@@ -74,5 +74,6 @@ export async function invalidatePublicContent(uid: string) {
     invalidateDisk(uid, 'publicCatalog:'),
     invalidateDisk(uid, 'publicGuideDetails:'),
     invalidateDisk(uid, 'contacts:'),
+    invalidateDisk(uid, 'agencies:'),
   ]);
 }
