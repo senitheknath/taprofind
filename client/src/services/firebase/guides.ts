@@ -146,6 +146,7 @@ export async function createGuide(input: Guide) {
     ...guide.lifecycle,
     status: "draft",
     created_by: actor.name,
+    creator_uid: actor.uid,
     updated_by: actor.name,
     created_at: now,
     updated_at: now,
@@ -247,6 +248,7 @@ export async function updateGuide(
     guide.lifecycle = {
       ...guide.lifecycle,
       created_by: previous.created_by,
+      creator_uid: previous.creator_uid,
       created_at: previous.created_at,
       first_published_at: previous.first_published_at,
       approved_by: previous.approved_by,

@@ -228,6 +228,7 @@ export type BlockOrderItem = z.infer<typeof BlockOrderItemSchema>;
 const LifecycleSchema = z.object({
   status: LifecycleStatusSchema.default('draft'),
   created_by: z.string().default(''),
+  creator_uid: z.string().min(1).optional(),
   updated_by: z.string().default(''),
   created_at: z.string().default(''),
   updated_at: z.string().default(''),
