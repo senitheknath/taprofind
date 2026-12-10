@@ -1,57 +1,74 @@
 # Taprofind Admin Dashboard
 
-Staff console for editing, reviewing, and publishing citizen service guides. It includes an interactive guide preview, shared records, media, and reports.
+**The staff workspace for preparing and publishing Sri Lankan public-service guides.**
 
-## Local development
+[Open the live staff sign-in](https://taprofind-web.web.app/) · [See the citizen app](https://taprofind-citizen.web.app/) · [Project overview](https://github.com/senitheknath/taprofind/blob/main/README.md)
 
-Run these commands from the admin dashboard checkout with Node.js and npm installed.
+## From draft to citizen guide
 
-```sh
+| Stage | What staff can do |
+| --- | --- |
+| **Draft** | Enter application steps, documents, fees, and links to the official sources. Reuse shared agency and contact records. |
+| **Preview** | Check the guide in its citizen-facing layout and inspect its English, Sinhala, and Tamil versions before publication. |
+| **Review** | Submit a draft for review and use the Reviews queue to handle pending content. |
+| **Publish** | Publish an approved guide and update the public data consumed by the citizen apps. |
+
+The live dashboard requires an authorized staff account. For a judge walkthrough, show one prepared draft, its citizen preview, and its review status. Use the emulator for a test publication.
+
+## Run locally
+
+Use a current Node.js LTS release and npm. Clone the dashboard branch. Set up the [publication dependency](#publication-dependency) beside this checkout to resolve the shared publisher during client builds.
+
+~~~sh
+git clone --branch features/admin-dashboard --single-branch https://github.com/senitheknath/taprofind.git taprofind-admin-dashboard
+cd taprofind-admin-dashboard
 npm ci
 npm run admin:setup
 npm run dev
-```
+~~~
 
-Run `admin:setup` only when creating the first local admin account. It prompts for the user ID and password and stores a password hash in the private data directory. Keep that directory outside the web root. Set `TAPROFIND_DATA_DIR` to point at a different private directory.
+Open [localhost:5173](http://localhost:5173/). Vite proxies API and media requests to Express on port `3001`. Run `admin:setup` when creating the first local administrator. It prompts for a user ID and password and stores a password hash in a private data directory. You can set `TAPROFIND_DATA_DIR` to point to that directory.
 
-Vite serves the React dashboard on port 5173 and proxies `/api` and `/media` to Express on port 3001. Run `npm test`, `npm run lint`, and `npm run build` to check this mode.
+### Publication dependency
 
-## Firebase and Spark
+The dashboard resolves `@publication` to `../data-base/scripts/lib/dashboard-publication.mjs`. Provide the matching publisher checkout at that location, including `dashboard-publication.d.mts`, with its dependencies installed. The shared module uses `citizen-publisher.mjs`, `public-content.mjs`, and `@noble/hashes`. The dashboard branch alone is insufficient for a Firebase build because this shared publisher lives outside it.
 
-The Firebase build uses the existing staff username and password. It checks the staff profile in Firestore and uses the publisher from the sibling `data-base` checkout. Keep that checkout beside this one and run `npm ci` in both directories before building. The citizen app keeps its Google sign-in.
+### Test the Firebase workflow locally
 
-Start the local Auth and Firestore emulators from the database checkout.
+Start the Auth and Firestore emulators from the publisher checkout with a configured Firebase emulator project.
 
-```sh
+~~~sh
 firebase emulators:start --only auth,firestore --project demo-taprofind
-```
+~~~
 
-From the admin checkout, run `npm run dev:firebase-emulator`. This mode uses the demo project on ports 9099 and 8085. Seed an emulator-only password account, active staff profile, citizen bootstrap, and official reference records to check publishing.
+From the dashboard checkout, run `npm run dev:firebase-emulator`. Seed an emulator-only password account, an active staff profile, citizen bootstrap data, and the reference records required by the test guide. Exercise the draft, review, and publish workflow there.
 
-### Deploy the dashboard
+## Verify and deploy
 
-Run these commands from the admin checkout with the Firebase CLI signed in.
-
-```sh
+~~~sh
+npm test
+npm run lint
 npm run build:firebase
+~~~
+
+For a Firebase build, set the public `VITE_FIREBASE_*` configuration from [`.env.example`](.env.example) in `client/.env.local` or in the build environment. Firebase Auth handles staff sign-in, and Firestore provides the staff profile and permissions.
+
+With the Firebase CLI signed in to an authorized account, preview the `dist/client` output on a Hosting channel.
+
+~~~sh
 firebase hosting:channel:deploy admin-preview --only admin --project taprofind-web --expires 7d --no-authorized-domains
-```
+~~~
 
-Open the preview URL and verify staff sign-in, the guide list, and Reviews. The preview uses the production Firebase project, so use the emulator for test edits and publications. After checking the preview, promote its exact Hosting release.
+Check the preview’s login page and, with staff access, the guide list and Reviews. The preview connects to the configured Firebase project, so use the emulator for test edits and publications. Promote the verified Hosting release to production.
 
-```sh
+~~~sh
 firebase hosting:clone taprofind-web:admin-preview taprofind-web:live --project taprofind-web
-```
+~~~
 
-Hosting takes `dist/client` from the Firebase build. Keep source code, local credentials, dependencies, and private data outside the hosting directory. A Hosting release can be rolled back from the Firebase Hosting console.
+## Where to look in the code
 
-Publishing writes the editorial guide, citizen projections, and content signal together. See [Citizen content operations](../data-base/MOBILE_CONTENT.md). The Firebase dashboard accepts public HTTPS image links and requires no Cloud Functions or Cloud Storage. Unlink reference records and images from their guides before deleting them in Firebase mode. Monitor usage against [Firestore quotas](https://firebase.google.com/docs/firestore/quotas).
-
-## Project branches
-
-| Branch | Purpose |
+| Path | Responsibility |
 | --- | --- |
-| `features/admin-dashboard` | Editable React dashboard and Express API |
-| `main` | Compiled Firebase dashboard |
-| `features/data-base` | Firestore rules, indexes, publisher, and migration tools |
-| `features/frontend` | Citizen web and mobile apps |
+| [`client/src`](client/src/) | React dashboard, editor, and Firebase integration |
+| [`server/src`](server/src/) | Express API and local data operations |
+| [`shared/src`](shared/src/) | Guide schemas and shared types |
