@@ -6,7 +6,6 @@ import {
   GuideSchema,
   SourceSchema,
   createId,
-  fuzzyMatchScore,
   isSafeIdentifier,
   isSafeSlug,
   normalizeNfcDeep,
@@ -21,96 +20,21 @@ import {
 } from '../../shared/src/index';
 import { moveFileToTrash, readJsonFile, resolveInsideRoot, writeJsonAtomic } from './atomicFs';
 import { buildDataPaths, type DataPaths } from './paths';
+import { buildReportsPayload, searchSnapshot } from './storage/reports';
+import { listTrashItems, purgeTrashEntry, restoreTrashEntry } from './storage/trash';
+import {
+  HttpError,
+  type ActivityLogEntry,
+  type CollectionName,
+  type EntityTypeMap,
+  type MediaAssetInfo,
+  type ReportsPayload,
+  type StoredRecord,
+  type TrashItemRecord,
+  type UsageEntry,
+} from './storage/types';
 
-export type CollectionName = 'contacts' | 'agencies' | 'documents' | 'sources';
-
-type EntityTypeMap = {
-  contacts: Contact;
-  agencies: Agency;
-  documents: RequiredDocument;
-  sources: SourceRef;
-};
-
-interface UsageEntry {
-  id: string;
-  slug: string;
-  title: string;
-  status: string;
-}
-
-interface StoredRecord<T> {
-  item: T;
-  revision: string;
-}
-
-interface MediaAssetInfo {
-  filename: string;
-  asset: string;
-  url: string;
-  size: number;
-  updated_at: string;
-  used_in_count: number;
-  used_in_guides: UsageEntry[];
-}
-
-interface ActivityLogEntry {
-  id: string;
-  action:
-    | 'uploaded'
-    | 'created'
-    | 'updated'
-    | 'approved'
-    | 'published'
-    | 'restored'
-    | 'archived'
-    | 'deleted';
-  entity_type: 'guide' | 'media' | 'contact' | 'agency' | 'document' | 'source';
-  entity_id: string;
-  title: string;
-  detail: string;
-  uploaded_by: string;
-  role: UserRole;
-  timestamp: string;
-}
-
-interface ReportsPayload {
-  generated_at: string;
-  uploads_activity: ActivityLogEntry[];
-  missing_translations: Array<{
-    id: string;
-    slug: string;
-    title: string;
-    si_status: string;
-    ta_status: string;
-  }>;
-  stale_contacts: Array<{
-    id: string;
-    label: string;
-    type: string;
-    value: string;
-    last_verified: string;
-    days_since_verified: number | null;
-  }>;
-  orphaned_items: {
-    documents: Array<{ id: string; name: string }>;
-    contacts: Array<{ id: string; label: string; type: string }>;
-    agencies: Array<{ id: string; name: string }>;
-    sources: Array<{ id: string; title: string }>;
-  };
-}
-
-export class HttpError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly details?: unknown;
-
-  constructor(status: number, code: string, message: string, details?: unknown) {
-    super(message);
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+export { HttpError, type CollectionName, type TrashItemRecord };
 
 export class FileStorage {
   readonly paths: DataPaths;
@@ -1141,83 +1065,11 @@ export class FileStorage {
       this.listCollection('documents'),
       this.listCollection('sources'),
     ]);
-
-    const matchList = <T>(
-      rows: T[],
-      getFields: (r: T) => string[],
-      mapResult: (r: T, score: number) => unknown,
-    ) =>
-      rows
-        .map((r) => ({ r, score: fuzzyMatchScore(query, getFields(r)) }))
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((x) => mapResult(x.r, x.score));
-
-    return {
-      guides: matchList(
-        guides,
-        (g) => [
-          g.item.slug,
-          g.item.service_name,
-          g.item.locales['en-LK'].title,
-          g.item.locales['en-LK'].summary,
-          ...g.item.locales['en-LK'].search_terms,
-          g.item.locales['si-LK'].title,
-          ...g.item.locales['si-LK'].search_terms,
-          g.item.locales['ta-LK'].title,
-          ...g.item.locales['ta-LK'].search_terms,
-        ],
-        (g, score) => ({
-          id: g.item.id,
-          slug: g.item.slug,
-          title: g.item.locales['en-LK'].title || g.item.service_name || g.item.slug,
-          category: g.item.category,
-          status: g.item.lifecycle.status,
-          score,
-        }),
-      ),
-      contacts: matchList(
-        contacts,
-        (c) => [
-          c.item.label.en,
-          c.item.label.si,
-          c.item.label.ta,
-          c.item.value,
-          c.item.address.en,
-          c.item.address.si,
-          c.item.address.ta,
-        ],
-        (c, score) => ({ ...c.item, score }),
-      ),
-      agencies: matchList(
-        agencies,
-        (a) => [a.item.name.en, a.item.name.si, a.item.name.ta, a.item.hotline, a.item.website],
-        (a, score) => ({ ...a.item, score }),
-      ),
-      documents: matchList(
-        documents,
-        (d) => [
-          d.item.name.en,
-          d.item.name.si,
-          d.item.name.ta,
-          d.item.where_to_get.en,
-          d.item.description.en,
-        ],
-        (d, score) => ({ ...d.item, score }),
-      ),
-      sources: matchList(
-        sources,
-        (s) => [s.item.title, s.item.url, s.item.type],
-        (s, score) => ({ ...s.item, score }),
-      ),
-    };
+    return searchSnapshot({ guides, contacts, agencies, documents, sources }, query);
   }
 
   async generateReports(): Promise<ReportsPayload> {
     await this.ensureInitialized();
-    const today = new Date().toISOString().slice(0, 10);
-    const todayMs = Date.parse(`${today}T00:00:00Z`);
-
     const [guides, contacts, agencies, documents, sources, uploads_activity] = await Promise.all([
       this.listGuides(),
       this.listCollection('contacts'),
@@ -1226,83 +1078,39 @@ export class FileStorage {
       this.listCollection('sources'),
       this.listActivity(),
     ]);
-
-    const missing_translations: ReportsPayload['missing_translations'] = [];
-
-    const usedDocIds = new Set<string>();
-    const usedContactIds = new Set<string>();
-    const usedAgencyIds = new Set<string>();
-    const usedSourceIds = new Set<string>();
-
-    for (const { item: g } of guides) {
-      const title = g.locales['en-LK'].title || g.service_name || g.slug;
-      g.documents.forEach((d) => usedDocIds.add(d.document_id));
-      g.agency_ids.forEach((id) => usedAgencyIds.add(id));
-      g.sources.forEach((id) => usedSourceIds.add(id));
-      (g.contact_ids ?? []).forEach((id) => usedContactIds.add(id));
-      g.steps.forEach((s) => s.contact_ids.forEach((id) => usedContactIds.add(id)));
-
-      const siMissing = g.locales['si-LK'].status === 'missing' || !g.locales['si-LK'].title.trim();
-      const taMissing = g.locales['ta-LK'].status === 'missing' || !g.locales['ta-LK'].title.trim();
-      if (siMissing || taMissing) {
-        missing_translations.push({
-          id: g.id,
-          slug: g.slug,
-          title,
-          si_status: g.locales['si-LK'].status,
-          ta_status: g.locales['ta-LK'].status,
-        });
-      }
-
-    }
-
-    const stale_contacts: ReportsPayload['stale_contacts'] = [];
-    for (const { item: c } of contacts) {
-      if (c.status === 'archived') continue;
-      if (!c.last_verified) {
-        stale_contacts.push({
-          id: c.id,
-          label: c.label.en,
-          type: c.type,
-          value: c.value,
-          last_verified: '',
-          days_since_verified: null,
-        });
-      } else {
-        const verMs = Date.parse(`${c.last_verified}T00:00:00Z`);
-        const days = Math.round((todayMs - verMs) / (1000 * 60 * 60 * 24));
-        if (days > 180) {
-          stale_contacts.push({
-            id: c.id,
-            label: c.label.en,
-            type: c.type,
-            value: c.value,
-            last_verified: c.last_verified,
-            days_since_verified: days,
-          });
-        }
-      }
-    }
-
-    return {
-      generated_at: new Date().toISOString(),
+    return buildReportsPayload(
+      { guides, contacts, agencies, documents, sources },
       uploads_activity,
-      missing_translations,
-      stale_contacts,
-      orphaned_items: {
-        documents: documents
-          .filter((d) => d.item.status !== 'archived' && !usedDocIds.has(d.item.id))
-          .map((d) => ({ id: d.item.id, name: d.item.name.en })),
-        contacts: contacts
-          .filter((c) => c.item.status !== 'archived' && !usedContactIds.has(c.item.id))
-          .map((c) => ({ id: c.item.id, label: c.item.label.en, type: c.item.type })),
-        agencies: agencies
-          .filter((a) => a.item.status !== 'archived' && !usedAgencyIds.has(a.item.id))
-          .map((a) => ({ id: a.item.id, name: a.item.name.en })),
-        sources: sources
-          .filter((s) => s.item.status !== 'archived' && !usedSourceIds.has(s.item.id))
-          .map((s) => ({ id: s.item.id, title: s.item.title })),
-      },
+    );
+  }
+
+  private get trashDeps() {
+    return {
+      paths: this.paths,
+      ensureInitialized: () => this.ensureInitialized(),
+      rebuildIndex: () => this.rebuildIndex(),
+      recordActivity: (entry: Omit<ActivityLogEntry, 'id' | 'timestamp'>) =>
+        this.recordActivity(entry),
     };
+  }
+
+  async listTrash(): Promise<TrashItemRecord[]> {
+    return listTrashItems(this.trashDeps);
+  }
+
+  async restoreTrashItem(
+    trashId: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): Promise<{ ok: true; restored_as: string }> {
+    return restoreTrashEntry(this.trashDeps, trashId, actorName, actorRole);
+  }
+
+  async permanentlyDeleteTrashItem(
+    trashId: string,
+    actorName: string,
+    actorRole: UserRole,
+  ): Promise<{ ok: true }> {
+    return purgeTrashEntry(this.trashDeps, trashId, actorName, actorRole);
   }
 }

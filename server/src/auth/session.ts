@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Request, Response } from 'express';
 import type { UserRole } from '../../../shared/src/index';
 
@@ -16,6 +18,11 @@ interface SessionRecord {
   expiresAt: number;
 }
 
+interface PersistedSessionsFile {
+  version: 1;
+  sessions: Record<string, SessionRecord>;
+}
+
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 }
@@ -23,9 +30,72 @@ function hashToken(token: string): string {
 export class SessionStore {
   private readonly sessions = new Map<string, SessionRecord>();
   private readonly ttlMs: number;
+  private readonly persistPath: string | null;
 
-  constructor(ttlMs = DEFAULT_SESSION_TTL_MS) {
+  constructor(ttlMs = DEFAULT_SESSION_TTL_MS, persistPath?: string) {
     this.ttlMs = ttlMs;
+    this.persistPath = persistPath ? path.resolve(persistPath) : null;
+    if (this.persistPath) {
+      this.loadFromDisk();
+    }
+  }
+
+  private loadFromDisk(): void {
+    if (!this.persistPath) return;
+    try {
+      const raw = fs.readFileSync(this.persistPath, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<PersistedSessionsFile>;
+      if (!parsed || typeof parsed !== 'object' || !parsed.sessions) return;
+      const now = Date.now();
+      for (const [key, record] of Object.entries(parsed.sessions)) {
+        if (
+          record &&
+          typeof record.expiresAt === 'number' &&
+          record.expiresAt > now &&
+          record.user &&
+          typeof record.user.username === 'string' &&
+          typeof record.user.name === 'string' &&
+          typeof record.user.role === 'string'
+        ) {
+          this.sessions.set(key, record);
+        }
+      }
+    } catch {
+      // Missing or corrupt session file starts clean
+    }
+  }
+
+  private saveToDisk(): void {
+    if (!this.persistPath) return;
+    const now = Date.now();
+    const active: Record<string, SessionRecord> = {};
+    for (const [key, record] of this.sessions) {
+      if (record.expiresAt > now) {
+        active[key] = record;
+      }
+    }
+    const payload: PersistedSessionsFile = { version: 1, sessions: active };
+    const dir = path.dirname(this.persistPath);
+    const tempPath = path.join(
+      dir,
+      `.${path.basename(this.persistPath)}.tmp.${process.pid}.${Date.now()}.${Math.random()
+        .toString(36)
+        .slice(2, 8)}`,
+    );
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(tempPath, `${JSON.stringify(payload, null, 2)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+      fs.renameSync(tempPath, this.persistPath);
+    } catch {
+      try {
+        fs.unlinkSync(tempPath);
+      } catch {
+        // ignore cleanup failure
+      }
+    }
   }
 
   create(user: SessionUser): { token: string; expiresAt: number } {
@@ -33,6 +103,7 @@ export class SessionStore {
     const token = crypto.randomBytes(32).toString('base64url');
     const expiresAt = Date.now() + this.ttlMs;
     this.sessions.set(hashToken(token), { user, expiresAt });
+    this.saveToDisk();
     return { token, expiresAt };
   }
 
@@ -52,6 +123,7 @@ export class SessionStore {
     if (!record) return null;
     if (Date.now() >= record.expiresAt) {
       this.sessions.delete(key);
+      this.saveToDisk();
       return null;
     }
     return record.user;
@@ -59,7 +131,9 @@ export class SessionStore {
 
   destroy(token: string): void {
     if (!token) return;
-    this.sessions.delete(hashToken(token));
+    if (this.sessions.delete(hashToken(token))) {
+      this.saveToDisk();
+    }
   }
 }
 

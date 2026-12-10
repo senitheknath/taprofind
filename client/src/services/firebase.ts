@@ -25,29 +25,48 @@ import { UserRoleSchema, type UserRole } from "@shared/index";
 import { ApiError, type ActorIdentity } from "./api";
 import { usesFirebaseEmulator } from "./backendMode";
 
+function resolveFirebaseEnv(key: string, fallback: string): string {
+  const env = import.meta.env as Record<string, string | undefined>;
+  const value = env[key]?.trim();
+  if (value) return value;
+  if (env.VITE_FIREBASE_REQUIRE_ENV === "true") {
+    throw new Error(
+      `Missing required Firebase environment variable "${key}" while VITE_FIREBASE_REQUIRE_ENV=true.`,
+    );
+  }
+  return fallback;
+}
+
 export const firebaseConfig = usesFirebaseEmulator
   ? {
       apiKey: "demo-taprofind",
       projectId: "demo-taprofind",
     }
   : {
-      apiKey:
-        import.meta.env.VITE_FIREBASE_API_KEY ||
+      apiKey: resolveFirebaseEnv(
+        "VITE_FIREBASE_API_KEY",
         "AIzaSyC-XbkFzis6Src3IxG-MhMw8tS-jd32sTY",
-      authDomain:
-        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+      ),
+      authDomain: resolveFirebaseEnv(
+        "VITE_FIREBASE_AUTH_DOMAIN",
         "taprofind-web.firebaseapp.com",
-      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "taprofind-web",
-      appId:
-        import.meta.env.VITE_FIREBASE_APP_ID ||
+      ),
+      projectId: resolveFirebaseEnv(
+        "VITE_FIREBASE_PROJECT_ID",
+        "taprofind-web",
+      ),
+      appId: resolveFirebaseEnv(
+        "VITE_FIREBASE_APP_ID",
         "1:952217747658:web:11ae5e108b43421cb67433",
+      ),
     };
 
 export const app = initializeApp(firebaseConfig, "taprofind-admin");
 
-const appCheckSiteKey =
-  import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY ||
-  "6LfQJUMuAAAAAE9c1Men1Mpy1sUMol-I-1FcRXWa";
+const appCheckSiteKey = resolveFirebaseEnv(
+  "VITE_FIREBASE_APP_CHECK_SITE_KEY",
+  "6LfQJUMuAAAAAE9c1Men1Mpy1sUMol-I-1FcRXWa",
+);
 
 function createAppCheck(): AppCheck | null {
   if (usesFirebaseEmulator || typeof window === "undefined" || !appCheckSiteKey) {

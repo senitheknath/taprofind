@@ -11,7 +11,6 @@ import {
   Image,
   Link2,
   LogOut,
-  Phone,
   Search,
   Settings,
   Trash2,
@@ -35,7 +34,6 @@ const coreNav: NavItem[] = [
 ];
 
 const libraryNav: NavItem[] = [
-  { to: "/contacts", label: "nav.contacts", icon: Phone },
   { to: "/agencies", label: "nav.agencies", icon: Building2 },
   { to: "/documents", label: "nav.documents", icon: FileCheck2 },
   { to: "/sources", label: "nav.sources", icon: Link2 },

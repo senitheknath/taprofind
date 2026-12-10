@@ -508,23 +508,15 @@ const localApi = {
       "Password reset emails are available in Firebase mode.",
     );
   },
-  listTrash: async (): Promise<{ items: TrashItemRecord[] }> => ({ items: [] }),
-  restoreTrashItem: async (_trashId: string): Promise<{ ok: boolean }> => {
-    throw new ApiError(
-      501,
-      "FIREBASE_ONLY",
-      "Trash restore is available in Firebase mode.",
-    );
-  },
-  permanentlyDeleteTrashItem: async (
-    _trashId: string,
-  ): Promise<{ ok: boolean }> => {
-    throw new ApiError(
-      501,
-      "FIREBASE_ONLY",
-      "Trash permanent delete is available in Firebase mode.",
-    );
-  },
+  listTrash: () => apiFetch<{ items: TrashItemRecord[] }>("/api/trash"),
+  restoreTrashItem: (trashId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/trash/${encodeURIComponent(trashId)}/restore`, {
+      method: "POST",
+    }),
+  permanentlyDeleteTrashItem: (trashId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/trash/${encodeURIComponent(trashId)}`, {
+      method: "DELETE",
+    }),
 };
 
 export type AdminApi = typeof localApi;

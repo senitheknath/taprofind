@@ -1,13 +1,7 @@
 import {
-  collection,
   doc,
   getDoc,
-  getDocs,
-  query,
   runTransaction,
-  where,
-  type DocumentData,
-  type Transaction,
 } from "firebase/firestore";
 import {
   AgencySchema,
@@ -20,7 +14,6 @@ import {
 } from "@shared/index";
 import {
   buildPublication,
-  LOCALES,
   publicationBootstrap,
   referenceInput,
 } from "@publication";
@@ -34,8 +27,25 @@ import {
   db,
   firebaseActor,
   requireAdmin,
-  requireSuperAdmin,
 } from "../firebase";
+import {
+  asGuideResponse as asResponse,
+  bootstrapRef,
+  catalogRef,
+  detailRef,
+  guideNotFound as notFound,
+  guideRef,
+  locales,
+  parseStoredGuide,
+  publicId,
+  publicMediaRef,
+  writeGuide,
+} from "./guideShared";
+import {
+  deleteGuide,
+  unlinkAssetFromGuidesWith,
+  unlinkRecordFromGuidesWith,
+} from "./guideUnlink";
 import {
   cached,
   guideIndex,
@@ -47,57 +57,13 @@ import {
   writeGuideIndexes,
 } from "./metadata";
 
-type StoredGuide = {
-  guide: Guide;
-  raw: DocumentData;
-  revision: string;
-  version: number;
-};
+export { deleteGuide };
+
 type GuideChange = {
   expectedRevision?: string;
   force?: boolean;
   silent?: boolean;
 };
-
-const guideRef = (slug: string) => doc(db, "guides", slug);
-const bootstrapRef = () => doc(db, "publicConfig", "bootstrap");
-const publicId = (id: string, locale: string) => id + "_" + locale;
-const catalogRef = (id: string) => doc(db, "publicCatalog", id);
-const detailRef = (id: string) => doc(db, "publicGuideDetails", id);
-const publicMediaRef = (filename: string) => doc(db, "publicMedia", filename);
-const locales = Object.keys(LOCALES);
-
-function parseStoredGuide(raw: DocumentData | undefined): StoredGuide | null {
-  if (!raw) return null;
-  return {
-    guide: GuideSchema.parse(raw),
-    raw,
-    revision: typeof raw._revision === "string" ? raw._revision : "initial",
-    version: Number.isSafeInteger(raw.lifecycle?.version)
-      ? Math.max(raw.lifecycle.version, 1)
-      : 1,
-  };
-}
-
-function asResponse(
-  { guide, revision }: Pick<StoredGuide, "guide" | "revision">,
-  unpublishedLocales?: LocaleCode[],
-): GuideResponse {
-  return {
-    guide,
-    revision,
-    has_published:
-      Boolean(guide.lifecycle.first_published_at) ||
-      guide.lifecycle.status === "published",
-    ...(unpublishedLocales && unpublishedLocales.length > 0
-      ? { unpublished_locales: unpublishedLocales }
-      : {}),
-  };
-}
-
-function notFound() {
-  return new ApiError(404, "NOT_FOUND", "Guide not found.");
-}
 
 function lookupSlug(id: string): Promise<string> | string {
   if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return id;
@@ -169,20 +135,6 @@ function requireApproval(actor: ActorIdentity, guide: Guide) {
       "Another Admin or Super Admin must approve this guide.",
     );
   }
-}
-
-function writeGuide(
-  tx: Transaction,
-  guide: Guide,
-  revision: string,
-  version: number,
-) {
-  const snapshot: DocumentData = {
-    ...guide,
-    lifecycle: { ...guide.lifecycle, version },
-    _revision: revision,
-  };
-  tx.set(guideRef(guide.slug), snapshot);
 }
 
 export async function createGuide(input: Guide) {
@@ -579,271 +531,17 @@ export async function publishGuide(
   return asResponse({ guide, revision }, unpublishedLocales);
 }
 
-/**
- * Unlinks a deleted shared record (agency, contact, document, source) from guides,
- * and attempts to republish any affected published guides so live content stays clean.
- */
-export async function unlinkRecordFromGuides(
+export function unlinkRecordFromGuides(
   kind: "agencies" | "contacts" | "documents" | "sources",
   id: string,
   linkedGuides: GuideUsage[],
 ): Promise<void> {
-  const actor = await firebaseActor();
-  const now = new Date().toISOString();
-
-  for (const ref of linkedGuides) {
-    let wasPublished = false;
-    await runTransaction(db, async (tx) => {
-      const [snap, items, usages] = await Promise.all([
-        tx.get(guideRef(ref.slug)),
-        guideIndex(tx),
-        usageIndex(tx),
-      ]);
-      const stored = parseStoredGuide(snap.data());
-      if (!stored) return;
-      const g = stored.guide;
-      wasPublished = g.lifecycle.status === "published";
-
-      const next: Guide = {
-        ...g,
-        agency_ids:
-          kind === "agencies"
-            ? g.agency_ids.filter((x) => x !== id)
-            : g.agency_ids,
-        sources:
-          kind === "sources" ? g.sources.filter((x) => x !== id) : g.sources,
-        documents:
-          kind === "documents"
-            ? g.documents.filter((d) => d.document_id !== id)
-            : g.documents,
-        contact_ids:
-          kind === "contacts"
-            ? (g.contact_ids ?? []).filter((x) => x !== id)
-            : g.contact_ids,
-        steps:
-          kind === "contacts"
-            ? g.steps.map((s) => ({
-                ...s,
-                contact_ids: s.contact_ids.filter((x) => x !== id),
-              }))
-            : g.steps,
-        block_order: g.block_order
-          ? g.block_order.filter(
-              (b) =>
-                !(
-                  (kind === "documents" &&
-                    b.kind === "document" &&
-                    b.ref_id === id) ||
-                  (kind === "contacts" &&
-                    b.kind === "contact" &&
-                    b.ref_id === id)
-                ),
-            )
-          : g.block_order,
-        lifecycle: {
-          ...g.lifecycle,
-          updated_at: now,
-          updated_by: actor.name,
-        },
-      };
-      writeGuide(tx, next, crypto.randomUUID(), stored.version);
-      writeGuideIndexes(tx, items, usages, next, now);
-    });
-    invalidate("guide:" + ref.slug, "meta:guide_index", "meta:usage_counts");
-    if (wasPublished) {
-      await publishGuide(ref.slug, { skipActivity: true }).catch(
-        () => undefined,
-      );
-    }
-  }
+  return unlinkRecordFromGuidesWith(kind, id, linkedGuides, publishGuide);
 }
 
-/**
- * Unlinks a deleted media asset from all guides that reference it.
- */
-export async function unlinkAssetFromGuides(
+export function unlinkAssetFromGuides(
   asset: string,
   linkedGuides: GuideUsage[],
 ): Promise<void> {
-  const actor = await firebaseActor();
-  const now = new Date().toISOString();
-
-  for (const ref of linkedGuides) {
-    let wasPublished = false;
-    await runTransaction(db, async (tx) => {
-      const [snap, items, usages] = await Promise.all([
-        tx.get(guideRef(ref.slug)),
-        guideIndex(tx),
-        usageIndex(tx),
-      ]);
-      const stored = parseStoredGuide(snap.data());
-      if (!stored) return;
-      const g = stored.guide;
-      wasPublished = g.lifecycle.status === "published";
-
-      const removedMediaIds = new Set(
-        (g.media ?? []).filter((m) => m.asset === asset).map((m) => m.id),
-      );
-      const next: Guide = {
-        ...g,
-        media: (g.media ?? []).filter((m) => m.asset !== asset),
-        steps: g.steps.map((s) => ({
-          ...s,
-          media: s.media.filter((m) => m.asset !== asset),
-        })),
-        block_order: g.block_order
-          ? g.block_order.filter(
-              (b) => !(b.kind === "media" && removedMediaIds.has(b.ref_id)),
-            )
-          : g.block_order,
-        lifecycle: {
-          ...g.lifecycle,
-          updated_at: now,
-          updated_by: actor.name,
-        },
-      };
-      writeGuide(tx, next, crypto.randomUUID(), stored.version);
-      writeGuideIndexes(tx, items, usages, next, now);
-    });
-    invalidate("guide:" + ref.slug, "meta:guide_index", "meta:usage_counts");
-    if (wasPublished) {
-      await publishGuide(ref.slug, { skipActivity: true }).catch(
-        () => undefined,
-      );
-    }
-  }
-}
-
-export async function deleteGuide(slug: string, permanent = false) {
-  const actor = await firebaseActor();
-  requireSuperAdmin(actor);
-  const now = new Date().toISOString();
-  const trashId = "guide_" + crypto.randomUUID();
-  const current = parseStoredGuide((await getDoc(guideRef(slug))).data());
-  if (!current) throw notFound();
-
-  // Automatically unlink references from other guides and documents so Super Admin can delete cleanly.
-  const usagesSnapshot = await usageIndex();
-  const relatedParentGuides = Object.values(usagesSnapshot).filter(
-    (entry) =>
-      entry.id !== current.guide.id &&
-      entry.related_guides?.includes(current.guide.id),
-  );
-  for (const parent of relatedParentGuides) {
-    await runTransaction(db, async (tx) => {
-      const [snap, items, usages] = await Promise.all([
-        tx.get(guideRef(parent.slug)),
-        guideIndex(tx),
-        usageIndex(tx),
-      ]);
-      const stored = parseStoredGuide(snap.data());
-      if (!stored) return;
-      const next: Guide = {
-        ...stored.guide,
-        related: stored.guide.related.filter(
-          (r) => r.guide_id !== current.guide.id,
-        ),
-        lifecycle: {
-          ...stored.guide.lifecycle,
-          updated_at: now,
-          updated_by: actor.name,
-        },
-      };
-      writeGuide(tx, next, crypto.randomUUID(), stored.version);
-      writeGuideIndexes(tx, items, usages, next, now);
-    });
-    invalidate("guide:" + parent.slug);
-  }
-
-  const linkedDocuments = await getDocs(
-    query(
-      collection(db, "documents"),
-      where("get_it_guide_id", "==", current.guide.id),
-    ),
-  );
-  for (const docSnap of linkedDocuments.docs) {
-    await runTransaction(db, async (tx) => {
-      const fresh = await tx.get(docSnap.ref);
-      if (!fresh.exists()) return;
-      tx.set(docSnap.ref, {
-        ...fresh.data(),
-        get_it_guide_id: null,
-        _revision: crypto.randomUUID(),
-      });
-    });
-  }
-  if (!linkedDocuments.empty) invalidate("collection:documents");
-
-  await runTransaction(db, async (tx) => {
-    const [snapshot, items, usages] = await Promise.all([
-      tx.get(guideRef(slug)),
-      guideIndex(tx),
-      usageIndex(tx),
-    ]);
-    const stored = parseStoredGuide(snapshot.data());
-    if (!stored) throw notFound();
-    const guide = stored.guide;
-
-    if (asResponse(stored).has_published) {
-      const [bootstrap, ...publicRows] = await Promise.all([
-        tx.get(bootstrapRef()),
-        ...locales.map((locale) =>
-          tx.get(catalogRef(publicId(guide.id, locale))),
-        ),
-      ]);
-      const previous = publicRows.map((row) => row.data() ?? null);
-      if (previous.some(Boolean)) {
-        const data = bootstrap.data();
-        if (data) {
-          const next = publicationBootstrap(
-            data,
-            previous,
-            [],
-            now,
-            crypto.randomUUID(),
-          );
-          locales.forEach((locale, i) => {
-            if (previous[i]) {
-              tx.delete(catalogRef(publicId(guide.id, locale)));
-              tx.delete(detailRef(publicId(guide.id, locale)));
-            }
-          });
-          tx.set(bootstrapRef(), next);
-        }
-      }
-    }
-    if (!permanent) {
-      tx.set(doc(db, "trash", trashId), {
-        id: trashId,
-        kind: "guide",
-        title: guideSummary(guide).title,
-        data: stored.raw,
-        timestamp: now,
-        deleted_by: actor.name,
-      });
-    }
-    tx.delete(guideRef(slug));
-    writeGuideIndexes(tx, items, usages, guide, now, true);
-    await logActivityEntry(
-      actor,
-      {
-        action: permanent ? "deleted" : "archived",
-        entity_type: "guide",
-        entity_id: guide.id,
-        title: guideSummary(guide).title,
-        detail: guide.slug,
-      },
-      now,
-      tx,
-    );
-  });
-  invalidate(
-    "meta:guide_index",
-    "meta:usage_counts",
-    "guide:" + slug,
-    "trash:list",
-  );
-  return permanent
-    ? { ok: true, permanently_deleted: slug }
-    : { ok: true, trashed_as: trashId };
+  return unlinkAssetFromGuidesWith(asset, linkedGuides, publishGuide);
 }

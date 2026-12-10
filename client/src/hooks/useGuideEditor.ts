@@ -1,43 +1,17 @@
-import { guidePermissions } from "@/services/guidePermissions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams } from "react-router-dom";
 import {
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import {
-  deriveBlockOrder,
   formatDurationRange,
-  getLocaleTranslationReadiness,
-  LOCALE_NAMES,
-  resequenceGuideSteps,
   validateGuideReadiness,
-  type Agency,
-  type BlockKind,
-  type Contact,
   type Guide,
-  type GuideIndexItem,
   type LocaleCode,
-  type RequiredDocument,
-  type SourceRef,
 } from "@shared/index";
-import {
-  ApiError,
-  api,
-  getPublishErrors,
-  type GuideResponse,
-  type WithUsage,
-} from "@/services/api";
 import { useApp } from "@/contexts/appContextStore";
-import {
-  addBlockToGuide,
-  deleteBlockFromGuide,
-} from "@/services/guideBlocks";
-import { translateGuideWithFirebaseAI } from "@/services/aiTranslate";
+import { ApiError, api, getPublishErrors, type GuideResponse } from "@/services/api";
+import { guidePermissions } from "@/services/guidePermissions";
+import { useGuideAiTranslate } from "./useGuideAiTranslate";
+import { useGuideBlockActions } from "./useGuideBlockActions";
+import { useGuideCollections } from "./useGuideCollections";
 
 export function useGuideEditor() {
   const { slug } = useParams<{ slug: string }>();
@@ -53,7 +27,6 @@ export function useGuideEditor() {
   const [autoSavePaused, setAutoSavePaused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [workflowPending, setWorkflowPending] = useState(false);
-  const [translating, setTranslating] = useState(false);
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [publishErrors, setPublishErrors] = useState<string[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
@@ -67,7 +40,6 @@ export function useGuideEditor() {
   const saveInFlight = useRef(false);
   const workflowInFlight = useRef(false);
   const allowNavigation = useRef(false);
-  const addScrollTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     localeRef.current = locale;
@@ -78,13 +50,6 @@ export function useGuideEditor() {
     tRef.current = t;
   }, [notify, t]);
 
-  useEffect(() => {
-    return () => {
-      if (addScrollTimerRef.current !== null) {
-        window.clearTimeout(addScrollTimerRef.current);
-      }
-    };
-  }, []);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -95,72 +60,49 @@ export function useGuideEditor() {
     transition?: "in_review" | "draft";
   } | null>(null);
 
-  // Friendly duration fields
   const [procTimeDraft, setProcTimeDraft] = useState("");
   const [eligibilityDraft, setEligibilityDraft] = useState("");
   const [searchTermsDraft, setSearchTermsDraft] = useState("");
   const [mistakesDraft, setMistakesDraft] = useState("");
 
-  // Shared collections
-  const [contacts, setContacts] = useState<Array<WithUsage<Contact>>>([]);
-  const [agencies, setAgencies] = useState<Array<WithUsage<Agency>>>([]);
-  const [documents, setDocuments] = useState<
-    Array<WithUsage<RequiredDocument>>
-  >([]);
-  const [sources, setSources] = useState<Array<WithUsage<SourceRef>>>([]);
-  const [allGuides, setAllGuides] = useState<GuideIndexItem[]>([]);
+  const { contacts, agencies, documents, sources, allGuides, loadCollections } =
+    useGuideCollections();
 
   const editorPaneRef = useRef<HTMLDivElement>(null);
 
-  const loadCollections = useCallback(async () => {
-    try {
-      const [cRes, aRes, dRes, sRes, gRes] = await Promise.all([
-        api.listContacts(),
-        api.listAgencies(),
-        api.listDocuments(),
-        api.listSources(),
-        api.listGuides(),
-      ]);
-      setContacts(cRes.items);
-      setAgencies(aRes.items);
-      setDocuments(dRes.items);
-      setSources(sRes.items);
-      setAllGuides(gRes.items);
-    } catch {
-      // non-fatal background refresh error handled elsewhere
-    }
-  }, []);
-
-  const hydrateFromResponse = useCallback((res: GuideResponse) => {
-    const targetLoc = localeRef.current;
-    setGuide(res.guide);
-    setRevision(res.revision);
-    setHasPublished(res.has_published);
-    setSavedSlug(res.guide.slug);
-    setDirty(false);
-    setAutoSavePaused(false);
-    setLastSavedAt(Date.now());
-    setProcTimeDraft(
-      res.guide.processing_time
-        ? formatDurationRange(res.guide.processing_time, "en-LK")
-        : "",
-    );
-    const loc = res.guide.locales[targetLoc];
+  const syncLocaleDrafts = useCallback((target: Guide, targetLoc: LocaleCode) => {
+    const loc = target.locales[targetLoc];
     setEligibilityDraft(loc.eligibility.join("\n"));
     setSearchTermsDraft(loc.search_terms.join(", "));
     setMistakesDraft(loc.common_mistakes.join("\n"));
   }, []);
 
+  const hydrateFromResponse = useCallback(
+    (res: GuideResponse) => {
+      setGuide(res.guide);
+      setRevision(res.revision);
+      setHasPublished(res.has_published);
+      setSavedSlug(res.guide.slug);
+      setDirty(false);
+      setAutoSavePaused(false);
+      setLastSavedAt(Date.now());
+      setProcTimeDraft(
+        res.guide.processing_time
+          ? formatDurationRange(res.guide.processing_time, "en-LK")
+          : "",
+      );
+      syncLocaleDrafts(res.guide, localeRef.current);
+    },
+    [syncLocaleDrafts],
+  );
+
   const handleSelectLocale = useCallback(
     (nextLoc: LocaleCode) => {
       setLocale(nextLoc);
       if (!guide) return;
-      const loc = guide.locales[nextLoc];
-      setEligibilityDraft(loc.eligibility.join("\n"));
-      setSearchTermsDraft(loc.search_terms.join(", "));
-      setMistakesDraft(loc.common_mistakes.join("\n"));
+      syncLocaleDrafts(guide, nextLoc);
     },
-    [guide],
+    [guide, syncLocaleDrafts],
   );
 
   useEffect(() => {
@@ -192,13 +134,11 @@ export function useGuideEditor() {
     };
   }, [slug, hydrateFromResponse, loadCollections, navigate]);
 
-  // Tick relative save timestamp every 5s
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 5000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Warn on tab close with unsaved changes
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -210,7 +150,6 @@ export function useGuideEditor() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
 
-  // Block in-app route navigation when dirty (handled by ConfirmDialog)
   const blocker = useBlocker(() => dirty && !allowNavigation.current);
 
   const navigateAfterSave = useCallback(
@@ -292,10 +231,7 @@ export function useGuideEditor() {
           navigateAfterSave("/guides/" + res.guide.slug, true);
         }
         if (!options.silent) {
-          notify({
-            tone: "success",
-            title: t("msg.guideSaved"),
-          });
+          notify({ tone: "success", title: t("msg.guideSaved") });
         }
         return true;
       } catch (err) {
@@ -306,7 +242,8 @@ export function useGuideEditor() {
           err.code === "EDIT_CONFLICT"
         ) {
           const details = err.details as
-            { disk_guide?: Guide; disk_revision?: string } | undefined;
+            | { disk_guide?: Guide; disk_revision?: string }
+            | undefined;
           if (details?.disk_guide && details.disk_revision) {
             setConflictData({
               diskGuide: details.disk_guide,
@@ -349,7 +286,20 @@ export function useGuideEditor() {
     ],
   );
 
-  // Autosave drafts every 15 seconds when dirty (for non-published guides) to conserve Firestore Spark writes
+  const { translating, translationReadiness, handleRequestAiTranslate } =
+    useGuideAiTranslate({
+      guide,
+      locale,
+      localeRef,
+      isOnline,
+      setGuide,
+      syncLocaleDrafts,
+      markDirty,
+      notify,
+      t,
+    });
+
+  // Autosave drafts every 15 seconds when dirty (for non-published guides)
   useEffect(() => {
     if (
       !dirty ||
@@ -379,7 +329,6 @@ export function useGuideEditor() {
     performSave,
   ]);
 
-  // Ctrl+S shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -391,54 +340,29 @@ export function useGuideEditor() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [performSave]);
 
-  // Drag and drop sensors
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-
-  const blockOrder = useMemo(
-    () => (guide ? deriveBlockOrder(guide) : []),
-    [guide],
-  );
-
-  const stepBlocks = useMemo(
-    () => blockOrder.filter((b) => b.kind === "step"),
-    [blockOrder],
-  );
-
-  const nonStepSectionGroups = useMemo(
-    () =>
-      (
-        [
-          { kind: "callout", title: t("block.callout") },
-          { kind: "media", title: t("block.media") },
-          { kind: "document", title: t("citizen.requiredDocs") },
-          { kind: "fee", title: t("citizen.feesTitle") },
-          { kind: "contact", title: t("citizen.contactsTitle") },
-          { kind: "faq", title: t("citizen.faqTitle") },
-        ] as const
-      )
-        .map((group) => ({
-          ...group,
-          items: blockOrder.filter((b) => b.kind === group.kind),
-        }))
-        .filter((group) => group.items.length > 0),
-    [blockOrder, t],
-  );
-
-  const scrollToEditorBlock = useCallback((blockId?: string) => {
-    if (!blockId) return;
-    setActiveBlockId(blockId);
-    const el = editorPaneRef.current?.querySelector(
-      `[data-block-id="${blockId}"]`,
-    );
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, []);
+  const {
+    sensors,
+    blockOrder,
+    stepBlocks,
+    nonStepSectionGroups,
+    scrollToIssue,
+    handleDragEnd,
+    handleAddBlock,
+    handleDeleteBlock,
+  } = useGuideBlockActions({
+    guide,
+    editorPaneRef,
+    localeRef,
+    setGuide,
+    updateGuide,
+    markDirty,
+    setActiveBlockId,
+    setAddMenuOpen,
+    setMoreOpen,
+    handleSelectLocale,
+    notify,
+    t,
+  });
 
   const readiness = useMemo(
     () =>
@@ -448,153 +372,8 @@ export function useGuideEditor() {
     [guide, agencies, contacts, sources],
   );
 
-  const translationReadiness = useMemo(
-    () =>
-      guide
-        ? getLocaleTranslationReadiness(guide, locale)
-        : { canTranslate: false, reason: null, filledOtherLocales: [] as LocaleCode[] },
-    [guide, locale],
-  );
-
-  const handleRequestAiTranslate = useCallback(async () => {
-    if (!guide || translating || !isOnline) return;
-    if (!translationReadiness.canTranslate) return;
-    setTranslating(true);
-    const previousSnapshot = guide;
-    try {
-      const result = await translateGuideWithFirebaseAI(guide, locale);
-      setGuide(result.guide);
-      const cur = result.guide.locales[localeRef.current];
-      setEligibilityDraft(cur.eligibility.join("\n"));
-      setSearchTermsDraft(cur.search_terms.join(", "));
-      setMistakesDraft(cur.common_mistakes.join("\n"));
-      markDirty();
-      const [t1, t2] = result.targets;
-      notify({
-        tone: "success",
-        title: t("editor.aiTranslateComplete"),
-        message: t("editor.aiTranslateDone", {
-          first: LOCALE_NAMES[t1],
-          second: LOCALE_NAMES[t2],
-        }),
-        actionLabel: t("actions.undo"),
-        onAction: () => {
-          setGuide(previousSnapshot);
-          const cur = previousSnapshot.locales[localeRef.current];
-          setEligibilityDraft(cur.eligibility.join("\n"));
-          setSearchTermsDraft(cur.search_terms.join(", "));
-          setMistakesDraft(cur.common_mistakes.join("\n"));
-          markDirty();
-        },
-      });
-    } catch (err) {
-      notify({
-        tone: "error",
-        title: t("editor.aiTranslateFailed"),
-        message: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setTranslating(false);
-    }
-  }, [guide, translating, isOnline, translationReadiness.canTranslate, locale, markDirty, notify, t]);
-
-  const scrollToIssue = useCallback(
-    (issue: { field: string; blockId?: string; locale?: LocaleCode }) => {
-      if (issue.locale && issue.locale !== localeRef.current) {
-        handleSelectLocale(issue.locale);
-      }
-      if (issue.blockId) {
-        window.setTimeout(() => scrollToEditorBlock(issue.blockId), 30);
-        return;
-      }
-      const moreFields: Record<string, string> = {
-        slug: "guide-slug",
-        processing_time: "guide-proc-time",
-        "locales.en-LK.eligibility": "guide-eligibility",
-        related: "guide-related",
-      };
-      const topFields: Record<string, string> = {
-        "locales.en-LK.title": "guide-title",
-        "locales.si-LK.title": "guide-title",
-        "locales.ta-LK.title": "guide-title",
-        "locales.en-LK.summary": "guide-summary",
-        "locales.si-LK.summary": "guide-summary",
-        "locales.ta-LK.summary": "guide-summary",
-        service_name: "guide-service",
-        agency_ids: "guide-agencies",
-        sources: "guide-sources",
-      };
-      const targetId = topFields[issue.field] ?? moreFields[issue.field];
-      if (!targetId) return;
-      if (moreFields[issue.field]) setMoreOpen(true);
-      window.setTimeout(() => {
-        const el = document.getElementById(targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-            el.focus();
-          }
-        }
-      }, moreFields[issue.field] ? 60 : 30);
-    },
-    [handleSelectLocale, scrollToEditorBlock],
-  );
-
   const langAttr =
     locale === "si-LK" ? "si-LK" : locale === "ta-LK" ? "ta-LK" : "en-LK";
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = stepBlocks.findIndex(
-      (b) => `${b.kind}:${b.ref_id}` === active.id,
-    );
-    const newIndex = stepBlocks.findIndex(
-      (b) => `${b.kind}:${b.ref_id}` === over.id,
-    );
-    if (oldIndex < 0 || newIndex < 0) return;
-
-    const reorderedSteps = arrayMove(stepBlocks, oldIndex, newIndex);
-    let stepCursor = 0;
-    const nextOrder = blockOrder.map((item) =>
-      item.kind === "step" ? reorderedSteps[stepCursor++] : item,
-    );
-    updateGuide((prev) => resequenceGuideSteps(prev, nextOrder));
-  };
-
-  const handleAddBlock = (kind: BlockKind) => {
-    if (!guide) return;
-    setAddMenuOpen(false);
-    const result = addBlockToGuide(guide, kind);
-    setGuide(result.guide);
-    markDirty();
-    setActiveBlockId(result.refId);
-    if (addScrollTimerRef.current !== null) {
-      window.clearTimeout(addScrollTimerRef.current);
-    }
-    addScrollTimerRef.current = window.setTimeout(() => {
-      addScrollTimerRef.current = null;
-      scrollToEditorBlock(result.refId);
-    }, 60);
-  };
-
-  const handleDeleteBlock = (kind: BlockKind, refId: string) => {
-    if (!guide) return;
-    const previousSnapshot = guide;
-    const next = deleteBlockFromGuide(guide, kind, refId);
-    setGuide(next);
-    markDirty();
-    notify({
-      tone: "info",
-      title: t("msg.blockRemoved"),
-      actionLabel: t("actions.undo"),
-      onAction: () => {
-        setGuide(previousSnapshot);
-        markDirty();
-      },
-    });
-  };
 
   const handleWorkflowTransition = async (
     action: "submit" | "approve" | "draft" | "publish",
